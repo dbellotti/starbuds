@@ -4,7 +4,7 @@ Working method: the lead owns `docs/GDD.md`, the contracts (`packages/shared`, `
 `packages/sim/src/{types,world,combat}.ts`) and integration. Each workstream owns a folder and proves its work
 with something runnable. Nothing is "done" on typecheck alone.
 
-## M1 - Real game (current)
+## M1 - Real game (done)
 | Workstream | Owns | Proof |
 |---|---|---|
 | Heroes | `sim/players*`, `sim/drafts` | tests for all 60 nodes, 25 mutations |
@@ -15,8 +15,19 @@ with something runnable. Nothing is "done" on typecheck alone.
 | Audio | `client/audio` | rendered WAVs, loudness and spectrum checks |
 | UI | `client/ui` | screenshots of every screen |
 
-## M2 - Fun and tight
-Integration, bot-driven balance (time to kill, win rate by Night, node pick value), visual critique passes, performance on throttled CPU, two-player online test, code review.
+## M2 - Fun and tight (playable, needs human hands)
+Done: integration, bot-driven balance, visual critique, solo and two-player browser playtests, code review and its fixes.
+
+Bot win rates, Night 1: solo 43% (hen 38, frog 40, bat 36, snake 58; 50 runs each), four players 54% (80 runs).
+Rerun with `npm run simulate`; per-class figures move by 14 points or more between batches.
+
+Open, most valuable first:
+- People playing it. Balance has only been tuned against bots, and nobody has listened to the music critically.
+- Real weak hardware. In software rendering at 4x CPU slowdown, stage 3 solo frames are 7 ms median and 15 ms p99.
+- Snake is a little strong; hen loses every fully ranked Night 5 run.
+- Weak or unproven cards: Pickpocket, Compost, Static Feathers, Time Debt and `hen.brood.3`.
+- One client that holds 150 connections open can still fill the server. Needs a per-address limit.
+- Docker image has not been built since `packages/sim` was added to it.
 
 ## M3 - Launch shape (next)
 Steam wrapper (solo sim already runs without a server), achievements, more stages/bosses/classes, touch controls, localisation.
