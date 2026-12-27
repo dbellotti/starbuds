@@ -1,4 +1,4 @@
-import { REVIVE_RADIUS, RIFT_RADIUS, SHARD_RADIUS, type PickupSnap, type PlayerSnap, type StageState } from '@starbuds/shared';
+import { REVIVE_RADIUS, RIFT_RADIUS, SHARD_RADIUS, type OrbitalSnap, type PickupSnap, type PlayerSnap, type StageState } from '@starbuds/shared';
 
 import { Shape } from './decals';
 import { GOLD, HEAL, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
@@ -11,7 +11,10 @@ const DARK: Rgb = [0.04, 0.02, 0.06];
 const SPENT: Rgb = rgb(0x5a5568);
 const ICE = rgb(METEOR);
 const BLEED: Rgb = rgb(0xff5a5a);
-const LANTERN: Rgb = [1, 0.84, 0.66];
+const LANTERN: Rgb = [1, 0.82, 0.58];
+/** Experience: brighter and bluer than anything the biomes own. */
+const MOTE: Rgb[] = [rgb(0xa8e6ff), rgb(0xd8f3ff), rgb(0x86d4ff)];
+const SPARK: Rgb = [0.45, 0.8, 1.2];
 /** Offset x, z, height, radius, lean x, lean z. The tall one is what you see from across the map. */
 const CLUSTER = [
   [0, 0, 46, 15, 0.1, 0.06], [-19, 7, 27, 10, 0.42, -0.1], [18, 9, 31, 11, -0.36, -0.12], [5, 20, 18, 8, -0.05, -0.5],
@@ -32,7 +35,7 @@ export function drawShard(b: Brush, x: number, y: number, life: number, active: 
   if (life > 0) {
     b.shapes.orb.add(x, 112 * scale + breathe * 4, y, b.time, 5 * scale, 5 * scale, 5 * scale, WHITE, 1);
     b.shapes.ring.add(x, 112 * scale + breathe * 4, y, b.time * 0.9, 15 * scale, 15 * scale, 15 * scale, ICE, 1, 1, 0, 1.2, 0.5);
-    b.lights.add(x, y, 190 * scale, ICE, active ? 1.5 + breathe * 0.2 : 1.05);
+    b.lights.add(x, y, 190 * scale, ICE, active ? 1.1 + breathe * 0.12 : 0.95);
   }
 }
 
@@ -44,7 +47,7 @@ export function drawStage(b: Brush, stage: StageState): void {
     if (s.active) {
       const pull = (b.time * 1.1) % 1;
       b.decals.round(Shape.shock, s.x, s.y, SHARD_RADIUS * (1 - pull * 0.8), ICE, pull * 0.6, 0, 5, 3, 0.7);
-      b.shapes.streak.add(s.x, 50, s.y, 0, 230, 24, 24, ICE, 1, 0.25 + 0.3 * s.progress, -Math.PI / 2, 0.4, 0.9);
+      b.shapes.streak.add(s.x, 50, s.y, 0, 230, 15, 15, ICE, 1, 0.2 + 0.25 * s.progress, -Math.PI / 2, 0.4, 0.9);
       for (let i = trickle(b, 40); i > 0; i -= 1) {
         const a = rand(0, 6.28);
         const v = SHARD_RADIUS * 1.5;
@@ -74,7 +77,7 @@ function drawRift(b: Brush, x: number, y: number, progress: number): void {
     const a = rand(0, 6.28);
     b.particles.emit(Mote.spark, x + Math.cos(a) * RIFT_RADIUS, 2, y + Math.sin(a) * RIFT_RADIUS, -Math.sin(a) * 60, rand(50, 100), Math.cos(a) * 60, METEOR_TINTS[i % 5], 2.8, 1.2, 0, 0.9);
   }
-  b.lights.add(x, y, 210, ICE, 1.6);
+  b.lights.add(x, y, 190, ICE, 1.15);
 }
 
 export function drawPickups(b: Brush, list: PickupSnap[]): void {
@@ -84,13 +87,14 @@ export function drawPickups(b: Brush, list: PickupSnap[]): void {
     const bob = Math.sin(phase) * 2;
     switch (p.kind) {
       case 'xp':
-        s.gem.add(p.x, 8 + bob, p.y, phase, 5, 6, 5, METEOR_TINTS[p.id % 5], 0.95);
-        lights.add(p.x, p.y, 22, ICE, 0.6);
+        // The only small bright thing on the ground, so it can be read at a glance from across the screen.
+        s.gem.add(p.x, 11 + bob * 1.6, p.y, phase, 7, 8.5, 7, MOTE[p.id % 3], 1);
+        lights.add(p.x, p.y, 24, SPARK, 1.15);
         break;
       case 'xp-big':
-        s.gem.add(p.x, 13 + bob, p.y, phase, 10, 11.5, 10, METEOR_TINTS[p.id % 5], 0.95);
-        s.ring.add(p.x, 13 + bob, p.y, -phase * 0.7, 13, 13, 13, ICE, 1, 0.85, 0, 1.2, 0.5);
-        lights.add(p.x, p.y, 48, ICE, 0.9);
+        s.gem.add(p.x, 15 + bob * 1.6, p.y, phase, 12, 14, 12, MOTE[p.id % 3], 1);
+        s.ring.add(p.x, 15 + bob * 1.6, p.y, -phase * 0.7, 15, 15, 15, ICE, 1, 0.85, 0, 1.2, 0.5);
+        lights.add(p.x, p.y, 46, SPARK, 1.3);
         break;
       case 'berry':
         s.berry.add(p.x, 3 + bob * 0.6, p.y, phase * 0.3, 9, 9, 9, WHITE, 0.25, 1, 0, 0, 0, 1);
@@ -114,6 +118,32 @@ export function drawPickups(b: Brush, list: PickupSnap[]): void {
   }
 }
 
+/** Companions circling a hero. They fight, so they carry their owner's colour underfoot. */
+export function drawOrbitals(b: Brush, list: OrbitalSnap[], players: PlayerSnap[], colorOf: (id: number) => Rgb): void {
+  const { shapes: s, decals, lights } = b;
+  for (const o of list) {
+    let hero: PlayerSnap | null = null;
+    for (const p of players) if (p.id === o.owner) hero = p;
+    const out = hero ? Math.atan2(o.y - hero.y, o.x - hero.x) : 0;
+    const c = colorOf(o.owner);
+    decals.round(Shape.blob, o.x, o.y, o.kind === 'chick' ? 9 : 14, DARK, 0.45);
+    if (o.kind === 'chick') {
+      const hop = Math.abs(Math.sin(b.time * 9 + o.id));
+      s.chick.add(o.x, hop * 5, o.y, out + Math.PI / 2, 8.5, 8.5 * (0.92 + hop * 0.12), 8.5, WHITE, 0.3, 1, 0, 0, 0, 1);
+      lights.add(o.x, o.y, 26, c, 0.6);
+    } else if (o.kind === 'boulder') {
+      s.rock.add(o.x, 15 + Math.sin(b.time * 3 + o.id) * 2, o.y, b.time * 2.4 + o.id, 13, 13, 13, WHITE, 0.12, 1, 0, b.time * 1.7, 0, 1);
+      s.ring.add(o.x, 15, o.y, 0, 18, 18, 18, c, 1, 0.8, 0, 0, 0.5);
+      lights.add(o.x, o.y, 44, c, 0.9);
+    } else {
+      const back = out + Math.PI / 2;
+      s.gem.add(o.x, 16, o.y, b.time * 3, 13, 13, 13, c, 1);
+      s.streak.add(o.x, 16, o.y, back - Math.PI, 40, 9, 9, c, 1, 0.6, 0, 0, 0.85);
+      lights.add(o.x, o.y, 46, c, 1);
+    }
+  }
+}
+
 /** Light that travels with the heroes, and the ring you stand in to help one up. */
 export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number): void {
   for (const p of players) {
@@ -128,7 +158,7 @@ export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: nu
     }
     b.lights.add(p.x, p.y, 72, c, 0.42);
     if (p.id === localId) {
-      b.lights.add(p.x, p.y, 240, LANTERN, 0.32);
+      b.lights.add(p.x, p.y, 330, LANTERN, 0.6);
       b.decals.round(Shape.shock, p.x, p.y, 17, c, 0.5, 0, 1.8, 5, 0.3);
     }
     if (p.ult >= 1) {
@@ -149,7 +179,7 @@ export function drawAmbience(b: Brush, world: WorldMeshes, x: number, y: number,
     b.decals.round(Shape.crack, world.impact.x, world.impact.z, 215, ICE, 0.3 + 0.14 * hum, 0, 0, 0.4, 0.5);
     b.lights.add(world.impact.x, world.impact.z, 190, ICE, 0.55 + 0.25 * hum);
   }
-  for (let i = trickle(b, 9); i > 0; i -= 1) {
+  for (let i = trickle(b, 5); i > 0; i -= 1) {
     b.particles.emit(Mote.spark, x + rand(-spread, spread), rand(8, 60), y + rand(-spread * 0.7, spread * 0.6), rand(-14, 14), rand(-3, 12), rand(-10, 10), mote, 1.5, rand(2.5, 5), 0, 0.3);
   }
 }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Facets } from './facets';
 import { createPoolMaterial } from './materials';
 import { Pool } from './pool';
-import { windmillSails } from './props';
+import { roundBale, windmillSails } from './props';
 
 /** Facet value steps: multiplied by the instance colour they give every gem its cut. */
 const CUT = [0xffffff, 0xe6e6e6, 0xcfcfcf, 0xf4f4f4, 0xbdbdbd];
@@ -22,6 +22,7 @@ export class Shapes {
   readonly blade: Pool;
   readonly bale: Pool;
   readonly junk: Pool;
+  readonly chick: Pool;
   readonly chest: Pool;
   readonly berry: Pool;
   readonly sails: Pool;
@@ -52,14 +53,24 @@ export class Shapes {
         f.tri(back, r, m, CUT, [0, 0, 0]);
       }
     }), solid, 420);
-    this.bale = new Pool(build(7, (f) => f.tilt(0, Math.PI / 2, () => f.at(0, -0.9, 0, 0, 1, () => {
-      f.lathe(0, 0, 9, [[0, 0], [0, 1], [1.8, 1], [1.8, 0]], [0xc79a4b, 0xbb8f43, 0xd3a857, 0xa57a36], 0.03);
-    }))), solid, 40);
+    this.bale = new Pool(build(7, (f) => f.at(0, -1, 0, 0, 1, () => roundBale(f, 1, 1.8))), solid, 40);
     this.junk = new Pool(build(8, (f) => {
       f.lathe(0, 0, 7, [[-1, 0.62], [-0.9, 0.7], [0.9, 0.7], [1, 0.62]], [0x9aa0a8, 0xb35a45, 0x8d939c]);
       f.lathe(0, 0, 7, [[-1.02, 0], [-1, 0.62]], 0x7d808b);
       f.at(0.1, 1, 0, 0, 1, () => f.box(0.4, 0, 0, 0.9, 0.08, 0.9, 0xb9bec6));
     }), solid, 60);
+    this.chick = new Pool(build(18, (f) => {
+      f.vary = 0.6;
+      f.blob(0, 0.6, 0, 0.72, 0.62, 0.66, [0xffd75e, 0xf7c94b, 0xffe07c], 0.05);
+      f.blob(0.42, 1.32, 0, 0.46, 0.44, 0.44, [0xffe07c, 0xffd75e], 0.04);
+      f.tri([0.82, 1.4, -0.16], [0.82, 1.4, 0.16], [1.2, 1.26, 0], 0xf08a35, [0, -9, 0]);
+      f.tri([0.82, 1.18, -0.14], [0.82, 1.18, 0.14], [1.2, 1.26, 0], 0xd9742a, [0, 9, 0]);
+      for (const s of [-1, 1]) {
+        f.box(0.72, 1.36, 0.27 * s, 0.16, 0.18, 0.12, 0x241c2e);
+        f.tri([0.25, 0.85, 0.6 * s], [-0.5, 0.8, 0.62 * s], [-0.35, 0.4, 0.95 * s], 0xf0bd42, [0, 0.4, 0]);
+      }
+      f.tri([-0.55, 0.9, -0.25], [-0.55, 0.9, 0.25], [-1.1, 1.15, 0], 0xf0bd42, [0, 0, 0]);
+    }), solid, 40);
     this.chest = new Pool(build(9, (f) => {
       f.box(0, 0, 0, 1.5, 0.75, 1, [0x7a5a41, 0x6e503a]);
       f.box(0, 0.75, 0, 1.56, 0.42, 1.06, [0x8a6446, 0x7a5a41], 0.78);
@@ -116,7 +127,7 @@ export class Shapes {
     this.puff = new Pool(build(16, (f) => f.blob(0, 0, 0, 1, 0.8, 1, CUT, 0.14)), glass, 160, 21);
 
     this.all = [
-      this.gem, this.orb, this.rock, this.blade, this.bale, this.junk, this.chest, this.berry, this.sails, this.puff,
+      this.gem, this.orb, this.rock, this.blade, this.bale, this.junk, this.chick, this.chest, this.berry, this.sails, this.puff,
       this.flame, this.beam, this.streak, this.ring, this.dome
     ];
     for (const p of this.all) this.group.add(p.mesh);

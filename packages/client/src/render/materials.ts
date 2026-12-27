@@ -17,7 +17,9 @@ export const shared = {
   /** Things that part the crops: x, z, radius. */
   uPush: { value: Array.from({ length: 4 }, () => new THREE.Vector3(1e6, 1e6, 0)) },
   /** Local hero on screen: pixel x, y, clip-space w, reveal radius in pixels. */
-  uHero: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uHero: { value: new THREE.Vector4(0, 0, 0, 1) },
+  /** The same for the boss: a fight cannot be read through a silo. */
+  uBoss: { value: new THREE.Vector4(0, 0, 0, 1) },
   uRight: { value: new THREE.Vector3(1, 0, 0) },
   uUp: { value: new THREE.Vector3(0, 1, 0) }
 };
@@ -40,8 +42,8 @@ export function createStaticMaterial(): THREE.ShaderMaterial {
     name: 'world', uniforms: shared,
     vertexShader: /* glsl */ `
 attribute vec4 aColor; attribute vec4 aAux;
-uniform float uTime; uniform vec3 uPush[4]; uniform vec4 uHero;
-varying vec3 vColor; varying float vOver;
+uniform float uTime; uniform vec3 uPush[4]; uniform vec4 uHero, uBoss;
+varying vec3 vColor; varying vec2 vOver;
 ${FALLOFF}
 void main() {
   vec3 p = position;
@@ -64,18 +66,20 @@ void main() {
   c *= 1.0 + aAux.y * (1.0 - aAux.z) * 0.1 * sin(uTime * 1.7 + p.x * 0.05);
   vColor = mix(c, uFog, falloff(p) * (1.0 - aAux.y * 0.35));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-  vOver = step(12.0, p.y) * step(gl_Position.w, uHero.z - 12.0);
+  vOver = step(5.0, p.y) * step(gl_Position.w, vec2(uHero.z, uBoss.z) - 12.0);
 }`,
     fragmentShader: /* glsl */ `
-uniform vec4 uHero;
-varying vec3 vColor; varying float vOver;
+uniform vec4 uHero, uBoss;
+varying vec3 vColor; varying vec2 vOver;
 void main() {
-  // Screen-door hole so scenery in front of the local hero never hides them.
-  if (vOver > 0.5) {
+  // Screen-door holes so scenery never hides the local hero or the boss.
+  if (max(vOver.x, vOver.y) > 0.5) {
     ivec2 q = ivec2(gl_FragCoord.xy) & 3;
     int m = (q.x ^ q.y) & 1, a = ((q.x ^ q.y) >> 1) & 1;
     float bayer = float(8 * m + 4 * (q.y & 1) + 2 * a + ((q.y >> 1) & 1)) / 16.0;
-    float keep = smoothstep(0.55, 1.0, distance(gl_FragCoord.xy, uHero.xy) / uHero.w);
+    float hero = vOver.x > 0.5 ? distance(gl_FragCoord.xy, uHero.xy) / uHero.w : 2.0;
+    float boss = vOver.y > 0.5 ? distance(gl_FragCoord.xy, uBoss.xy) / uBoss.w : 2.0;
+    float keep = smoothstep(0.55, 1.0, min(hero, boss));
     if (keep <= bayer * 0.96 + 0.02) discard;
   }
   gl_FragColor = vec4(vColor, 1.0);

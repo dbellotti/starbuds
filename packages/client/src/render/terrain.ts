@@ -1,10 +1,12 @@
 import type * as THREE from 'three';
 
-import { PROP_SIZE, TILE_SIZE, Tile, blocksWalk, type LevelData } from '@starbuds/shared';
+import { PROP_SIZE, TILE_SIZE, Tile, blocksWalk, type BiomeId, type LevelData } from '@starbuds/shared';
 
 import { Facets, type Paint, type V3 } from './facets';
-import { PALETTES, type Palette } from './palette';
+import { PALETTES, rgb, type Palette } from './palette';
 import { LEAN, farTree, filler, propArt } from './props';
+
+type LevelProp = LevelData['props'][number];
 
 /** Tiles of scenery beyond the map edge; the camera can see about ten. */
 const APRON = 14;
@@ -209,21 +211,21 @@ function drawFence(f: Facets, g: Ground, p: Palette, tx: number, ty: number): vo
   const r = hash(tx, ty, 8);
   const joins = [[1, 0], [0, 1]].filter(([ox, oy]) => g.tile(tx + ox, ty + oy) === Tile.fence);
   if (g.level.biome === 'wood') {
-    f.box(x, 0, z, 29, 17 + r * 9, 25, p.rock, 0.86);
-    f.box(x + (r - 0.5) * 8, 17 + r * 8, z, 17, 6, 17, p.rock, 0.8);
-    for (const [ox, oy] of joins) f.box(x + ox * 16, 0, z + oy * 16, 16 + oy * 6, 15 + r * 5, 16 + ox * 6, p.rock, 0.9);
-    if (r > 0.6) f.blob(x - 6, 20, z + 5, 9, 4, 7, p.leaf2, 0.2);
+    f.box(x, 0, z, 29, 12 + r * 6, 25, p.rock, 0.86);
+    f.box(x + (r - 0.5) * 8, 12 + r * 5, z, 17, 5, 17, p.rock, 0.8);
+    for (const [ox, oy] of joins) f.box(x + ox * 16, 0, z + oy * 16, 16 + oy * 6, 11 + r * 4, 16 + ox * 6, p.rock, 0.9);
+    if (r > 0.6) f.blob(x - 6, 14, z + 5, 9, 4, 7, p.leaf2, 0.2);
     return;
   }
   const wood = [0x7d6249, 0x715740, 0x8a6d50];
-  f.box(x, 0, z, 6, 25 + r * 4, 6, wood, 0.85);
+  f.box(x, 0, z, 5.5, 18 + r * 3, 5.5, wood, 0.85);
   for (const [ox, oy] of joins) {
-    const sag = (r - 0.5) * 4;
-    for (const y of [10, 19]) f.bar([x, y, z], [x + ox * 32, y + sag, z + oy * 32], 3.4, wood);
+    const sag = (r - 0.5) * 3;
+    for (const y of [7, 14]) f.bar([x, y, z], [x + ox * 32, y + sag, z + oy * 32], 3.4, wood);
   }
   // A lone post still needs to look like it blocks the way.
   const single = joins.length === 0 && g.tile(tx - 1, ty) !== Tile.fence && g.tile(tx, ty - 1) !== Tile.fence;
-  if (single) for (const y of [10, 19]) f.bar([x - 15, y + 1, z], [x + 15, y - 1, z], 3.4, wood);
+  if (single) for (const y of [7, 14]) f.bar([x - 15, y + 1, z], [x + 15, y - 1, z], 3.4, wood);
 }
 
 function drawTall(f: Facets, g: Ground, p: Palette, tx: number, ty: number, density: number): void {
@@ -257,32 +259,54 @@ function drawTall(f: Facets, g: Ground, p: Palette, tx: number, ty: number, dens
 }
 
 /** Walk-through detail the level data does not need to carry. */
+/** Halfway from the ground towards a colour of its own: enough to notice on a walk, never in a fight. */
+function sink(paint: number, p: Palette, k: number): number {
+  const [a, b] = [rgb(p.ground[0]), rgb(paint)];
+  const at = (i: number): number => Math.round((a[i] + (b[i] - a[i]) * k) * 255);
+  return (at(0) << 16) | (at(1) << 8) | at(2);
+}
+
+/**
+ * Ground cover comes in drifts with bare field between them, and stays close to the ground's own colour. Anything
+ * small, bright and evenly scattered would read as loot.
+ */
 function drawDressing(f: Facets, g: Ground, p: Palette, tx: number, ty: number, tile: number, density: number): void {
   const r = hash(tx, ty, 9);
   const x = (tx + hash(tx, ty, 10)) * TILE_SIZE;
   const z = (ty + hash(tx, ty, 11)) * TILE_SIZE;
   const { biome } = g.level;
   f.cast = false;
-  if (tile === Tile.ground && r < 0.34 * density) {
-    f.sway = 0.8;
-    for (let i = 0; i < 4; i += 1) f.blade(x + (i - 1.5) * 3.4, z + (i % 2) * 3, 6 + ((i * 5) % 7), 3.6, (i - 1.5) * 2.4, 1, p.tuft);
-    f.sway = 0;
-  } else if (tile === Tile.ground && r < 0.42) {
-    if (biome === 'farm') {
-      const petal = [0xe6d7a8, 0xc9774f, 0x9a86b8][Math.floor(r * 1000) % 3];
-      for (let i = 0; i < 3; i += 1) f.blob(x + (i - 1) * 6, 5, z + (i % 2) * 6, 1.8, 1.4, 1.8, petal, 0);
-    } else if (biome === 'wood') {
-      f.lathe(x, z, 5, [[0, 1.6], [4, 1.4]], 0xc9b692, 0, false);
-      f.lathe(x, z, 5, [[4, 4], [7, 0]], [0x7d5148, 0x86604f], 0.05);
-    } else {
-      // Dull on purpose: anything small that glows down here is loot.
-      f.crystal(x, -1, z, 2.6, 8, 3, 1, p.cliff, 4);
+  if (tile === Tile.ground) {
+    const lush = smooth(tx * 0.19, ty * 0.19, 30);
+    if (r < (lush - 0.42) * 1.3 * density) {
+      f.sway = 0.8;
+      const tuft = p.tuft.map((c) => sink(c, p, 0.62));
+      for (let i = 0; i < 4; i += 1) f.blade(x + (i - 1.5) * 3.4, z + (i % 2) * 3, 6 + ((i * 5) % 7), 3.6, (i - 1.5) * 2.4, 1, tuft);
+      f.sway = 0;
     }
-  } else if (r > 0.94) {
-    for (let i = 0; i < 3; i += 1) f.blob(x + (i - 1) * 7, 1, z + (i % 2) * 6, 3 + i, 2.4, 3.4, p.rock, 0.2);
+    const bloom = smooth(tx * 0.23, ty * 0.23, 31);
+    if (bloom > 0.7 && hash(tx, ty, 32) < 0.42) flowers(f, p, biome, x, z, smooth(tx * 0.09, ty * 0.09, 33));
   }
-  if (biome === 'crater' && tile !== Tile.path && r > 0.8 && r < 0.84) f.box(x, 0, z, 10, 4, 5, [0x8a5138, 0x7d808b], 0.7);
+  const stony = smooth(tx * 0.21, ty * 0.21, 34);
+  if (stony > 0.74 && hash(tx, ty, 35) < 0.2) {
+    const grey = sink(p.rock[2], p, 0.6);
+    for (let i = 0; i < 3; i += 1) f.blob(x + (i - 1) * 8, 0.6, z + (i % 2) * 7, 3.4 + i, 2, 3.8, grey, 0.2);
+  }
+  if (biome === 'crater' && tile !== Tile.path && r > 0.985) f.box(x, 0, z, 10, 4, 5, [0x6a4638, 0x5f5f68], 0.7);
   f.cast = true;
+}
+
+/** One kind of flower per drift. */
+function flowers(f: Facets, p: Palette, biome: BiomeId, x: number, z: number, kind: number): void {
+  if (biome === 'farm') {
+    const petal = sink(kind < 0.4 ? 0x9a5f45 : kind < 0.62 ? 0xa89a72 : 0x716a8a, p, 0.62);
+    for (let i = 0; i < 3; i += 1) f.blob(x + (i - 1) * 7, 3.5, z + ((i * 5) % 3) * 4, 1.7, 1.1, 1.7, petal, 0);
+  } else if (biome === 'wood') {
+    f.lathe(x, z, 5, [[0, 1.5], [3.5, 1.3]], sink(0xa89878, p, 0.6), 0, false);
+    f.lathe(x, z, 5, [[3.5, 3.8], [6, 0]], sink(0x86503f, p, 0.7), 0.05);
+  } else {
+    f.crystal(x, -1, z, 2.6, 8, 3, 1, p.cliff, 4);
+  }
 }
 
 function drawWallTile(f: Facets, g: Ground, p: Palette, tx: number, ty: number): void {
@@ -343,43 +367,59 @@ function drawCrossing(f: Facets, g: Ground, tx: number, ty: number): void {
   f.cast = true;
 }
 
-export function buildWorld(level: LevelData, density: number): WorldMeshes {
+/**
+ * Builds the level a chunk at a time, nearest to `near` first, pushing finished meshes into `out`. Each step is a few
+ * milliseconds, so the caller decides how much of a frame to spend.
+ */
+export function* buildWorld(level: LevelData, density: number, near: { x: number; y: number }, out: WorldMeshes): Generator<void, void> {
   const p = PALETTES[level.biome];
   const g = new Ground(level);
-  const out: WorldMeshes = { ground: [], shadows: [], lights: [], windmills: [], impact: null };
-  if (level.biome === 'crater') out.impact = { x: level.bossArena.x, z: level.bossArena.y };
   const chunksX = Math.ceil((level.width + APRON * 2) / CHUNK);
   const chunksY = Math.ceil((level.height + APRON * 2) / CHUNK);
-  const chunks = Array.from({ length: chunksX * chunksY }, (_, i) => new Facets(level.seed + i * 977 + 13));
-  const chunkOf = (tx: number, ty: number): Facets =>
-    chunks[Math.min(chunksY - 1, Math.floor((ty + APRON) / CHUNK)) * chunksX + Math.min(chunksX - 1, Math.floor((tx + APRON) / CHUNK))];
-
-  for (let ty = -APRON; ty < level.height + APRON; ty += 1) {
-    for (let tx = -APRON; tx < level.width + APRON; tx += 1) {
-      const f = chunkOf(tx, ty);
-      const tile = g.tile(tx, ty);
-      drawGround(f, g, p, tx, ty);
-      if (tile === Tile.fence) drawFence(f, g, p, tx, ty);
-      else if (tile === Tile.tall) drawTall(f, g, p, tx, ty, density);
-      else if (tile === Tile.water) drawShore(f, g, p, tx, ty);
-      else if (!blocksWalk(tile)) drawDressing(f, g, p, tx, ty, tile, density);
-      else if (!g.isCovered(tx, ty)) drawWallTile(f, g, p, tx, ty);
-      drawCrossing(f, g, tx, ty);
+  const chunkOf = (tx: number, ty: number): number => Math.floor((ty + APRON) / CHUNK) * chunksX + Math.floor((tx + APRON) / CHUNK);
+  const props = Array.from({ length: chunksX * chunksY }, (): LevelProp[] => []);
+  for (const prop of level.props) props[chunkOf(Math.floor(prop.x / TILE_SIZE), Math.floor(prop.y / TILE_SIZE))].push(prop);
+  const distance = (i: number): number => {
+    const cx = (((i % chunksX) + 0.5) * CHUNK - APRON) * TILE_SIZE;
+    const cy = ((Math.floor(i / chunksX) + 0.5) * CHUNK - APRON) * TILE_SIZE;
+    return Math.hypot(cx - near.x, cy - near.y);
+  };
+  const order = props.map((_, i) => i).sort((a, b) => distance(a) - distance(b));
+  yield;
+  for (const i of order) {
+    const f = new Facets(level.seed + i * 977 + 13);
+    const tx0 = (i % chunksX) * CHUNK - APRON;
+    const ty0 = Math.floor(i / chunksX) * CHUNK - APRON;
+    const tx1 = Math.min(tx0 + CHUNK, level.width + APRON);
+    const ty1 = Math.min(ty0 + CHUNK, level.height + APRON);
+    for (let ty = ty0; ty < ty1; ty += 1) for (let tx = tx0; tx < tx1; tx += 1) drawTile(f, g, p, tx, ty, density);
+    for (const prop of props[i]) {
+      const art = propArt(prop.kind, level.biome);
+      if (art) f.at(prop.x, 0, prop.y, 0, 1, () => art(f, prop.variant, p));
+      light(out, prop.kind, prop.x, prop.y, prop.variant);
     }
-  }
-  for (const prop of level.props) {
-    const art = propArt(prop.kind, level.biome);
-    const f = chunkOf(Math.floor(prop.x / TILE_SIZE), Math.floor(prop.y / TILE_SIZE));
-    if (art) f.at(prop.x, 0, prop.y, 0, 1, () => art(f, prop.variant, p));
-    light(out, prop.kind, prop.x, prop.y, prop.variant);
-  }
-  for (const f of chunks) {
     if (f.count === 0) continue;
     out.ground.push(f.bake(p));
     const shadow = f.bakeShadow();
     if (shadow) out.shadows.push(shadow);
+    yield;
   }
-  return out;
+}
+
+export function emptyWorld(level: LevelData): WorldMeshes {
+  const impact = level.biome === 'crater' ? { x: level.bossArena.x, z: level.bossArena.y } : null;
+  return { ground: [], shadows: [], lights: [], windmills: [], impact };
+}
+
+function drawTile(f: Facets, g: Ground, p: Palette, tx: number, ty: number, density: number): void {
+  const tile = g.tile(tx, ty);
+  drawGround(f, g, p, tx, ty);
+  if (tile === Tile.fence) drawFence(f, g, p, tx, ty);
+  else if (tile === Tile.tall) drawTall(f, g, p, tx, ty, density);
+  else if (tile === Tile.water) drawShore(f, g, p, tx, ty);
+  else if (!blocksWalk(tile)) drawDressing(f, g, p, tx, ty, tile, density);
+  else if (!g.isCovered(tx, ty)) drawWallTile(f, g, p, tx, ty);
+  drawCrossing(f, g, tx, ty);
 }
 
 function light(out: WorldMeshes, kind: string, x: number, y: number, v: number): void {

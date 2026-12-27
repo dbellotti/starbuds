@@ -23,6 +23,12 @@ const TITLE: Palette = {
 };
 const LOBBY: Palette = { ...PALETTES.crater, fog: rgb(0x120f1c), sky: [0.52, 0.52, 0.78] };
 
+/** Where each hero faces on the title (camera is at +pi/2), and how far they turn to look at the crash. */
+const STANCES = [1.0, 1.4, 1.72, 2.3];
+const GLANCE = [-0.75, -0.8, 0.85, 0.8];
+
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+
 function mix(a: Rgb, b: Rgb, t: number): Rgb {
   const k = Math.max(0, Math.min(1, t));
   return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
@@ -179,20 +185,28 @@ export class Vista {
   private readonly frame: RenderFrame;
   private time = 0;
 
-  constructor(ground: THREE.Material) {
+  constructor(private readonly ground: THREE.Material) {
+    this.frame = { localId: 0, snapshot: fakeSnapshot() };
+  }
+
+  /** Builds both sets in short steps, so the loading bar keeps moving. */
+  *build(): Generator<void, void> {
     for (const [scene, seed, draw] of [['title', 21, titleSet], ['lobby', 34, lobbySet]] as const) {
       const p = this.palettes[scene];
       const f = new Facets(seed);
       draw(f, p);
+      yield;
       const set = new THREE.Group();
-      const mesh = new THREE.Mesh(f.bake(p, false), ground);
+      const mesh = new THREE.Mesh(f.bake(p, false), this.ground);
       set.add(mesh);
+      yield;
       const cast = f.bakeShadow();
       if (cast) {
         const s = new THREE.Mesh(cast, this.shadow);
         s.renderOrder = 1;
         set.add(s);
       }
+      yield;
       if (scene === 'title') {
         const above = new Facets(5);
         sky(above);
@@ -203,8 +217,8 @@ export class Vista {
       }
       this.sets[scene] = set;
       this.group.add(set);
+      yield;
     }
-    this.frame = { localId: 0, snapshot: fakeSnapshot() };
   }
 
   /** Positions camera and actors, and paints the moving parts. Returns the frame for Creatures. */
@@ -259,11 +273,12 @@ export class Vista {
     b.shapes.sails.add(-190 + 17, 135, -210 + 20, 0.2, 1.3, 1.3, 1.3, [1, 1, 1], 0, 1, t * 0.45, 0, 0, 1);
     b.lights.add(112, -20, 150, [1.3, 0.8, 0.4], 1.1);
     b.lights.add(200, -190, 420, ICE, 0.8);
-    const aims = [-1.0, -1.45, -1.9, -2.1];
-    const spots = [[22, 92], [60, 114], [98, 98], [136, 116]];
+    const spots = [[18, 100], [58, 124], [100, 104], [142, 122]];
     this.cast(t, (p, i) => {
       [p.x, p.y] = spots[i];
-      p.aim = aims[i];
+      // Three-quarter to the camera; now and then one of them checks on the light behind the barn.
+      const uneasy = Math.max(0, Math.sin(t * 0.37 + i * 1.9) - 0.72) / 0.28;
+      p.aim = STANCES[i] + Math.sin(t * 0.5 + i * 2.3) * 0.07 + smooth(uneasy) * GLANCE[i];
       b.lights.add(p.x, p.y, 54, CLASS_RGB[CLASS_IDS[i]], 0.8);
     });
   }

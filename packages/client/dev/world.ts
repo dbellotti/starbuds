@@ -1,13 +1,17 @@
 /**
  * Dev-only page: drives the renderer with a scripted fake snapshot stream.
- *   ?stage=0..2  &seed=n  &mode=calm|fight|zones|shots|fx|stage|title|lobby  &quality=low|medium|high
+ *   ?stage=0..2  &seed=n  &mode=calm|fight|zones|shots|fx|stage|title|lobby|sim  &quality=low|medium|high
+ *   mode=sim runs the real World with the bot: &class=hen|frog|bat|snake &from=hunt|boss|cleared &mortal
  *   &at=spawn|boss|shard0|shard1|shard2|edge|x,y  &heroes=n
  */
 import {
-  CLASS_IDS, SHARD_RADIUS, generateLevel, type EnemyKind, type EnemySnap, type FxKind, type GameEvent, type PickupKind,
+  CLASS_IDS, SHARD_RADIUS, TICK_DT, emptyInput, generateLevel, type EnemyKind, type EnemySnap, type FxKind, type GameEvent, type PickupKind,
   type PlayerSnap, type ProjectileKind, type ProjectileSnap, type Snapshot, type ZoneKind, type ZoneSnap
 } from '@starbuds/shared';
 
+import { World } from '@starbuds/sim';
+
+import { botInput } from '../../sim/src/bot';
 import { DEFAULT_SETTINGS, type Settings } from '../src/contracts';
 import { createRenderer } from '../src/render';
 
@@ -146,6 +150,10 @@ function script(dt: number): void {
       { x: home.x + 180, y: home.y - 110, progress: 1, done: true, active: false }
     ];
     snapshot.stage.rift = { x: home.x + 210, y: home.y + 70, progress: 0.4 };
+    snapshot.orbitals = (['chick', 'chick', 'boulder', 'satellite'] as const).map((kind, i) => {
+      const [a, r] = [clock * 1.7 + i * 1.6, [34, 34, 56, 76][i]];
+      return { id: 60 + i, kind, owner: 1, x: home.x - 70 + Math.cos(a) * r, y: home.y + 40 + Math.sin(a) * r };
+    });
     snapshot.pickups = PICKUPS.map((kind, i) => ({ id: i + 3, kind, x: home.x - 120 + i * 45, y: home.y + 110 }));
     me.x = home.x - 70;
     me.y = home.y + 40;
@@ -210,12 +218,60 @@ function fight(dt: number): void {
 const js: number[] = [];
 const report = window as unknown as { __stats: () => object; __ready: boolean };
 
+let world: World | null = null;
+/** One real tick. The harness hero cannot die, so a boss can be watched for as long as it takes. */
+function simTick(): void {
+  if (!world) return;
+  const w = world;
+  // Nobody walks into an open rift: it is there to be looked at.
+  const hold = q.get('from') === 'cleared' && w.stage.rift !== null;
+  for (const p of w.players) {
+    w.setInput(p.id, hold ? emptyInput() : botInput(w, p.id));
+    if (!q.has('mortal')) p.hp = p.stats.maxHp;
+  }
+  w.step();
+}
+
+function openSim(): World {
+  const from = q.get('from') ?? 'hunt';
+  const n = Number(q.get('heroes') ?? 1);
+  const first = Math.max(0, CLASS_IDS.indexOf((q.get('class') ?? 'hen') as (typeof CLASS_IDS)[number]));
+  const w = new World({
+    seed: Number(q.get('seed') ?? 5), night: 1, solo: n === 1, startStage: stage,
+    players: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'bot', classId: CLASS_IDS[(first + i) % 4], ranks: {} }))
+  });
+  world = w;
+  if (from !== 'hunt') {
+    while (w.stage.phase === 'intro') simTick();
+    for (const s of w.stage.shards) s.done = true;
+    for (const p of w.players) [p.x, p.y] = [w.level.bossArena.x + p.id * 24, w.level.bossArena.y + 150];
+    simTick();
+  }
+  if (from === 'cleared') {
+    for (let i = 0; i < 40000 && !w.stage.rift; i += 1) {
+      const boss = w.enemy(w.stage.bossId);
+      if (boss) boss.hp = Math.min(boss.hp, 5);
+      simTick();
+    }
+    for (const p of w.players) p.x = (w.stage.rift?.x ?? p.x) - 60 - p.id * 40;
+  }
+  w.takeEvents();
+  return w;
+}
+
 async function main(): Promise<void> {
   const began = performance.now();
-  await renderer.init(canvas, settings, () => undefined);
+  const marks: Array<[number, number]> = [];
+  Object.assign(window, { __marks: marks });
+  await renderer.init(canvas, settings, (p) => marks.push([Math.round(performance.now()), Math.round(p * 100)]));
   const booted = performance.now();
+  marks.push([Math.round(booted), 100]);
   renderer.setPlayers(CLASS_IDS.map((classId, i) => ({ id: i + 1, classId, name: classId })));
-  if (mode !== 'title' && mode !== 'lobby') renderer.loadLevel(level);
+  if (mode === 'sim') {
+    const w = openSim();
+    renderer.setPlayers(w.players.map((p) => ({ id: p.id, classId: p.classId, name: p.name })));
+    renderer.loadLevel(w.level);
+  } else if (mode !== 'title' && mode !== 'lobby') renderer.loadLevel(level);
   const loaded = performance.now();
   addEventListener('resize', () => renderer.resize());
   if (mode === 'shots') SHOTS.forEach((k, i) => label(k, ...grid(i, 6, 105, 100, 3)));
@@ -226,6 +282,14 @@ async function main(): Promise<void> {
   // Software GL is slow, so the script runs on its own fixed clock rather than on wall time.
   const step = (dt: number): void => {
     if (mode === 'title' || mode === 'lobby') renderer.renderMenu(dt, mode);
+    else if (world) {
+      const version = world.levelVersion;
+      simTick();
+      if (world.levelVersion !== version) renderer.loadLevel(world.level);
+      const real = world.takeEvents();
+      renderer.handleEvents(real, 1);
+      renderer.render({ snapshot: world.snapshot(real), localId: 1 }, TICK_DT);
+    }
     else {
       script(dt);
       renderer.handleEvents(events, 1);
@@ -245,6 +309,7 @@ async function main(): Promise<void> {
     requestAnimationFrame(loop);
   };
   (window as unknown as { __renderer: unknown }).__renderer = renderer;
+  Object.assign(window, { __world: world, __tick: simTick });
   report.__stats = () => ({ ...renderer.stats, boot: booted - began, load: loaded - booted, frames });
   requestAnimationFrame(loop);
   void SHARD_RADIUS;

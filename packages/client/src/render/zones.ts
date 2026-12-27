@@ -48,6 +48,16 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
       break;
 
     case 'gravity':
+      if (r > 200) {
+        // An arena-wide pull hurts nobody by itself: show which way it drags and leave the floor to the real telegraphs.
+        decals.round(Shape.swirl, z.x, z.y, r * alive, c, 0.17 * alive, 0, 0, z.id * 0.37, 0);
+        for (let i = 0; i < 3; i += 1) {
+          const k = (b.time * 0.55 + i / 3) % 1;
+          decals.round(Shape.shock, z.x, z.y, r * (1 - k * 0.8), c, 0.4 * alive * Math.sin(k * Math.PI), 0, 4, i, 0.6);
+        }
+        inward(b, z, r, c, 60);
+        break;
+      }
       decals.round(Shape.blob, z.x, z.y, r * 0.95, VOID, 0.4 * alive);
       decals.round(Shape.swirl, z.x, z.y, r * alive, c, 0.62 * alive, 0, 0, z.id * 0.37, 0.3);
       s.orb.add(z.x, 15, z.y, b.time * 4, 7, 7, 7, hot, 1);

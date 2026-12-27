@@ -152,13 +152,37 @@ function tractorBody(f: Facets, body: Paint): void {
   }
 }
 
+const COIL = [0x8f672e, 0x855f2a];
+
+/** Rolled bale lying along z, net wrap round the barrel and the coil showing at the near end. */
+export function roundBale(f: Facets, r: number, long: number): void {
+  const n = 12;
+  const at = (a: number, z: number, k = r): V3 => [Math.cos(a) * k, r + Math.sin(a) * k, z];
+  for (let i = 0; i < n; i += 1) {
+    const [a, b] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
+    const strip = (z0: number, z1: number, k: number, paint: Paint): void =>
+      f.quad(at(a, z0 * long, k), at(b, z0 * long, k), at(b, z1 * long, k), at(a, z1 * long, k), paint, [0, r, 0]);
+    strip(-0.5, 0.5, r, STRAW);
+    f.cast = false;
+    for (const z of [-0.25, 0.25]) strip(z - 0.05, z + 0.05, r * 1.03, COIL);
+    f.cast = true;
+    for (const s of [-0.5, 0.5]) f.tri(at(a, s * long), at(b, s * long), [0, r, s * long], [0xd9b264, 0xcfa656], [0, r, 0]);
+  }
+  const turns = 2.6;
+  const steps = Math.round(turns * 9);
+  const width = r * 0.13;
+  f.cast = false;
+  for (let i = 0; i < steps; i += 1) {
+    const p = (j: number, w: number): V3 => at((j / 9) * Math.PI * 2, long / 2 + 0.5, r * (0.1 + (0.78 * j) / steps) + w);
+    f.quad(p(i, 0), p(i + 1, 0), p(i + 1, width), p(i, width), COIL, [0, r, 0]);
+  }
+  f.cast = true;
+}
+
 const hay: PropArt = (f, v) => {
   if (v < 0.55) {
-    // Round bale on its side.
-    f.at(0, 13, 0, v * 9, 1, () => f.tilt(0, Math.PI / 2, () => f.at(0, -13, 0, 0, 1, () => {
-      f.lathe(0, 0, 9, [[0, 0], [0, 13.5], [26, 13.5]], STRAW, 0.03);
-      f.lathe(0, 0, 6, [[26, 7], [26.6, 6]], [0xa57a36, 0x9a7031]);
-    })));
+    // Never end-on away from the camera: the coil is what says "hay" and not "boulder".
+    f.at(0, 0, 0, (v / 0.55 - 0.5) * 1.5 + (v < 0.275 ? -0.25 : 0.25), 1, () => roundBale(f, 14, 25));
   } else {
     f.box(0, 0, 0, 29, 15, 22, STRAW, 0.97);
     f.at(0, 15, 0, 0.5, 1, () => f.box(0, 0, 0, 22, 12, 18, STRAW, 0.95));
@@ -166,8 +190,8 @@ const hay: PropArt = (f, v) => {
 };
 
 const haystack: PropArt = (f) => {
-  f.lathe(0, 0, 8, [[0, 29], [16, 31], [34, 22], [48, 8], [52, 0]], STRAW, 0.08);
-  f.bar([6, 10, 24], [18, 48, 34], 2.4, DARK_WOOD);
+  // Three rolled bales, stacked the way every farm stacks them.
+  for (const [x, y, z] of [[-15.5, 0, 0], [15.5, 0, 2], [0, 26, -1]]) f.at(x, y, z, x * 0.004, 1, () => roundBale(f, 15.5, 46));
 };
 
 const trough: PropArt = (f) => {

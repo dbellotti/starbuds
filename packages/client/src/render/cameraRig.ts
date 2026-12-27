@@ -100,16 +100,12 @@ export class CameraRig {
     shared.uFall.value.set(235 * k, 590 * k);
   }
 
-  /** Hole punched in tall scenery in front of the local hero. */
-  reveal(x: number, z: number, bufferWidth: number, bufferHeight: number, on: boolean): void {
-    if (!on) {
-      shared.uHero.value.set(0, 0, 0, 1);
-      return;
-    }
+  /** Aims a hole in tall scenery at a spot on the ground, for whoever stands there. */
+  reveal(hole: THREE.Vector4, x: number, z: number, radius: number, bufferWidth: number, bufferHeight: number): void {
     const v = this.ray.set(x, 12, z).applyMatrix4(this.camera.matrixWorldInverse);
     const depth = -v.z;
     v.applyMatrix4(this.camera.projectionMatrix);
-    shared.uHero.value.set((v.x * 0.5 + 0.5) * bufferWidth, (v.y * 0.5 + 0.5) * bufferHeight, depth, (bufferHeight * 62) / VIEW_HEIGHT);
+    hole.set((v.x * 0.5 + 0.5) * bufferWidth, (v.y * 0.5 + 0.5) * bufferHeight, depth, (bufferHeight * radius) / VIEW_HEIGHT);
   }
 
   toWorld(sx: number, sy: number): { x: number; y: number } {

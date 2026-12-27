@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { ClassId, GameEvent, LevelData, PlayerSnap } from '@starbuds/shared';
+import type { ClassId, GameEvent, LevelData, PlayerSnap, Snapshot } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
 import { CameraRig } from './cameraRig';
@@ -12,16 +12,19 @@ import { applyPalette, createShadowMaterial, createStaticMaterial, shared } from
 import { CLASS_RGB, METEOR, PALETTES, rgb, type Rgb } from './palette';
 import { Numbers, Particles } from './particles';
 import { ProjectileArt } from './projectiles';
-import { drawAmbience, drawHeroGround, drawPickups, drawStage } from './scenery';
+import { drawAmbience, drawHeroGround, drawOrbitals, drawPickups, drawStage } from './scenery';
 import { Shapes } from './shapes';
 import type { Brush } from './stage';
-import { buildWorld, type WorldMeshes } from './terrain';
+import { buildWorld, emptyWorld, type WorldMeshes } from './terrain';
 import { Vista, type MenuScene } from './vista';
 import { drawZones } from './zones';
 
 const PARTICLES = 1300;
 const NEUTRAL: Rgb = rgb(METEOR);
 const breathe = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+/** Milliseconds of terrain building when a level arrives, and per frame after that while the rest fills in. */
+const FIRST_SLICE = 45;
+const FRAME_SLICE = 5;
 
 class WorldRenderer implements GameRenderer {
   readonly stats = { fps: 60, frameMs: 0, drawCalls: 0, triangles: 0, worldMs: 0, quality: 'medium' as 'low' | 'medium' | 'high' };
@@ -37,6 +40,8 @@ class WorldRenderer implements GameRenderer {
   private readonly shadow = createShadowMaterial();
   private readonly terrain = new THREE.Group();
   private world: WorldMeshes | null = null;
+  /** Terrain still being built, nearest chunks first. */
+  private building: Generator<void, void> | null = null;
   private level: LevelData | null = null;
   private vista: Vista | null = null;
   private mode: 'none' | 'game' | MenuScene = 'none';
@@ -68,6 +73,7 @@ class WorldRenderer implements GameRenderer {
     await breathe();
 
     const shapes = new Shapes();
+    await breathe();
     const decals = new Decals();
     const lights = new Lights();
     const particles = new Particles(PARTICLES);
@@ -80,24 +86,48 @@ class WorldRenderer implements GameRenderer {
       (id) => this.last?.snapshot.players.find((p) => p.id === id) ?? null
     );
     this.scene.add(this.terrain, lights.mesh, decals.mesh, shapes.group, particles.mesh, this.numbers.mesh);
-    onProgress(0.3);
+    onProgress(0.15);
     await breathe();
-
-    this.actors();
-    onProgress(0.75);
+    const creatures = this.actors();
     await breathe();
+    await creatures.warmup((p) => onProgress(0.15 + p * 0.55));
 
-    this.vista = new Vista(this.ground);
-    this.scene.add(this.vista.group);
-    onProgress(0.9);
+    const vista = new Vista(this.ground);
+    for (const step = vista.build(); !step.next().done;) await breathe();
+    this.vista = vista;
+    this.scene.add(vista.group);
+    onProgress(0.85);
     await breathe();
     this.resize();
     this.applySettings(settings);
-    // Draw once with everything present, so no shader compiles in the middle of a fight.
-    this.scene.traverse((o) => { o.userData.hidden = !o.visible; o.visible = true; });
-    this.gl.compile(this.scene, this.vista.camera);
-    this.scene.traverse((o) => { o.visible = !o.userData.hidden; });
-    onProgress(1);
+    await this.compile(vista.camera, (p) => onProgress(0.85 + p * 0.15));
+  }
+
+  /** Every shader once, one per step, so none compiles in the middle of a fight. */
+  private async compile(camera: THREE.Camera, onProgress: (p: number) => void): Promise<void> {
+    const seen = new Map<THREE.Material, THREE.Mesh>();
+    this.scene.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+      if (!seen.has(mesh.material)) seen.set(mesh.material, mesh);
+    });
+    let done = 0;
+    this.gl.setViewport(0, 0, 8, 8);
+    for (const mesh of seen.values()) {
+      // Drivers put off the real work until something is drawn, so draw one instance of it behind the loading screen.
+      const alone = new THREE.Scene();
+      const proxy = new THREE.Mesh(mesh.geometry, mesh.material);
+      proxy.frustumCulled = false;
+      alone.add(proxy);
+      const g = mesh.geometry as THREE.InstancedBufferGeometry;
+      const count = g.instanceCount;
+      if (count === 0) g.instanceCount = 1;
+      this.gl.render(alone, camera);
+      g.instanceCount = count;
+      onProgress((done += 1) / seen.size);
+      await breathe();
+    }
+    this.adopt();
   }
 
   private actors(): Creatures {
@@ -112,13 +142,9 @@ class WorldRenderer implements GameRenderer {
     this.unloadLevel();
     this.level = level;
     const density = { low: 0.45, medium: 0.8, high: 1 }[this.governor.tier];
-    this.world = buildWorld(level, density);
-    for (const g of this.world.ground) this.terrain.add(freeze(new THREE.Mesh(g, this.ground)));
-    for (const g of this.world.shadows) {
-      const m = freeze(new THREE.Mesh(g, this.shadow));
-      m.renderOrder = 1;
-      this.terrain.add(m);
-    }
+    this.world = emptyWorld(level);
+    this.building = buildWorld(level, density, level.spawn, this.world);
+    this.construct(FIRST_SLICE);
     this.effects.clear();
     this.brush.particles.reset();
     this.numbers.reset();
@@ -126,7 +152,24 @@ class WorldRenderer implements GameRenderer {
     this.mode = 'none';
   }
 
+  /** Carries on building terrain for about `budget` ms. */
+  private construct(budget: number): void {
+    const { building, world } = this;
+    if (!building || !world) return;
+    const until = performance.now() + budget;
+    do {
+      if (building.next().done) this.building = null;
+    } while (this.building && performance.now() < until);
+    for (const g of world.ground.splice(0)) this.terrain.add(freeze(new THREE.Mesh(g, this.ground)));
+    for (const g of world.shadows.splice(0)) {
+      const m = freeze(new THREE.Mesh(g, this.shadow));
+      m.renderOrder = 1;
+      this.terrain.add(m);
+    }
+  }
+
   private unloadLevel(): void {
+    this.building = null;
     for (const child of [...this.terrain.children]) {
       ((child as THREE.Mesh).geometry).dispose();
       this.terrain.remove(child);
@@ -160,6 +203,7 @@ class WorldRenderer implements GameRenderer {
     const { snapshot, localId } = frame;
     if (this.mode !== 'game' && this.level) this.enter('game', PALETTES[this.level.biome]);
     this.last = frame;
+    this.construct(FRAME_SLICE);
     const step = Math.min(dt, 0.1);
     this.begin(snapshot.paused ? 0 : step);
 
@@ -168,8 +212,8 @@ class WorldRenderer implements GameRenderer {
       if (this.needsSnap) this.rig.snap(hero.x, hero.y);
       this.needsSnap = false;
       this.rig.follow(hero.x, hero.y, hero.aim, step);
-      this.rig.reveal(hero.x, hero.y, this.canvas.width, this.canvas.height, hero.status !== 'dead');
     }
+    this.openView(hero, snapshot);
     for (let i = 0; i < 4; i += 1) {
       const p = snapshot.players[i];
       if (p) shared.uPush.value[i].set(p.x, p.y, 26);
@@ -182,12 +226,23 @@ class WorldRenderer implements GameRenderer {
     drawHeroGround(b, snapshot.players, this.colorOf, localId);
     drawStage(b, snapshot.stage);
     drawPickups(b, snapshot.pickups);
+    drawOrbitals(b, snapshot.orbitals, snapshot.players, this.colorOf);
     this.effects.update(b.dt);
     drawZones(b, snapshot.zones, this.colorOf);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
     this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera);
     this.finish(this.rig.camera, started);
+  }
+
+  private openView(hero: PlayerSnap | undefined, snapshot: Snapshot): void {
+    const { uHero, uBoss } = shared;
+    const { width, height } = this.canvas;
+    uHero.value.set(0, 0, 0, 1);
+    uBoss.value.set(0, 0, 0, 1);
+    if (hero && hero.status !== 'dead') this.rig.reveal(uHero.value, hero.x, hero.y, 62, width, height);
+    if (snapshot.stage.bossId === 0) return;
+    for (const e of snapshot.enemies) if (e.id === snapshot.stage.bossId) this.rig.reveal(uBoss.value, e.x, e.y - 14, 105, width, height);
   }
 
   /** The local hero, or whoever is still standing once they are gone. */
@@ -204,6 +259,7 @@ class WorldRenderer implements GameRenderer {
     const step = Math.min(dt, 0.1);
     this.begin(step);
     shared.uHero.value.set(0, 0, 0, 1);
+    shared.uBoss.value.set(0, 0, 0, 1);
     for (const p of shared.uPush.value) p.set(1e6, 1e6, 1);
     const frame = this.vista.draw(this.brush, scene, step, this.rig.camera.aspect, this.picked);
     this.creatures?.update(frame, this.vista.classOf, step, this.vista.camera);
