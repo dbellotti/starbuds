@@ -4,6 +4,8 @@
  */
 import * as THREE from 'three';
 
+import { coarseSides, thin, trim } from './simplify';
+
 export type V3 = readonly [number, number, number];
 export type V2 = readonly [number, number];
 
@@ -168,7 +170,7 @@ export class Sculpt {
 
   loft(shape: Ring[], paint: Paint, o: LoftOptions = {}): void {
     const rings = this.coarse ? thin(shape) : shape;
-    const n = this.coarse ? coarseSides(o.n ?? 7) : o.n ?? 7;
+    const n = this.coarse ? coarseSides(o.n ?? 7, Math.max(...rings.map((r) => Math.max(r.r[0], r.r[1])))) : o.n ?? 7;
     const axis = o.axis ?? 'path';
     const rough = o.rough ?? 0.035;
     const power = 1 - (o.square ?? 0) * 0.7;
@@ -226,7 +228,7 @@ export class Sculpt {
 
   /** Low-poly ellipsoid, poles on Y. */
   ball(at: V3, r: V3, paint: Paint, o: LoftOptions & { rows?: number } = {}): void {
-    const rows = o.rows ?? 4;
+    const rows = this.coarse ? Math.min(3, Math.max(2, (o.rows ?? 4) - 1)) : o.rows ?? 4;
     const rings: Ring[] = [];
     for (let i = 0; i <= rows; i++) {
       const a = -Math.PI / 2 + (i / rows) * Math.PI;
@@ -277,7 +279,7 @@ export class Sculpt {
 
   /** Extruded polygon in the local XY plane from z=0 to z=depth, front face inset by `bevel` (fraction). */
   plate(outline: V2[], depth: number, paint: Paint, o: PartOptions & { bevel?: number; face?: Paint } = {}): void {
-    const pts = ccw(this.coarse ? trim(outline, 6) : outline);
+    const pts = ccw(this.coarse ? trim(outline, 5) : outline);
     const mid = centroid(pts);
     const k = 1 - (o.bevel ?? 0);
     const face = o.face ?? paint;
@@ -419,6 +421,7 @@ export class Sculpt {
 
   /** `keepHidden` keeps facets buried inside other parts: needed when animation pulls the parts well apart. */
   finish(options: { keepHidden?: boolean } = {}): Rig {
+    if (this.coarse) this.dropUndersides();
     let shade = this.bakeOcclusion();
     if (!options.keepHidden) shade = this.dropBuried(shade);
     const count = this.owner.length;
@@ -465,6 +468,12 @@ export class Sculpt {
     };
   }
 
+  /** The game camera never sees facets that face the ground, except on wings, which flap. */
+  private dropUndersides(): void {
+    const keep = Float32Array.from(this.owner, (bone, t) => (this.normalOf(t)[1] > -0.72 || /wing|tip/.test(this.bones[bone].name) ? 1 : -1));
+    this.dropBuried(keep);
+  }
+
   /** Second opinion before dropping a facet: a dense fan of rays from near each corner. */
   private isBuried(
     q: Float32Array, t: number, nx: number, ny: number, nz: number, centre: Float32Array, radius: Float32Array,
@@ -491,7 +500,7 @@ export class Sculpt {
     return true;
   }
 
-  /** Removes facets no occlusion ray could escape from. Roughly a tenth of a layered model is never visible. */
+  /** Removes facets marked with a negative shade: no occlusion ray could escape from them. Roughly a tenth of a layered model is never visible. */
   private dropBuried(shade: Float32Array): Float32Array {
     let w = 0;
     for (let t = 0; t < this.owner.length; t++) {
@@ -615,53 +624,6 @@ export class Sculpt {
     if (i < 0) throw new Error(`Unknown bone ${name}`);
     return i;
   }
-}
-
-const coarseSides = (n: number) => (n >= 9 ? 6 : n >= 7 ? 5 : n >= 5 ? 4 : 3);
-
-/** Drops the rings that matter least to the silhouette, keeping both ends. */
-function thin(shape: Ring[]): Ring[] {
-  const rings = [...shape];
-  const widest = Math.max(...rings.map((r) => Math.max(r.r[0], r.r[1])));
-  while (rings.length > 3) {
-    let best = -1;
-    let least = widest * 0.42;
-    for (let i = 1; i + 1 < rings.length; i++) {
-      const a = rings[i - 1], b = rings[i], c = rings[i + 1];
-      const la = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
-      const lc = Math.hypot(b.p[0] - c.p[0], b.p[1] - c.p[1], b.p[2] - c.p[2]);
-      const t = la / (la + lc || 1);
-      const off = (x: number, y: number, z: number) => y - (x + (z - x) * t);
-      const loss = Math.hypot(off(a.p[0], b.p[0], c.p[0]), off(a.p[1], b.p[1], c.p[1]), off(a.p[2], b.p[2], c.p[2]))
-        + Math.max(Math.abs(off(a.r[0], b.r[0], c.r[0])), Math.abs(off(a.r[1], b.r[1], c.r[1])));
-      if (loss < least) {
-        least = loss;
-        best = i;
-      }
-    }
-    if (best < 0) break;
-    rings.splice(best, 1);
-  }
-  return rings;
-}
-
-/** Reduces an outline to `most` points by cutting its flattest corners. */
-function trim(outline: V2[], most: number): V2[] {
-  const pts = [...outline];
-  while (pts.length > most) {
-    let best = 0;
-    let least = Infinity;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length];
-      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
-      if (area < least) {
-        least = area;
-        best = i;
-      }
-    }
-    pts.splice(best, 1);
-  }
-  return pts;
 }
 
 function centroid(pts: V2[]): V2 {

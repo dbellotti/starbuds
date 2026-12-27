@@ -4,6 +4,8 @@ import * as G from './glyphs';
 import { ngon, type P, Pen, shade, star } from './pen';
 
 const { C } = G;
+/** Lighter than the hero's fur, so the wings hold up at 40 px on a dark button. */
+const WING = 0x8374cc;
 const RARITY_COLOR: Record<Rarity, number> = { common: 0xb8c49a, rare: 0x58b0ff, epic: 0xffb52e };
 const HEN = CLASS_COLORS.hen;
 const FROG = CLASS_COLORS.frog;
@@ -70,12 +72,18 @@ const ICONS: Record<string, Draw> = {
     for (const a of [-0.62, 0, 0.62]) p.at(Math.sin(a) * 16, 12, 0.86, a, () => G.dagger(p, BAT));
   },
   'bat.secondary': (p) => {
-    p.arc(38, 5, BAT, 0.62, 1.2);
-    p.at(-4, 4, 0.86, 0.9, () => G.bat(p, C.fur));
-    p.at(12, 12, 0.5, 0.2, () => G.claws(p, BAT));
+    // Stooping out of one rift and into the next.
+    p.at(0, 30, 1, 0, () => p.arc(33, 5.5, BAT, 0, 1, 0.34));
+    p.fill(ngon(9, 25, 0, 0.28).map(([x, y]): P => [x, y + 30]), shade(0x1c1030, 0));
+    for (const f of [(d: () => void) => d(), (d: () => void) => p.flip(d)]) f(() =>
+      p.gem([[3, 8], [12, -4], [20, -44], [30, -30], [40, -34], [34, -10], [20, 10], [8, 20]], WING, [20, -8]));
+    p.gem([[-12, -8], [-10, 6], [0, 26], [10, 6], [12, -8], [0, -16]], WING, [0, -2], 0.3);
+    p.fill([[-9, 0], [-2, 5], [-6, 9]], '#ffb060');
+    p.fill([[9, 0], [2, 5], [6, 9]], '#ffb060');
   },
   'bat.dash': (p) => {
-    for (const [i, a] of [[0, 0.25], [1, 0.5], [2, 1]]) G.ghostly(p, a, () => p.at(-22 + i * 22, 12 - i * 12, 0.62, -0.3, () => G.bat(p, i === 2 ? C.fur : BAT)));
+    for (const [x, y, l] of [[-46, 34, 30], [-46, 16, 24], [-24, 42, 26]]) p.tube([[x, y], [x + l, y - l * 0.55]], (t) => 4.2 * t, BAT);
+    p.at(10, -8, 0.92, -0.42, () => G.bat(p, WING));
   },
   'bat.ultimate': (p) => {
     p.at(0, 0, 1, 0, () => G.crescent(p, BAT));
@@ -254,8 +262,9 @@ const ICONS: Record<string, Draw> = {
 
   /* Shade: shadow */
   'bat.shadow.1': (p) => {
-    G.ghostly(p, 0.4, () => p.at(-18, 6, 0.8, 0, () => G.bat(p, BAT)));
-    p.at(12, -4, 0.8, 0, () => G.bat(p, C.fur));
+    // One solid bat, two flat echoes peeling off it.
+    for (const [x, y, k, a] of [[-26, -36, 0.42, 0.45], [-14, -17, 0.6, 0.8]]) G.ghostly(p, a, () => p.at(x, y, k, 0, () => G.batShape(p, BAT)));
+    p.at(8, 18, 0.88, 0, () => G.bat(p, WING));
   },
   'bat.shadow.2': (p) => {
     p.at(4, -6, 0.9, -0.35, () => G.wing(p, 0x6a5aa8));

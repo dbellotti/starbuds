@@ -63,16 +63,22 @@ function quadruped(style: QuadStyle, extra?: (rig: Rig) => Animator): AnimatorFa
       p.turn(foreL, 0, 0, Math.sin(s + 0.7) * style.reach * run + strike * 1.1 - wind * 0.35);
       p.turn(hindR, 0, 0, Math.sin(s + 2.7) * style.reach * run - strike * 1 + wind * 0.3);
       p.turn(hindL, 0, 0, Math.sin(s + 3.4) * style.reach * run - strike * 1 + wind * 0.3);
-      p.move(body, -wind * style.crouch * 1.2 + tremble * 0.25, -wind * style.crouch - tired * style.crouch * 0.5, tremble * 0.2);
-      p.turn(body, Math.sin(m.clock * 3.3) * 0.14 * dizzy, 0, Math.cos(s) * style.rock * run + wind * 0.1 - strike * 0.1);
-      squash(p, body, breathe * 0.02 + m.punch.value * 0.35 - wind * 0.08);
+      const reel = Math.sin(m.clock * 3.3) * dizzy;
+      // Knocked silly: legs slide out, belly drops, everything sways. Spent: it hangs its head and heaves.
+      p.turn(foreR, -0.45 * dizzy - 0.16 * tired, 0, 0.35 * dizzy);
+      p.turn(foreL, 0.45 * dizzy + 0.16 * tired, 0, 0.2 * dizzy);
+      p.turn(hindR, -0.4 * dizzy, 0, -0.3 * dizzy);
+      p.turn(hindL, 0.4 * dizzy, 0, -0.42 * dizzy);
+      p.move(body, -wind * style.crouch * 1.2 + tremble * 0.25, -wind * style.crouch - (tired * 0.7 + dizzy * 0.9) * style.crouch, tremble * 0.2 + reel * 1.2);
+      p.turn(body, reel * 0.24, 0, Math.cos(s) * style.rock * run + wind * 0.1 - strike * 0.1);
+      squash(p, body, breathe * 0.02 + Math.sin(m.clock * 13) * 0.05 * tired + m.punch.value * 0.35 - wind * 0.08);
       p.size(body, 1 + strike * 0.12, 1, 1);
       p.turn(chest, 0, m.sway.value * -0.15, breathe * 0.015);
-      p.turn(head, Math.sin(m.clock * 5) * 0.35 * dizzy, Math.sin(m.clock * 0.8) * 0.12 * (1 - run) + Math.sin(m.clock * 4.1) * 0.3 * dizzy,
-        -Math.cos(s) * style.rock * 0.9 * run - wind * 0.3 + strike * 0.25 - tired * 0.45 - dizzy * 0.35 + breathe * 0.02);
-      p.turn(jaw, 0, 0, -0.06 - wind * 0.12 - strike * 0.55 - tired * (0.22 + breathe * 0.08));
+      p.turn(head, 0.3 * dizzy + Math.sin(m.clock * 5) * 0.4 * dizzy, Math.sin(m.clock * 0.8) * 0.12 * (1 - run) + Math.cos(m.clock * 5) * 0.4 * dizzy,
+        -Math.cos(s) * style.rock * 0.9 * run - wind * 0.3 + strike * 0.25 - tired * (0.4 + Math.sin(m.clock * 13) * 0.07) - dizzy * 0.2 + breathe * 0.02);
+      p.turn(jaw, 0, 0, -0.06 - wind * 0.12 - strike * 0.55 - tired * (0.32 + Math.sin(m.clock * 13) * 0.1) - dizzy * 0.35);
       p.turn(mane, 0, 0, m.drag.value * 0.05 + wind * 0.08);
-      p.turn(tail1, 0, m.sway.value * 0.6 + Math.sin(m.clock * 3.1) * 0.16, -Math.cos(s) * 0.22 * run + m.drag.value * 0.4 - wind * 0.4 - tired * 0.4);
+      p.turn(tail1, 0, m.sway.value * 0.6 + Math.sin(m.clock * 3.1) * 0.16, -Math.cos(s) * 0.22 * run + m.drag.value * 0.4 - wind * 0.4 - tired * 0.5 - dizzy * 0.6);
       p.turn(tail2, 0, m.sway.value * 0.6 + Math.sin(m.clock * 3.1 - 1) * 0.2, -Math.cos(s - 0.8) * 0.25 * run - strike * 0.5);
       p.turn(earR, 0, 0, wind * 0.7 + 0.25 * run + m.drag.value * 0.3 + dizzy * 0.5);
       p.turn(earL, 0, 0, wind * 0.7 + 0.25 * run + m.drag.value * 0.3 + dizzy * 0.5);
@@ -133,21 +139,26 @@ const crow: AnimatorFactory = (rig) => {
   return (p, m) => {
     envelopes(m);
     // Crows flap-hop: airborne while moving, wings tucked when still.
-    const fly = clamp01(m.pace * 1.6);
+    const slump = Math.max(env.dizzy, env.tired * 0.6);
+    const fly = clamp01(m.pace * 1.6) * (1 - slump);
     const beat = m.clock * 15;
     const flap = Math.sin(beat);
     m.lift = fly * (7 + Math.sin(beat - 1.4) * 1.4 + Math.sin(m.clock * 2.7) * 2.5);
     m.shadow = 1 - fly * 0.2;
-    const fold = 1 - fly;
+    // Out cold, the wings flop open on the ground.
+    const fold = (1 - fly) * (1 - slump * 0.8);
     const up = fly * (0.15 + flap * 0.75) + env.wind * 0.6;
     p.turn(wingR, -up - fold * -0.75, -1.05 * fold, 0);
     p.turn(wingL, up + fold * -0.75, 1.05 * fold, 0);
     p.turn(tipR, -fly * Math.sin(beat - 0.9) * 0.55, -1.25 * fold, 0);
     p.turn(tipL, fly * Math.sin(beat - 0.9) * 0.55, 1.25 * fold, 0);
-    p.turn(body, m.sway.value * 0.4, 0, -0.12 * fly + env.strike * -0.3 + Math.sin(m.clock * 6) * 0.02);
-    squash(p, body, m.punch.value * 0.35 + Math.sin(m.clock * 4) * 0.02);
-    const peck = Math.max(0, Math.sin(m.clock * 5 + m.seed * 9)) * (1 - fly);
-    p.turn(head, 0, Math.sin(m.clock * 1.9) * 0.4 * fold, -peck * 0.35 - env.strike * 0.5);
+    p.turn(body, m.sway.value * 0.4, 0, -0.12 * fly + env.strike * -0.3 + Math.sin(m.clock * 6) * 0.02 - slump * 0.15);
+    p.turn(body, Math.sin(m.clock * 3.3) * 0.22 * env.dizzy, 0, 0);
+    p.move(body, 0, -slump * 2.4, 0);
+    squash(p, body, m.punch.value * 0.35 + Math.sin(m.clock * (4 + env.tired * 9)) * (0.02 + env.tired * 0.05));
+    const peck = Math.max(0, Math.sin(m.clock * 5 + m.seed * 9)) * (1 - fly) * (1 - slump);
+    p.turn(head, env.dizzy * (0.35 + Math.sin(m.clock * 5) * 0.45), env.dizzy * Math.cos(m.clock * 5) * 0.4, 0);
+    p.turn(head, 0, Math.sin(m.clock * 1.9) * 0.4 * fold, -peck * 0.35 - env.strike * 0.5 - env.tired * 0.35);
     p.turn(tail, 0, m.sway.value * 0.4, m.drag.value * 0.4 + flap * 0.08 * fly);
     p.turn(legR, 0, 0, -1.1 * fly);
     p.turn(legL, 0, 0, -1.3 * fly);
@@ -176,7 +187,12 @@ const hawk: AnimatorFactory = (rig) => {
     p.turn(body, m.sway.value * 0.6, 0, -0.08 + env.wind * 0.45 - tuck * 0.3 + Math.sin(m.clock * 5) * 0.12 * env.dizzy);
     p.size(body, 1 + tuck * 0.2, 1 - tuck * 0.08, 1);
     squash(p, body, m.punch.value * 0.3);
-    p.turn(head, 0, 0, -env.wind * 0.5 + tuck * 0.2 - grounded * 0.3);
+    p.turn(head, env.dizzy * (0.3 + Math.sin(m.clock * 5) * 0.4), env.dizzy * Math.cos(m.clock * 5) * 0.4, -env.wind * 0.5 + tuck * 0.2 - grounded * 0.2 - env.tired * 0.2);
+    // Grounded wings sprawl and drag.
+    p.turn(tipR, 0, -0.35 * grounded, 0);
+    p.turn(tipL, 0, 0.35 * grounded, 0);
+    p.turn(body, env.dizzy * Math.sin(m.clock * 3.3) * 0.16, 0, 0);
+    squash(p, body, env.tired * Math.sin(m.clock * 13) * 0.05);
     p.turn(tail, 0, m.sway.value * 0.4, env.wind * -0.5);
     const talons = env.wind + (diving ? 1 : 0);
     p.turn(legR, 0, 0, -0.9 + talons * 1.5);
@@ -197,11 +213,16 @@ const owl: AnimatorFactory = (rig) => {
     p.turn(wingR, -spread, 0, env.wind * 0.3);
     p.turn(wingL, spread, 0, env.wind * 0.3);
     squash(p, body, Math.sin(m.clock * 2) * 0.018 + m.punch.value * 0.3 + env.wind * 0.12 - env.strike * 0.14);
-    p.turn(body, 0, 0, -0.16 * hush + env.wind * 0.14 - env.strike * 0.25);
+    p.turn(body, env.dizzy * Math.sin(m.clock * 3.3) * 0.24, 0, -0.16 * hush + env.wind * 0.14 - env.strike * 0.25 - env.tired * 0.16);
+    // Wings hang open when it is spent or seeing stars.
+    const slack = env.dizzy * 0.75 + env.tired * 0.4;
+    p.turn(wingR, -slack, 0, -slack * 0.3);
+    p.turn(wingL, slack, 0, -slack * 0.3);
+    squash(p, body, -env.dizzy * 0.08 + env.tired * Math.sin(m.clock * 11) * 0.05);
     // Owls look around in snaps, and tilt.
     const glance = Math.sin(Math.floor(m.clock * 0.9) * 12.9) * (1 - env.wind) * (m.action === 'attack' ? 0 : 1);
     m.look += (glance * 0.8 - m.look) * (1 - Math.exp(-9 * m.dt));
-    p.turn(head, m.look * 0.35 + env.dizzy * Math.sin(m.clock * 5) * 0.4, m.look, env.wind * 0.35 - env.strike * 0.4);
+    p.turn(head, m.look * 0.35 + env.dizzy * (0.3 + Math.sin(m.clock * 5) * 0.4), m.look * (1 - env.dizzy) + env.dizzy * Math.cos(m.clock * 5) * 0.5, env.wind * 0.35 - env.strike * 0.4 - env.tired * 0.3);
     p.size(head, 1 + env.strike * 0.08, 1 + env.strike * 0.1, 1 + env.strike * 0.08);
     p.turn(legR, 0, 0, -0.7 * hush);
     p.turn(legL, 0, 0, -0.7 * hush);
@@ -215,17 +236,20 @@ const moth: AnimatorFactory = (rig) => {
   const ghosts = menace(rig);
   return (p, m) => {
     envelopes(m);
+    const slump = Math.max(env.dizzy, env.tired * 0.5);
+    m.altitude += (1 - slump * 0.8 - m.altitude) * (1 - Math.exp(-9 * m.dt));
     const beat = m.clock * (12 + env.wind * 22);
-    const flap = Math.sin(beat);
-    m.lift = 11 + Math.sin(m.clock * 2.1) * 3 - flap * 0.8 + env.wind * 3;
+    const flap = Math.sin(beat) * (1 - slump * 0.75);
+    m.lift = 11 * m.altitude + Math.sin(m.clock * 2.1) * 3 - flap * 0.8 + env.wind * 3;
     m.shadow = 0.85;
-    p.turn(wingR, -(0.3 + flap * 0.7), 0, 0);
-    p.turn(wingL, 0.3 + flap * 0.7, 0, 0);
+    p.turn(wingR, -(0.3 + flap * 0.7 - slump * 0.55), 0, 0);
+    p.turn(wingL, 0.3 + flap * 0.7 - slump * 0.55, 0, 0);
     p.turn(tipR, -(0.15 + Math.sin(beat - 0.8) * 0.6), 0, 0);
     p.turn(tipL, 0.15 + Math.sin(beat - 0.8) * 0.6, 0, 0);
     p.turn(body, m.sway.value * 0.4 + Math.sin(m.clock * 1.7) * 0.12, 0, 0.18 - 0.2 * m.pace);
     squash(p, body, m.punch.value * 0.3);
-    p.turn(head, 0, 0, Math.sin(m.clock * 3) * 0.08);
+    p.turn(body, env.dizzy * Math.sin(m.clock * 3.3) * 0.35, 0, -slump * 0.2);
+    p.turn(head, env.dizzy * Math.sin(m.clock * 5) * 0.6, env.dizzy * Math.cos(m.clock * 5) * 0.4, Math.sin(m.clock * 3) * 0.08 - env.tired * 0.3);
     // Pulsing abdomen; it swells hard before going off.
     const glow = 1 + Math.sin(m.clock * 3.4) * 0.05 + env.wind * (0.35 + clamp01(m.t) * 0.35 + Math.sin(m.t * 40) * 0.12);
     p.size(lamp, 0.5 + glow * 0.5, glow, glow);
@@ -247,12 +271,14 @@ const raccoon: AnimatorFactory = (rig) => {
     m.lift = Math.abs(step) * 1.8 * run;
     p.turn(legR, 0, 0, step * 0.8 * run);
     p.turn(legL, 0, 0, -step * 0.8 * run);
-    p.turn(body, step * 0.12 * run, -env.wind * 0.6 + env.strike * 0.5, -0.1 * run + env.wind * 0.2 - env.strike * 0.3 - env.tired * 0.15);
-    squash(p, body, breathe * 0.02 + m.punch.value * 0.3 - env.wind * 0.05);
-    p.turn(head, env.dizzy * Math.sin(m.clock * 5) * 0.3, env.wind * 0.5 - env.strike * 0.4 + Math.sin(m.clock * 1.1) * 0.15 * (1 - run), breathe * 0.03 - env.tired * 0.2);
+    p.turn(body, step * 0.12 * run, -env.wind * 0.6 + env.strike * 0.5, -0.1 * run + env.wind * 0.2 - env.strike * 0.3 - env.tired * 0.3);
+    p.turn(body, env.dizzy * Math.sin(m.clock * 3.3) * 0.26, 0, env.dizzy * -0.08);
+    squash(p, body, breathe * 0.02 + env.tired * Math.sin(m.clock * 12) * 0.05 + m.punch.value * 0.3 - env.wind * 0.05 - env.dizzy * 0.08);
+    p.turn(head, env.dizzy * (0.3 + Math.sin(m.clock * 5) * 0.45), env.dizzy * Math.cos(m.clock * 5) * 0.45 + env.wind * 0.5 - env.strike * 0.4 + Math.sin(m.clock * 1.1) * 0.15 * (1 - run), breathe * 0.03 - env.tired * 0.2);
     p.turn(sack, step * 0.1 * run, 0, m.drag.value * 0.2 + Math.abs(step) * 0.12 * run);
-    p.turn(armR, 0, 0, env.wind * 2.7 + env.strike * 0.5 + breathe * 0.05 + env.tremble * 0.1);
-    p.turn(armL, 0, env.wind * 0.35, 0.12 * breathe - env.tired * 0.4);
+    p.turn(armR, 0, 0, env.wind * 2.7 + env.strike * 0.5 + breathe * 0.05 + env.tremble * 0.1 - env.dizzy * 0.9 - env.tired * 0.5);
+    // The lid sags out of the way: this is the opening.
+    p.turn(armL, env.dizzy * 0.5, env.wind * 0.35 + env.dizzy * 0.7, 0.12 * breathe - env.tired * 0.6 - env.dizzy * 0.8);
     p.turn(tail1, 0, m.sway.value * 0.5 + Math.sin(m.clock * 2.3) * 0.25, 0.1);
     p.turn(tail2, 0, Math.sin(m.clock * 2.3 - 1) * 0.35, Math.sin(m.clock * 1.7) * 0.15);
     p.turn(earR, 0, 0, m.drag.value * 0.3 + env.wind * 0.4);
@@ -272,10 +298,10 @@ const husk: AnimatorFactory = (rig) => {
     const creak = Math.sin(m.clock * 1.5);
     const planted = Math.max(env.wind, m.action === 'attack' ? 1 : 0);
     p.move(body, 0, -planted * 3, 0);
-    p.turn(body, creak * 0.07 + m.sway.value * 0.2 + env.dizzy * Math.sin(m.clock * 4) * 0.25, 0, -0.14 * m.pace + Math.sin(m.clock * 1.1) * 0.04);
+    p.turn(body, creak * 0.07 + m.sway.value * 0.2 + env.dizzy * Math.sin(m.clock * 4) * 0.32, 0, -0.14 * m.pace + Math.sin(m.clock * 1.1) * 0.04);
     squash(p, body, m.punch.value * 0.3 + (hop - 0.5) * 0.08 * m.pace);
-    p.turn(head, creak * -0.12 + 0.12, Math.sin(m.clock * 0.7) * 0.3 * (1 - planted), env.wind * 0.3 - env.tired * 0.5 + env.tremble * 0.05);
-    const up = env.wind * 0.75 + (m.action === 'attack' ? 0.35 + Math.sin(m.t * 14) * 0.3 : 0) - env.tired * 0.5;
+    p.turn(head, creak * -0.12 + 0.12 + env.dizzy * 0.45, env.dizzy * Math.sin(m.clock * 4) * 0.5 + Math.sin(m.clock * 0.7) * 0.3 * (1 - planted), env.wind * 0.3 - env.tired * 0.14 + env.tremble * 0.05);
+    const up = env.wind * 0.75 + (m.action === 'attack' ? 0.35 + Math.sin(m.t * 14) * 0.3 : 0) - env.tired * 0.7 - env.dizzy * 1.05;
     p.turn(armR, -up + creak * 0.1, Math.sin(m.stride) * 0.2 * m.pace, 0);
     p.turn(armL, up + creak * 0.1, -Math.sin(m.stride) * 0.2 * m.pace, 0);
     ghosts(p, m);

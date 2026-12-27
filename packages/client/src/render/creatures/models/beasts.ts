@@ -54,7 +54,7 @@ export function buildFox(): Rig {
   s.sides((x) => {
     eye(s, { at: [12.6, 18.6, 3.2], yaw: 0.62, pitch: 0.6, size: [2.5, 2], white: 0xffd86a, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.22, 0.8], brow: dark });
     s.bone(`ear${x}`, 'head', [8.4, 20.6, 3.2]);
-    s.place({ at: [8.2, 20.2, 3.4], rot: [0.32, 0.9, 0] }, () => s.leaf([[-2.6, 0], [2.6, 0], [2.3, 3.4], [0.2, 8.4], [-2.4, 3.2]], 1, rules(coat, [(f) => f.y > 4.4, INK], [(f) => f.nz > 0.2, white]), { mid: [0, 2.6] }));
+    s.place({ at: [8.2, 20.2, 3.4], rot: [0.32, 0.9, 0] }, () => s.leaf([[-2.6, 0], [2.6, 0], [2.3, 3.4], [0.2, 8.4], [-2.4, 3.2]], 1, rules(coat, [(f) => f.y > (s.coarse ? 2.6 : 4.4), INK], [(f) => f.nz > 0.2, white]), { mid: [0, 2.6] }));
   });
   s.cracks(['body'], 5, 6, 0.35);
   menace(s, 'head', [8.8, 25, 0], 17, 2.6);
@@ -120,14 +120,14 @@ export function buildWeasel(): Rig {
   });
   // Miner's cap with a working lamp.
   s.loft([{ p: [6.8, 14, 0], r: [4.2, 4.4] }, { p: [6.6, 14.8, 0], r: [3.7, 3.9] }, { p: [6, 17, 0], r: [2.8, 2.9], spin: 0.5 }, { p: [5.7, 18, 0], r: [0, 0] }], rules(LEATHER, [(f) => f.y < 14.5, LEATHER_DARK]), { axis: 'y', n: 8 });
-  s.place({ at: [9.6, 16, 0], rot: [0, Math.PI / 2, 0] }, () => {
+  s.place({ at: [8.8, 15.8, 0], rot: [0, Math.PI / 2, 0] }, () => {
     s.plate([[-1.5, -1.5], [1.5, -1.5], [1.9, 0], [1.5, 1.5], [-1.5, 1.5], [-1.9, 0]], 1, BRONZE);
     s.place({ at: [0, 0, 1] }, () => s.plate([[-0.95, -0.95], [0.95, -0.95], [0.95, 0.95], [-0.95, 0.95]], 0.5, 0xffe7a0, { mat: MAT.eye, vary: 0 }));
   });
   s.bone('mound', 'root', [0, 0, 0], { ghost: true });
   const dirt = rules(0x5d4231, [(f) => f.ny > 0.75, 0x74543c]);
   s.loft([{ p: [0, -0.5, 0], r: [13, 11] }, { p: [0, 3.4, 0], r: [9.6, 8.2], spin: 0.5 }, { p: [1, 6.6, 0], r: [5, 4.4] }, { p: [1.4, 8.2, 0], r: [0, 0] }], dirt, { axis: 'y', n: 9, rough: 0.16, vary: 1.6 });
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (s.coarse ? 4 : 9); i++) {
     const a = i * 2.4;
     const r = 8 + (i % 3) * 2.4;
     s.ball([Math.cos(a) * r - 2, 1.6 + (i % 2) * 2, Math.sin(a) * r * 0.85], [1.7, 1.5, 1.7], dirt, { rows: 2, n: 5, rough: 0.2 });
@@ -158,6 +158,7 @@ export function buildBoar(): Rig {
   s.bone('tail1', 'body', [-18, 16, 0]);
   limb(s, [[-17.6, 16, 0], [-21, 17.4, 0], [-22.6, 14.6, 0], [-23, 11.6, 0]], [1.1, 0.8, 0.7, 1.3], dark, 4);
   // Scrap-iron shoulder yoke.
+  s.on('body');
   s.place({ at: [5.6, 18, 0], rot: [0, 0, Math.PI / 2 - 0.1] }, () => s.band([0, 0, 0], [12.6, 12.4], 4, 1.3, rules(LEATHER, [(f) => f.y > 1.2, LEATHER_DARK]), { n: 9 }));
   s.sides(() => s.place({ at: [5, 23, 9.4], rot: [-0.7, 0, 0] }, () => s.plate([[-4.6, -4], [4, -4.6], [5.4, 0], [2.6, 4.6], [-3.4, 4.2], [-5.6, 0.4]], 2, 0x7a6a5c, { bevel: 0.25, face: STEEL })));
 
@@ -169,7 +170,7 @@ export function buildBoar(): Rig {
   s.loft([{ p: [26.6, 12, 0], r: [3.7, 4] }, { p: [28.4, 12, 0], r: [3.4, 3.7] }], 0xb57a6a, { axis: 'x', n: 8 });
   s.place({ at: [17.4, 19.8, 0], rot: [0, 0, -0.42] }, () => s.place({ rot: [-Math.PI / 2, 0, 0] }, () => s.plate([[-5, -2.8], [2.4, -2], [4, 0], [2.4, 2], [-5, 2.8]], 1.4, 0x7a6a5c, { bevel: 0.2, face: STEEL })));
   s.sides((x) => {
-    s.ball([28.3, 12.4, 1.4], [0.5, 0.9, 0.7], INK, { rows: 2, n: 5, vary: 0 });
+    if (!s.coarse) s.ball([28.3, 12.4, 1.4], [0.5, 0.9, 0.7], INK, { rows: 2, n: 5, vary: 0 });
     eye(s, { at: [18.2, 18.2, 4.9], yaw: 0.66, pitch: 0.55, size: [2.7, 2.1], white: 0xff8c42, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.35, 0.7], brow: dark });
     limb(s, [[22, 10.4, 3.6], [24.6, 9.6, 6.2], [27, 12.6, 7.4], [27.6, 17, 6.8]], [1.6, 1.7, 1.25, 0.05], ivory, 5);
     s.bone(`ear${x}`, 'head', [12, 23, 5.4]);

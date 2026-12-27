@@ -1,6 +1,7 @@
 /**
  * Creature harness (not shipped). Open /dev/creatures.html?view=...
  *   turn&kinds=hen,frog      turntable: 5 angles per kind, plus the in-game camera angle
+ *   faces&kinds=hen,fox    eight headings through the real game camera at real size (px=2 doubles it)
  *   anim&kind=hen&act=primary  animation strip
  *   crowd                    160 enemies + 4 heroes, live, with timings in window.result
  *   portraits | icons
@@ -45,7 +46,8 @@ function stage(width: number, height: number) {
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
   const t0 = performance.now();
-  const creatures = new Creatures('high');
+  const creatures = new Creatures((q.get('quality') ?? 'high') as 'low' | 'medium' | 'high');
+  creatures.describe('hen');
   const buildMs = performance.now() - t0;
   scene.add(creatures.group);
   return { renderer, scene, creatures, buildMs, ground };
@@ -121,6 +123,28 @@ function turntable(): void {
   window.result = { buildMs: s.buildMs };
 }
 
+/** What the player actually sees: the game camera's true distance and pixel scale, one row per kind. */
+function faces(): void {
+  const kinds = (q.get('kinds') ?? [...CLASS_IDS, ...Object.keys(ENEMIES)].join(',')).split(',');
+  const cell = Number(q.get('cell') ?? 136) * Number(q.get('px') ?? 1);
+  const span = Number(q.get('cell') ?? 136) / 2.25;
+  const focus = -span * 0.32;
+  const act = q.get('act');
+  const s = stage(cell * 8, cell * kinds.length);
+  cells(s, 8, kinds.length, cell, (c, r) => {
+    const kind = kinds[r];
+    const aim = Math.PI / 2 + (c * Math.PI) / 4;
+    const camera = gameCamera(1, 400, 0, focus);
+    camera.fov = (Math.atan(span / 2 / camera.position.distanceTo(new THREE.Vector3(0, 0, focus))) * 360) / Math.PI;
+    camera.updateProjectionMatrix();
+    settle(s.creatures, (t) => world(
+      isHero(kind) ? [player(1, { aim })] : [],
+      isHero(kind) ? [] : [enemy(1000 + r * 10 + c, kind as EnemyKind, { aim, action: (act ?? 'idle') as EnemyAction, actionT: act ? t : 0, ...extras() })]
+    ), camera, Number(q.get('at') ?? 0.8), () => (isHero(kind) ? kind : 'hen'));
+    return camera;
+  });
+}
+
 function strip(): void {
   const kind = q.get('kind') ?? 'hen';
   const act = (q.get('act') ?? 'move') as string;
@@ -157,6 +181,23 @@ function strip(): void {
     settle(s.creatures, snap, camera, 0.8 + t + 0.001, () => (isHero(kind) ? kind : 'hen'));
     return camera;
   });
+}
+
+/** Longest single block of the thread while everything is built and the portraits are drawn. */
+async function warm(): Promise<void> {
+  const c = new Creatures('low');
+  const steps: number[] = [];
+  let last = performance.now();
+  const t0 = last;
+  await c.warmup((p) => {
+    steps.push(Math.round(performance.now() - last));
+    last = performance.now();
+    document.title = p.toFixed(2);
+  });
+  const t1 = performance.now();
+  c.portrait('hen', 100);
+  window.result = { totalMs: t1 - t0, longestMs: Math.max(...steps), steps, portraitAfterMs: performance.now() - t1 };
+  document.body.dataset.done = '1';
 }
 
 function crowd(): void {
@@ -230,6 +271,8 @@ function sheet(items: Array<[string, HTMLCanvasElement]>): void {
 }
 
 if (view === 'turn') turntable();
+else if (view === 'faces') faces();
+else if (view === 'warmup') void warm();
 else if (view === 'anim') strip();
 else if (view === 'crowd') crowd();
 else {

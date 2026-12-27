@@ -64,6 +64,7 @@ const FROST = new THREE.Color(0x8fd2ff);
 const BLOOD = new THREE.Color(0xa01228);
 const WARD = new THREE.Color(0xb9d6ff);
 const WHITE = new THREE.Color(0xffffff);
+const STARS = new THREE.Color(0xffd95a);
 const HERO_COLORS = Object.fromEntries(CLASS_IDS.map((id) => [id, new THREE.Color(CLASS_COLORS[id])])) as Record<ClassId, THREE.Color>;
 const HERO_GEM_HEIGHT: Record<ClassId, number> = { hen: 52, frog: 43, bat: 49, snake: 51 };
 const DEBRIS_CAPACITY: Record<CreatureQuality, number> = { low: 260, medium: 520, high: 900 };
@@ -513,6 +514,18 @@ export class Creatures {
     const size = def.radius * e.scale * m.shadow * (1 - smooth(m.dissolve) * 0.6);
     this.shadows.add(e.x, e.y, size * foot[0], size * foot[1], m.yaw, 0.55 * Math.max(0.35, m.shadow));
     if (e.elite && !hidden) this.eliteCue(e, m, affix, def.radius);
+    if (e.action === 'stunned') {
+      // Three sparks circling the head. The oldest shorthand there is, and readable at any size.
+      const y = (full.batch.rig.height + 3) * e.scale + m.lift;
+      const orbit = def.radius * e.scale * 0.7 + 2;
+      for (let i = 0; i < 3; i++) {
+        const a = m.clock * 5 + i * 2.094;
+        this.gems.add(
+          this.anchorX(e.x, y) + Math.cos(a) * orbit, y + Math.sin(a * 2) * 0.8, this.anchorZ(e.y, y) + Math.sin(a) * orbit,
+          1.9, 6, STARS.r, STARS.g, STARS.b, 0.5, a, 0.9
+        );
+      }
+    }
     if (!boss && e.elite && (e.hp < 0.999 || m.ghostHp > e.hp)) {
       const top = (cast.batch.rig.height + 9) * e.scale + m.lift;
       this.bars.add(this.anchorX(e.x, top), top, this.anchorZ(e.y, top), 13 * e.scale, e.hp, e.shield, m.ghostHp);

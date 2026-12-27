@@ -17,6 +17,7 @@ function birdWing(
   }
   s.bone(`tip${x}`, `wing${x}`, elbow);
   limb(s, [elbow, [sx - chord * 0.08, sy + 0.4, sz + span * 0.78]], [chord * 0.2, chord * 0.1], arm, 5);
+  if (s.coarse) count = Math.max(3, count - 2);
   for (let i = 0; i < count; i++) {
     const t = i / (count - 1);
     s.place({ at: [sx + chord * 0.08 - t * chord * 0.12, sy + 0.1 * i, sz + span * (0.46 + 0.3 * t)], rot: [0, Math.PI + 0.3 + t * 0.95, -0.08] }, () =>
@@ -62,7 +63,7 @@ export function buildHawk(): Rig {
     s.place({ at: [-7.4, 8.6 - Math.abs(k), k * 3], rot: [0, Math.PI - k, 0] }, () => s.place({ rot: [Math.PI / 2, 0, 0] }, () => feather(s, 12, 4, 0.6, rules(light, [(f) => f.x > 9, dark], [(f) => f.x > 6.5 && f.x < 8.4, cream]))));
   }
   s.sides((x) => {
-    birdWing(s, x, [2.4, 9.8, 3.6], 27, 13, dark, rust, rules(light, [(f) => f.x > 8.6, 0x4a2620], [(f) => f.x > 5.5, cream]), 6);
+    birdWing(s, x, [2.4, 9.8, 3.6], 27, 13, dark, rust, rules(light, [(f) => f.x > (s.coarse ? 5.5 : 8.6), 0x4a2620], [(f) => f.x > 5.5, cream]), 6);
     s.bone(`leg${x}`, 'body', [-1, 5, 2.4]);
     limb(s, [[-1, 5.6, 2.4], [0.4, 2.6, 2.6]], [2, 1], cream, 5);
     s.place({ at: [0.6, 0.6, 2.6] }, () => claw(s, 2.6, 0xd9a03a));

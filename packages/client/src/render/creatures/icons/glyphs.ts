@@ -106,6 +106,11 @@ export const bat: Glyph = (p, hex) => {
   p.fill([[-8, -7], [-2, -3], [-7, -1]], '#ffb060');
   p.fill([[8, -7], [2, -3], [7, -1]], '#ffb060');
 };
+/** Flat bat silhouette, for echoes and distant swarms. */
+export const batShape: Glyph = (p, hex) => {
+  const half: P[] = [[0, -13], [4, -14], [9, -26], [12, -12], [20, -24], [44, -18], [36, -2], [38, 14], [26, 6], [18, 18], [8, 14], [0, 22]];
+  p.fill([...half, ...half.slice(1, -1).reverse().map(([x, y]): P => [-x, y])], shade(hex, 0));
+};
 export const frog: Glyph = (p, hex) => {
   p.gem([[-32, 4], [-26, -12], [-12, -16], [12, -16], [26, -12], [32, 4], [26, 20], [0, 28], [-26, 20]], hex, [0, 0]);
   p.gem([[-28, 12], [0, 16], [28, 12], [22, 22], [0, 28], [-22, 22]], 0xb6cc62, [0, 20], 0.2);
