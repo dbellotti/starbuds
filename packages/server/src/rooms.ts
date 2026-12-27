@@ -43,7 +43,12 @@ export class RoomHost {
   }
 
   create(): Room | null {
-    if (this.rooms.size >= this.options.maxRooms) return null;
+    if (this.rooms.size >= this.options.maxRooms) {
+      // Lobbies whose players all dropped are held for a while, but not at the price of turning people away.
+      const deserted = [...this.rooms.values()].find((r) => r.connected === 0 && !r.world);
+      if (!deserted) return null;
+      this.rooms.delete(deserted.code);
+    }
     let code: string;
     do code = Array.from({ length: 4 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
     while (this.rooms.has(code));
