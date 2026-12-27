@@ -1,5 +1,5 @@
 import { STAGES, emptyInput } from '@starbuds/shared';
-import type { ClassId, GameEvent, RoomState, Snapshot } from '@starbuds/shared';
+import type { GameEvent, RoomState, Snapshot } from '@starbuds/shared';
 
 import { createAudio } from './audio';
 import type { MusicScene, RenderFrame, UiActions } from './contracts';
@@ -137,7 +137,8 @@ export async function startApp(): Promise<void> {
   function applyRoom(next: RoomState): void {
     room = next;
     if (!next.solo) setUrlRoom(next.code);
-    renderer.setPlayers(next.players.map((p) => ({ id: p.id, classId: p.classId satisfies ClassId, name: p.name })));
+    renderer.setPlayers(next.players);
+    audio.setPlayers(next.players);
     ui.setRoom(next, localId);
   }
 
@@ -179,10 +180,12 @@ export async function startApp(): Promise<void> {
         fps: renderer.stats.fps, pingMs: net.stats.pingMs, drawCalls: renderer.stats.drawCalls, kbps: net.stats.kbps
       });
       audio.setIntensity(intensityOf(frame));
+      audio.setHealth(me ? me.hp / me.maxHp : 1);
       audio.setMuffled(frame.snapshot.paused || me?.status !== 'alive');
     } else {
       renderer.renderMenu(dt, room ? 'lobby' : 'title');
       audio.setIntensity(0.3);
+      audio.setHealth(1);
       audio.setMuffled(false);
     }
     audio.setScene(sceneOf(room, frame?.snapshot ?? null), frame?.snapshot.stage.index);
