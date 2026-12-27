@@ -1,0 +1,151 @@
+import type { Ctx } from './ctx';
+import { bindFill, gem, h } from './dom';
+import { focusable, move } from './nav';
+import { LOGO_GEM, drawLogo } from './type/logo';
+
+const NAME_KEY = 'starbuds.name';
+const NAMES = ['Biscuit', 'Turnip', 'Gravy', 'Mudge', 'Pickle', 'Dumpling', 'Barley', 'Clod'];
+const CODE_LENGTH = 4;
+
+function rememberedName(): string {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export interface TitleScreen {
+  el: HTMLElement;
+  setLoading(progress: number): void;
+  show(joinCode: string | null): void;
+  setBusy(busy: boolean): void;
+  resize(): void;
+}
+
+export function createTitle(ctx: Ctx): TitleScreen {
+  const suggestion = NAMES[Math.floor(Math.random() * NAMES.length)];
+  let joinCode: string | null = null;
+  let entering = false;
+
+  const logo = h('canvas', 'logo-art');
+  logo.setAttribute('role', 'img');
+  logo.setAttribute('aria-label', 'Starbuds');
+  const bud = h('div', 'logo-bud', h('i', 'logo-ring'), gem());
+  bud.style.left = `${LOGO_GEM.x * 100}%`;
+  bud.style.top = `${LOGO_GEM.y * 100}%`;
+
+  const fill = h('i', 'fill');
+  const setFill = bindFill(fill);
+  const loading = h('div', 'loading', h('p', '', 'Waking the animals'), h('div', 'trough', fill));
+
+  const name = field('Your name', 'name-field', 16);
+  name.input.placeholder = suggestion;
+  name.input.value = rememberedName();
+  const playerName = (): string => {
+    const value = name.input.value.trim().replace(/\s+/g, ' ');
+    try {
+      localStorage.setItem(NAME_KEY, value);
+    } catch {
+      // Not remembered; harmless.
+    }
+    return value || suggestion;
+  };
+
+  const join = ctx.button('Join', () => ctx.actions.joinRoom(playerName(), joinCode ?? ''), 'primary big join-direct');
+  const solo = ctx.button('Play solo', () => ctx.actions.startSolo(playerName()), 'big solo');
+  const host = ctx.button('Host a room', () => ctx.actions.createRoom(playerName()), 'big');
+  const openCode = ctx.button('Join with a code', () => setEntering(true), 'big');
+
+  const code = field('Room code', 'code-field', CODE_LENGTH);
+  code.input.placeholder = 'ABCD';
+  code.input.autocapitalize = 'characters';
+  const go = ctx.button('Join', submitCode, 'primary');
+  const cancel = ctx.button('Back', () => setEntering(false), '', 'back');
+  const codeRow = h('div', 'code-row', code.el, go, cancel);
+  code.input.addEventListener('input', () => {
+    code.input.value = code.input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  });
+
+  const small = h(
+    'div', 'title-small',
+    ctx.button('Settings', () => ctx.open('settings'), 'quiet'),
+    ctx.button('How to play', () => ctx.open('howto'), 'quiet')
+  );
+  const busy = h('p', 'title-busy', 'Knocking on the barn door...');
+  const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, solo, host, openCode, codeRow), small, busy);
+  const el = h(
+    'section', 'screen title', h('div', 'title-shade'),
+    h('div', 'title-column', h('h1', 'logo', logo, bud), h('p', 'title-line', 'The meteor hit the farm. The animals have opinions now.'), loading, menu)
+  );
+  menu.hidden = busy.hidden = true;
+
+  name.submit = () => (joinCode ? join : solo).click();
+  code.submit = submitCode;
+
+  function submitCode(): void {
+    if (code.input.value.length !== CODE_LENGTH) {
+      ctx.sound('error');
+      code.input.focus();
+      return;
+    }
+    ctx.actions.joinRoom(playerName(), code.input.value);
+  }
+
+  function setEntering(on: boolean): void {
+    entering = on;
+    layout();
+    (on ? code.input : openCode).focus();
+  }
+
+  function layout(): void {
+    join.hidden = !joinCode || entering;
+    solo.hidden = host.hidden = openCode.hidden = entering;
+    codeRow.hidden = !entering;
+    solo.classList.toggle('primary', !joinCode);
+    solo.toggleAttribute('data-first', !joinCode);
+    join.toggleAttribute('data-first', !!joinCode);
+  }
+
+  /** Text fields keep their keys to themselves so typing W does not walk the menu. */
+  function field(label: string, className: string, max: number): { el: HTMLElement; input: HTMLInputElement; submit: () => void } {
+    const input = focusable(h('input', ''));
+    input.type = 'text';
+    input.maxLength = max;
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    const out = { el: h('label', `field ${className}`, h('span', '', label), input), input, submit: (): void => {} };
+    input.addEventListener('keydown', (event) => {
+      event.stopPropagation();
+      if (event.key === 'Enter') out.submit();
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') move(el, event.key === 'ArrowDown' ? 'down' : 'up');
+      else if (event.key === 'Escape' && entering) setEntering(false);
+      else return;
+      event.preventDefault();
+    });
+    input.addEventListener('focus', () => input.select());
+    return out;
+  }
+
+  return {
+    el,
+    setLoading: setFill,
+    show(next) {
+      joinCode = next;
+      entering = false;
+      if (next) join.querySelector('.btn-face')?.replaceChildren(`Join room ${next}`);
+      loading.hidden = true;
+      menu.hidden = false;
+      layout();
+    },
+    setBusy(on) {
+      busy.hidden = !on;
+      menu.classList.toggle('is-busy', on);
+      for (const b of [join, solo, host, openCode, go]) b.setAttribute('aria-disabled', String(on));
+    },
+    resize() {
+      const width = logo.clientWidth * (window.devicePixelRatio || 1);
+      if (width > 0 && Math.abs(width - logo.width) > 2) drawLogo(logo, width);
+    }
+  };
+}

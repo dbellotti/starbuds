@@ -1,0 +1,222 @@
+import { STAGES, emptyInput } from '@starbuds/shared';
+import type { ClassId, GameEvent, RoomState, Snapshot } from '@starbuds/shared';
+
+import { createAudio } from './audio';
+import type { MusicScene, RenderFrame, UiActions } from './contracts';
+import { createInput } from './input';
+import { createNetClient } from './net';
+import { createRenderer } from './render';
+import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
+import { createUi } from './ui';
+
+export async function startApp(): Promise<void> {
+  const root = document.getElementById('app');
+  if (!root) throw new Error('Missing #app');
+  const canvas = document.createElement('canvas');
+  canvas.className = 'game-canvas';
+  root.append(canvas);
+
+  let settings = loadSettings();
+  let profile = loadProfile();
+  const net = createNetClient();
+  const audio = createAudio();
+  const renderer = createRenderer();
+  const input = createInput(canvas);
+  const ui = createUi();
+
+  let room: RoomState | null = null;
+  let localId = 0;
+  let drafting = false;
+
+  const joinCode = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) || null;
+  const setUrlRoom = (code: string | null): void => {
+    const url = new URL(location.href);
+    if (code) url.searchParams.set('room', code);
+    else url.searchParams.delete('room');
+    history.replaceState(null, '', url);
+  };
+
+  const backToTitle = (): void => {
+    room = null;
+    localId = 0;
+    drafting = false;
+    ui.setDraft(null);
+    ui.setRoom(null, 0);
+    setUrlRoom(null);
+    ui.showTitle(null);
+  };
+
+  const connect = (attempt: Promise<void>): void => {
+    void audio.unlock();
+    attempt.catch((error: unknown) => {
+      ui.showError(error instanceof Error ? error.message : 'Could not connect.');
+      net.leave();
+      backToTitle();
+    });
+  };
+
+  const actions: UiActions = {
+    startSolo: (name) => connect(net.startSolo(name, profile)),
+    createRoom: (name) => connect(net.joinOnline(name, null, profile)),
+    joinRoom: (name, code) => connect(net.joinOnline(name, code.toUpperCase(), profile)),
+    leave: () => {
+      net.leave();
+      backToTitle();
+    },
+    send: (message) => net.send(message),
+    changeSettings: (next) => {
+      settings = next;
+      saveSettings(next);
+      renderer.applySettings(next);
+      audio.applySettings(next);
+      ui.setSettings(next);
+    },
+    sound: (sound) => audio.ui(sound)
+  };
+
+  ui.mount(root, actions, renderer);
+  ui.setSettings(settings);
+  ui.setProfile(profile);
+  audio.applySettings(settings);
+  await renderer.init(canvas, settings, (p) => ui.setLoading(p));
+  ui.showTitle(joinCode);
+
+  const unlock = (): void => void audio.unlock();
+  window.addEventListener('pointerdown', unlock);
+  window.addEventListener('keydown', unlock);
+  window.addEventListener('resize', () => renderer.resize());
+  input.onAction((action) => {
+    if (action === 'ping' && !ui.capturesInput) {
+      const at = lastAim;
+      net.send({ type: 'ping-world', x: at.x, y: at.y });
+      return;
+    }
+    ui.handleAction(action);
+  });
+
+  net.onStatus((status) => {
+    ui.setStatus(status);
+    if (status === 'closed' && room) {
+      ui.showError('The connection dropped and could not be recovered.');
+      backToTitle();
+    }
+  });
+  net.onMessage((message) => {
+    switch (message.type) {
+      case 'welcome':
+        localId = message.playerId;
+        profile = message.profile;
+        saveProfile(profile);
+        ui.setProfile(profile);
+        applyRoom(message.room);
+        break;
+      case 'room':
+        applyRoom(message.room);
+        break;
+      case 'level':
+        renderer.loadLevel(message.level);
+        break;
+      case 'draft':
+        drafting = message.draft !== null;
+        ui.setDraft(message.draft);
+        break;
+      case 'profile':
+        profile = message.profile;
+        saveProfile(profile);
+        ui.setProfile(profile);
+        break;
+      case 'error':
+        ui.showError(message.message);
+        break;
+      case 'latency':
+        break;
+    }
+  });
+
+  function applyRoom(next: RoomState): void {
+    room = next;
+    if (!next.solo) setUrlRoom(next.code);
+    renderer.setPlayers(next.players.map((p) => ({ id: p.id, classId: p.classId satisfies ClassId, name: p.name })));
+    ui.setRoom(next, localId);
+  }
+
+  let lastAim = { x: 0, y: 0 };
+  let last = performance.now();
+  const origin = { x: 0, y: 0 };
+  const toWorld = (x: number, y: number): { x: number; y: number } => renderer.toWorld(x, y);
+  const idle = emptyInput();
+
+  const loop = (now: number): void => {
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+
+    const playing = room?.phase === 'playing';
+    input.enabled = playing && !ui.capturesInput;
+    if (room) {
+      const sample = playing ? input.sample(toWorld, origin) : idle;
+      if (playing) lastAim = { x: sample.ax, y: sample.ay };
+      net.update(sample, now);
+    }
+
+    const frame = playing ? net.frame(now) : null;
+    const events = net.takeEvents();
+    if (frame) {
+      const me = frame.snapshot.players.find((p) => p.id === localId);
+      if (me) {
+        origin.x = me.x;
+        origin.y = me.y;
+      }
+      if (events.length > 0) {
+        renderer.handleEvents(events, localId);
+        audio.handleEvents(events, localId, origin);
+        ui.handleEvents(events, localId);
+        rumble(events);
+      }
+      renderer.render(frame, dt);
+      ui.update(frame, {
+        fps: renderer.stats.fps, pingMs: net.stats.pingMs, drawCalls: renderer.stats.drawCalls, kbps: net.stats.kbps
+      });
+      audio.setIntensity(intensityOf(frame));
+      audio.setMuffled(frame.snapshot.paused || me?.status !== 'alive' || (drafting && frame.snapshot.paused));
+    } else {
+      renderer.renderMenu(dt, room ? 'lobby' : 'title');
+      audio.setIntensity(0.3);
+      audio.setMuffled(false);
+    }
+    audio.setScene(sceneOf(room, frame?.snapshot ?? null), frame?.snapshot.stage.index);
+  };
+
+  function rumble(events: GameEvent[]): void {
+    for (const e of events) {
+      if (e.type === 'hurt' && e.player === localId) input.rumble(0.6, 120);
+      else if (e.type === 'cast' && e.player === localId && e.ability === 'ultimate') input.rumble(0.9, 260);
+      else if (e.type === 'boss-dead') input.rumble(1, 500);
+    }
+  }
+
+  requestAnimationFrame(loop);
+}
+
+function sceneOf(room: RoomState | null, snapshot: Snapshot | null): MusicScene {
+  if (!room) return 'title';
+  if (room.phase === 'summary') return room.summary?.victory ? 'victory' : 'defeat';
+  if (room.phase === 'lobby' || !snapshot) return 'lobby';
+  return snapshot.stage.phase === 'boss' ? 'boss' : STAGES[snapshot.stage.index].biome;
+}
+
+/** How hard the music should push: nearby pressure, the shard surge and low health all count. */
+function intensityOf(frame: RenderFrame): number {
+  const { snapshot, localId } = frame;
+  const me = snapshot.players.find((p) => p.id === localId);
+  if (!me) return 0;
+  if (snapshot.stage.phase === 'boss') return 1;
+  let pressure = 0;
+  for (const e of snapshot.enemies) {
+    const d = Math.hypot(e.x - me.x, e.y - me.y);
+    if (d < 420) pressure += (e.elite ? 4 : 1) * (1 - d / 600);
+  }
+  const surge = snapshot.stage.shards.some((s) => s.active) ? 0.25 : 0;
+  const hurt = me.hp < me.maxHp * 0.35 ? 0.2 : 0;
+  return Math.min(1, pressure / 22 + surge + hurt);
+}

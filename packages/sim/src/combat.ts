@@ -1,7 +1,7 @@
 import { HURT_IFRAMES } from '@starbuds/shared';
 
 import { onEnemyDeath, scaleIncoming } from './enemies';
-import { beforePlayerHurt, beforePlayerDeath, onPlayerHit, onPlayerKill } from './players';
+import { beforePlayerHurt, beforePlayerDeath, firstBlood, onPlayerHit, onPlayerKill } from './players';
 import type { Enemy, HitOptions, Player } from './types';
 import type { World } from './world';
 
@@ -10,7 +10,9 @@ export function damageEnemy(w: World, e: Enemy, amount: number, o: HitOptions): 
   if (e.dead || e.action === 'hidden' || amount <= 0) return 0;
   const source = o.source ? w.player(o.source) : undefined;
   let crit = o.crit ?? false;
-  if (source && o.crit === undefined && o.via !== 'dot') crit = w.rng.chance(source.stats.critChance);
+  if (source && o.crit === undefined && o.via !== 'dot') {
+    crit = firstBlood(source, e) || w.rng.chance(source.stats.critChance);
+  }
   let dealt = amount * (crit && source ? source.stats.critDamage : 1);
   dealt = scaleIncoming(w, e, dealt, o);
   if (dealt <= 0) return 0;

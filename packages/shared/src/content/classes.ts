@@ -39,7 +39,7 @@ export interface ClassDef {
   secondary: AbilityDef;
   dash: { name: string; description: string; cooldown: number };
   ultimate: AbilityDef;
-  /** Damage that must be dealt to fill the ultimate at level 1; scales +12% per level. */
+  /** Damage that must be dealt to fill the ultimate at level 1; grows 12% per level, compounding. */
   ultCharge: number;
   branches: readonly SkillBranch[];
 }
@@ -87,10 +87,10 @@ export const CLASSES: Record<ClassId, ClassDef> = {
         ['Eye of the Storm', 'A storm follows you, striking a random nearby enemy 3 times a second for 100% bolt damage.']
       ]),
       branch('hen', 'brood', 'Brood', 'Never fight alone. Hatch more.', [
-        ['First Hatchling', 'A psi chick orbits you and pecks out bolts at nearby enemies for 50% damage.'],
+        ['First Hatchling', 'A psi chick orbits you and fires at nearby enemies for 50% bolt damage.'],
         ['Full Nest', '+1 chick. +15 max HP.', { flatHp: 15 }],
         ['Hard Boiled', 'Chicks block one enemy projectile each, every 6 s.'],
-        ['Scramble', 'Gravity Egg bursts into 5 homing eggs for 35% damage each.'],
+        ['Scramble', 'Gravity Egg bursts into 5 homing eggs for 35% of its damage each.'],
         ['Mother of Stars', '+2 chicks, and chicks copy your thunderbolts, crits and pierce.']
       ]),
       branch('hen', 'foresight', 'Foresight', 'You already dodged that.', [
@@ -110,15 +110,15 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     maxHp: 140,
     moveSpeed: 148,
     primary: { name: 'Skullcrack', description: 'A three-hit spear combo. The third hit slams an area for double damage.', cooldown: 0.36, damage: 22 },
-    secondary: { name: 'Bullrush', description: 'Charge forward, carrying enemies. Hitting a wall stuns them.', cooldown: 5, damage: 45 },
+    secondary: { name: 'Bullrush', description: 'An unstoppable charge that carries enemies along. Hitting a wall stuns them.', cooldown: 5, damage: 45 },
     dash: { name: 'Hop', description: 'A short, rude hop through anything.', cooldown: 1.5 },
     ultimate: { name: 'Plague', description: 'A phantom army of frogs tramples a wide lane toward your cursor.', cooldown: 0, damage: 160 },
     ultCharge: 1000,
     branches: [
       branch('frog', 'quake', 'Quake', 'The ground takes your side.', [
-        ['Aftershock', 'The third combo hit sends a shockwave for 60% damage.'],
+        ['Aftershock', 'Combo slams send out a shockwave for 60% of their damage.'],
         ['Wide Stance', '+20% area. +20% knockback.', { area: 0.2, knockback: 0.2 }],
-        ['Fault Line', 'Bullrush leaves cracked ground dealing 30% damage twice a second for 3 s.'],
+        ['Fault Line', 'Bullrush leaves cracked ground dealing 30% of its damage twice a second for 3 s.'],
         ['Tremor Sense', 'Slams stun for 0.6 s.'],
         ['Continental', 'Every combo hit slams.']
       ]),
@@ -127,14 +127,14 @@ export const CLASSES: Record<ClassId, ClassDef> = {
         ['Red Mist', '+20% damage while below half health. +8% damage.', { damage: 0.08 }],
         ['Second Helping', 'Kills heal 2 HP.'],
         ['Headlong', 'Bullrush resets if it kills.'],
-        ['Absolute Unit', 'At 10 Bad Temper stacks you grow: +50% damage, +40% area and knockback immunity.']
+        ['Absolute Unit', 'At 10 Bad Temper stacks: +50% damage, +40% area and you take 30% less damage.']
       ]),
       branch('frog', 'ironhide', 'Ironhide', 'Hit me. See what happens.', [
         ['Thick Skin', '+25 max HP. +6% armour.', { flatHp: 25, armor: 0.06 }],
         ['Brambles', 'Attackers take 200% of the damage they deal.'],
         ['Stubborn', 'Gain a shield of 25% max HP when Bullrush hits, for 5 s.'],
         ['Taunt', 'The third combo hit taunts nearby enemies. +8% armour.', { armor: 0.08 }],
-        ['Immovable', 'Once every 45 s, survive a killing blow with 1 HP and release a 300% slam.']
+        ['Immovable', 'Once every 45 s, survive a killing blow with 1 HP and release a slam for 300% damage.']
       ])
     ]
   },
@@ -148,18 +148,18 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     primary: { name: 'Mind Knives', description: 'A tight fan of three short-range blades that pierce once.', cooldown: 0.34, damage: 10 },
     secondary: { name: 'Phase Dive', description: 'Teleport to your cursor and slash everything there. Always crits.', cooldown: 4.5, damage: 48 },
     dash: { name: 'Flit', description: 'Two charges. Bats do not walk.', cooldown: 1.7 },
-    ultimate: { name: 'Colony', description: 'Nine shadow bats each strike a different enemy near you.', cooldown: 0, damage: 85 },
+    ultimate: { name: 'Colony', description: 'Nine shadow bats strike the enemies near you, spreading out first. Repeat strikes deal half.', cooldown: 0, damage: 85 },
     ultCharge: 850,
     branches: [
       branch('bat', 'shadow', 'Shadow', 'Be somewhere else.', [
         ['Afterimage', 'Dashing leaves a decoy that enemies attack for 2 s.'],
         ['Soft Wings', '+10% move speed. +20% dash recharge.', { moveSpeed: 0.1, dashCooldown: 0.2 }],
-        ['Rude Awakening', 'Decoys explode for 150% knife damage.'],
+        ['Rude Awakening', 'Decoys explode for 400% knife damage.'],
         ['Hunter', 'A kill with Phase Dive resets its cooldown.'],
-        ['Unseen', 'After a dash you are untouchable for 0.8 s and your next attack deals triple damage.']
+        ['Unseen', 'After a dash you are untouchable for 0.5 s and your next attack deals triple damage.']
       ]),
       branch('bat', 'rend', 'Rend', 'It is not deep. There are just many.', [
-        ['Rake', 'Knives bleed: 60% damage over 3 s, stacking 5 times.'],
+        ['Rake', 'Knives bleed: 150% extra damage over 3 s, stacking 5 times.'],
         ['Sharpened', '+1 knife. +8% attack speed.', { projectiles: 1, attackSpeed: 0.08 }],
         ['Arterial', 'Enemies with 5 bleeds take +25% damage from everyone.'],
         ['Exsanguinate', 'Phase Dive consumes bleeds, dealing their remaining damage twice.'],
@@ -192,20 +192,20 @@ export const CLASSES: Record<ClassId, ClassDef> = {
         ['Mass Driver', '+20% area. +10% damage.', { area: 0.2, damage: 0.1 }],
         ['Orbit', 'Two boulders circle you, dealing 60% damage on contact.'],
         ['Crushing Depth', 'Enemies near the centre of a slam take +60% damage.'],
-        ['Singularity', 'Every 5th Mind Slam leaves a small black hole for 2 s.']
+        ['Singularity', 'Every 5th Mind Slam leaves a small black hole for 2 s that collapses for 150% damage.']
       ]),
       branch('snake', 'harvest', 'Harvest', 'Everybody eats.', [
-        ['Forager', 'Enemies have a 4% chance to drop a healing berry.'],
+        ['Forager', 'Enemies have a 4% chance to drop a berry that heals 15 HP. Luck helps.'],
         ['Seconds', '+1.2 HP/s. Berries heal the whole team.', { regen: 1.2 }],
-        ['Shared Table', 'Allies in your dome deal +25% damage.'],
+        ['Shared Table', 'You and your allies deal +25% damage inside your dome.'],
         ['Compost', 'Mind Slam kills sprout a spore cloud: 25% damage twice a second for 3 s.'],
-        ['Bumper Crop', 'When you heal, nearby enemies take 4 times that amount as damage.']
+        ['Bumper Crop', 'When you heal, even at full health, nearby enemies take 4 times that amount as damage.']
       ]),
       branch('snake', 'rampart', 'Rampart', 'This is my rock.', [
         ['Reinforced', 'The dome lasts 2 s longer. +20 max HP.', { flatHp: 20 }],
         ['Return to Sender', 'The dome reflects projectiles for 300% damage.'],
-        ['Shed Skin', '+10% armour. Standing still for 1 s doubles your regeneration.', { armor: 0.1 }],
-        ['Shockwall', 'The dome pulses every second for 60% damage and pushes enemies out.'],
+        ['Shed Skin', '+10% armour. +1 HP/s. Standing still for 1 s doubles your regeneration.', { armor: 0.1, regen: 1 }],
+        ['Shockwall', 'The dome pulses every second for 60% of Mind Slam damage and pushes enemies out.'],
         ['Mobile Home', 'The dome follows you, and its cooldown is 40% shorter.']
       ])
     ]
