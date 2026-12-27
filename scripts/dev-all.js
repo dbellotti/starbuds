@@ -53,7 +53,9 @@ function spawnTask(task) {
   const child = spawn(task.command[0], task.command.slice(1), {
     stdio: 'inherit',
     env: process.env,
-    cwd: process.cwd()
+    cwd: process.cwd(),
+    // Own process group, so stopping reaches what npm started and not just npm.
+    detached: true
   });
 
   children.set(task.name, child);
@@ -83,8 +85,10 @@ function spawnTask(task) {
 
 function stopAll() {
   for (const child of children.values()) {
-    if (!child.killed) {
-      child.kill('SIGINT');
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      // Already gone.
     }
   }
 }

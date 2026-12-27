@@ -31,5 +31,5 @@ export const HOSTILE_COLOR = 0xff3d8b;
 
 /** XP needed to go from `level` to `level + 1`. */
 export function xpForLevel(level: number): number {
-  return Math.round(14 + level * 9 + level * level * 1.6);
+  return Math.round(10 + level * 14 + level * level * 1.9);
 }

@@ -114,6 +114,10 @@ export interface AudioEngine {
   ui(sound: UiSound): void;
   /** Duck and low-pass while paused, drafting or downed. */
   setMuffled(muffled: boolean): void;
+  /** Who plays what, so casts and hits sound like their class. Call when the roster changes. */
+  setPlayers(players: ReadonlyArray<{ id: number; classId: ClassId }>): void;
+  /** Local player's hp / maxHp, 0..1. Drives the low-health heartbeat. Call every frame. */
+  setHealth(fraction: number): void;
   applySettings(settings: Settings): void;
 }
 

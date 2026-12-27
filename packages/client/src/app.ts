@@ -26,7 +26,8 @@ export async function startApp(): Promise<void> {
 
   let room: RoomState | null = null;
   let localId = 0;
-  let drafting = false;
+  /** Set when the host has already told the player why the session is ending. */
+  let explained = false;
 
   const joinCode = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) || null;
   const setUrlRoom = (code: string | null): void => {
@@ -39,7 +40,6 @@ export async function startApp(): Promise<void> {
   const backToTitle = (): void => {
     room = null;
     localId = 0;
-    drafting = false;
     ui.setDraft(null);
     ui.setRoom(null, 0);
     setUrlRoom(null);
@@ -97,13 +97,14 @@ export async function startApp(): Promise<void> {
   net.onStatus((status) => {
     ui.setStatus(status);
     if (status === 'closed' && room) {
-      ui.showError('The connection dropped and could not be recovered.');
+      if (!explained) ui.showError('The connection dropped and could not be recovered.');
       backToTitle();
     }
   });
   net.onMessage((message) => {
     switch (message.type) {
       case 'welcome':
+        explained = false;
         localId = message.playerId;
         profile = message.profile;
         saveProfile(profile);
@@ -117,7 +118,6 @@ export async function startApp(): Promise<void> {
         renderer.loadLevel(message.level);
         break;
       case 'draft':
-        drafting = message.draft !== null;
         ui.setDraft(message.draft);
         break;
       case 'profile':
@@ -126,6 +126,7 @@ export async function startApp(): Promise<void> {
         ui.setProfile(profile);
         break;
       case 'error':
+        explained = true;
         ui.showError(message.message);
         break;
       case 'latency':
@@ -178,7 +179,7 @@ export async function startApp(): Promise<void> {
         fps: renderer.stats.fps, pingMs: net.stats.pingMs, drawCalls: renderer.stats.drawCalls, kbps: net.stats.kbps
       });
       audio.setIntensity(intensityOf(frame));
-      audio.setMuffled(frame.snapshot.paused || me?.status !== 'alive' || (drafting && frame.snapshot.paused));
+      audio.setMuffled(frame.snapshot.paused || me?.status !== 'alive');
     } else {
       renderer.renderMenu(dt, room ? 'lobby' : 'title');
       audio.setIntensity(0.3);
