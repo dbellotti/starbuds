@@ -108,6 +108,19 @@ export class Sculpt {
   private readonly mats: number[] = [];
   private readonly owner: number[] = [];
 
+  private static coarse = false;
+  readonly coarse = Sculpt.coarse;
+
+  /** Runs a builder in low-detail mode: same authoring code, far fewer facets, no fissure detail. */
+  static light(build: () => Rig): Rig {
+    Sculpt.coarse = true;
+    try {
+      return build();
+    } finally {
+      Sculpt.coarse = false;
+    }
+  }
+
   constructor(seed: number) {
     this.rng = mulberry(seed);
   }
@@ -153,8 +166,9 @@ export class Sculpt {
     this.current = bone;
   }
 
-  loft(rings: Ring[], paint: Paint, o: LoftOptions = {}): void {
-    const n = o.n ?? 7;
+  loft(shape: Ring[], paint: Paint, o: LoftOptions = {}): void {
+    const rings = this.coarse ? thin(shape) : shape;
+    const n = this.coarse ? coarseSides(o.n ?? 7) : o.n ?? 7;
     const axis = o.axis ?? 'path';
     const rough = o.rough ?? 0.035;
     const power = 1 - (o.square ?? 0) * 0.7;
@@ -200,6 +214,10 @@ export class Sculpt {
     }
     const cap = (ring: V3[], centre: V3, turned: boolean) => {
       if (ring.length < 3) return;
+      if (this.coarse) {
+        for (let k = 1; k + 1 < n; k++) this.tri(ring[0], ring[k], ring[k + 1], paint, o, turned);
+        return;
+      }
       for (let k = 0; k < n; k++) this.tri(centre, ring[k], ring[(k + 1) % n], paint, o, turned);
     };
     if (o.capStart !== false) cap(points[0], first, !invert);
@@ -222,6 +240,11 @@ export class Sculpt {
   band(at: V3, r: V2, height: number, thick: number, paint: Paint, o: LoftOptions = {}): void {
     const [x, y, z] = at;
     const h = height / 2;
+    if (this.coarse) {
+      this.loft([{ p: [x, y - h, z], r }, { p: [x, y + h, z], r }, { p: [x, y + h, z], r: [r[0] - thick, r[1] - thick] }],
+        paint, { rough: 0, ...o, axis: 'y', capStart: false, capEnd: false });
+      return;
+    }
     this.loft([
       { p: [x, y - h, z], r: [r[0] - thick, r[1] - thick] },
       { p: [x, y - h, z], r },
@@ -232,7 +255,15 @@ export class Sculpt {
 
   /** Two-sided ridged blade in the local XY plane: feathers, ears, combs, fins. `mid` is the raised point. */
   leaf(outline: V2[], thick: number, paint: Paint, o: PartOptions & { mid?: V2 } = {}): void {
-    const pts = ccw(outline);
+    const pts = ccw(this.coarse ? trim(outline, 4) : outline);
+    if (this.coarse) {
+      for (let i = 1; i + 1 < pts.length; i++) {
+        const [a, b, c] = [pts[0], pts[i], pts[i + 1]];
+        this.tri([a[0], a[1], 0], [b[0], b[1], 0], [c[0], c[1], 0], paint, o, false);
+        this.tri([a[0], a[1], 0], [c[0], c[1], 0], [b[0], b[1], 0], paint, o, false);
+      }
+      return;
+    }
     const mid = o.mid ?? centroid(pts);
     const front: V3 = [mid[0], mid[1], thick];
     const back: V3 = [mid[0], mid[1], -thick];
@@ -246,17 +277,23 @@ export class Sculpt {
 
   /** Extruded polygon in the local XY plane from z=0 to z=depth, front face inset by `bevel` (fraction). */
   plate(outline: V2[], depth: number, paint: Paint, o: PartOptions & { bevel?: number; face?: Paint } = {}): void {
-    const pts = ccw(outline);
+    const pts = ccw(this.coarse ? trim(outline, 6) : outline);
     const mid = centroid(pts);
     const k = 1 - (o.bevel ?? 0);
     const face = o.face ?? paint;
     const inner = pts.map((p): V3 => [mid[0] + (p[0] - mid[0]) * k, mid[1] + (p[1] - mid[1]) * k, depth]);
+    if (this.coarse) {
+      for (let i = 1; i + 1 < inner.length; i++) this.tri(inner[0], inner[i], inner[i + 1], face, { ...o, vary: 0.3 }, false);
+      // Thin plates sit flush on a surface; only thick ones need their edge.
+      if (depth < 1) return;
+    }
     for (let i = 0; i < pts.length; i++) {
       const j = (i + 1) % pts.length;
       const a: V3 = [pts[i][0], pts[i][1], 0];
       const b: V3 = [pts[j][0], pts[j][1], 0];
       this.tri(a, b, inner[j], paint, o, false);
       this.tri(a, inner[j], inner[i], paint, o, false);
+      if (this.coarse) continue;
       this.tri([mid[0], mid[1], depth], inner[i], inner[j], face, { ...o, vary: 0.3 }, false);
       this.tri([mid[0], mid[1], 0], b, a, paint, o, false);
     }
@@ -343,7 +380,8 @@ export class Sculpt {
     const flipped = this.flip;
     this.matrix = new THREE.Matrix4();
     this.flip = false;
-    for (let c = 0; c < chains && pool.length > 0; c++) {
+    const wanted = this.coarse ? Math.ceil(chains * 0.4) : chains;
+    for (let c = 0; c < wanted && pool.length > 0; c++) {
       let t = pool[Math.floor(this.rng() * pool.length)];
       let from = Math.floor(this.rng() * 3);
       let entry = middle(t, from, 0.5);
@@ -577,6 +615,53 @@ export class Sculpt {
     if (i < 0) throw new Error(`Unknown bone ${name}`);
     return i;
   }
+}
+
+const coarseSides = (n: number) => (n >= 9 ? 6 : n >= 7 ? 5 : n >= 5 ? 4 : 3);
+
+/** Drops the rings that matter least to the silhouette, keeping both ends. */
+function thin(shape: Ring[]): Ring[] {
+  const rings = [...shape];
+  const widest = Math.max(...rings.map((r) => Math.max(r.r[0], r.r[1])));
+  while (rings.length > 3) {
+    let best = -1;
+    let least = widest * 0.42;
+    for (let i = 1; i + 1 < rings.length; i++) {
+      const a = rings[i - 1], b = rings[i], c = rings[i + 1];
+      const la = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
+      const lc = Math.hypot(b.p[0] - c.p[0], b.p[1] - c.p[1], b.p[2] - c.p[2]);
+      const t = la / (la + lc || 1);
+      const off = (x: number, y: number, z: number) => y - (x + (z - x) * t);
+      const loss = Math.hypot(off(a.p[0], b.p[0], c.p[0]), off(a.p[1], b.p[1], c.p[1]), off(a.p[2], b.p[2], c.p[2]))
+        + Math.max(Math.abs(off(a.r[0], b.r[0], c.r[0])), Math.abs(off(a.r[1], b.r[1], c.r[1])));
+      if (loss < least) {
+        least = loss;
+        best = i;
+      }
+    }
+    if (best < 0) break;
+    rings.splice(best, 1);
+  }
+  return rings;
+}
+
+/** Reduces an outline to `most` points by cutting its flattest corners. */
+function trim(outline: V2[], most: number): V2[] {
+  const pts = [...outline];
+  while (pts.length > most) {
+    let best = 0;
+    let least = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[(i + pts.length - 1) % pts.length], b = pts[i], c = pts[(i + 1) % pts.length];
+      const area = Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+      if (area < least) {
+        least = area;
+        best = i;
+      }
+    }
+    pts.splice(best, 1);
+  }
+  return pts;
 }
 
 function centroid(pts: V2[]): V2 {

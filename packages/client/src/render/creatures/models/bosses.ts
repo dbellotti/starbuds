@@ -93,7 +93,7 @@ export function buildHarvester(): Rig {
       const lamp = (r: number): V2[] => Array.from({ length: 8 }, (_, i) => [Math.cos(((i + 0.5) / 8) * 6.283) * r, Math.sin(((i + 0.5) / 8) * 6.283) * r]);
       s.plate(lamp(4.9), 2.4, iron, { bevel: 0.12 });
       s.place({ at: [0, 0, 2.2] }, () => s.plate(lamp(3.7), 0.9, 0xffe08a, { mat: MAT.eye, bevel: 0.3, vary: 0.3 }));
-      s.plate([[5.8, 0.6], [5.6, 3.6], [-6, 8], [-6.4, 4.4]], 4.4, redDark, { bevel: 0.08 });
+      s.plate([[5.8, 0.8], [5.6, 3.6], [-6, 8], [-6.4, 4.8]], 2.6, redDark, { bevel: 0.08 });
     });
     // Broken horns made of the auger frame.
     limb(s, [[3, 65, 9], [2, 73, 15], [7, 80, 18], [13, 83, 17]], [3, 2.6, 1.9, 0.1], rust, 5);

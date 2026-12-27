@@ -86,22 +86,22 @@ export function buildFrog(): Rig {
     s.place({ at: [12.2, 24.2, 1.5] }, () => s.ball([0, 0, 0], [0.5, 0.45, 0.4], INK, { rows: 2, n: 4, vary: 0 }));
     s.ball([4, 28.4, 6.2], [5.4, 5, 4.8], skin, { rows: 4, n: 8 });
     // Huge amber eye with a heavy lid.
-    s.place({ at: [6, 28.7, 8.2], rot: [0, 0.72, 0] }, () => s.place({ rot: [-0.18, 0, 0] }, () => {
+    s.place({ at: [6, 28.7, 8.2], rot: [0, 0.72, 0] }, () => s.place({ rot: [-0.5, 0, 0] }, () => {
       const oct = (r: number): V2[] => Array.from({ length: 8 }, (_, i) => {
         const a = ((i + 0.5) / 8) * Math.PI * 2;
         return [Math.cos(a) * r, Math.sin(a) * r];
       });
-      s.plate(oct(4.2), 1.3, SKIN_DARK, { bevel: 0.14 });
-      s.place({ at: [0, 0, 1] }, () => s.plate(oct(3.5), 0.9, AMBER, { mat: MAT.glow, bevel: 0.2, face: 0xffd23a, vary: 0.4 }));
+      s.plate(oct(4.7), 1.3, SKIN_DARK, { bevel: 0.14 });
+      s.place({ at: [0, 0, 1] }, () => s.plate(oct(4), 0.9, AMBER, { mat: MAT.glow, bevel: 0.2, face: 0xffd23a, vary: 0.4 }));
       s.place({ at: [0.5, 0, 1.8] }, () => s.plate([[1.1, 0], [0.7, 1.9], [0, 2.5], [-0.7, 1.9], [-1.1, 0], [-0.7, -1.9], [0, -2.5], [0.7, -1.9]], 0.3, INK, { vary: 0 }));
       s.place({ at: [-0.2, 1.1, 2.1] }, () => s.plate([[-0.6, -0.6], [0.6, -0.6], [0.6, 0.6], [-0.6, 0.6]], 0.15, 0xffffff, { mat: MAT.glow, vary: 0 }));
-      s.plate([[4.4, 1], [3.7, 3.4], [-0.4, 4.7], [-3.8, 3.9], [-4.2, 2.6]], 2.5, 0x4a8f2f, { bevel: 0.3 });
+      s.plate([[4.6, 1.2], [4.2, 3.2], [-0.4, 5], [-4, 4.5], [-4.3, 3.4]], 2.2, 0x4a8f2f, { bevel: 0.3 });
     }));
   });
   // Hood: thick-rimmed shell over crown and nape, tapering to a droopy point.
   s.loft([
-    { p: [3.6, 27.2, 0], r: [3.6, 4.2] }, { p: [3.4, 27, 0], r: [6.4, 8.4] }, { p: [1.2, 25.8, 0], r: [8.4, 11.2] },
-    { p: [-3.5, 25.4, 0], r: [8.9, 11.4], spin: 0.5 }, { p: [-8.5, 24.6, 0], r: [6.4, 8] }, { p: [-13, 23, 0], r: [2.8, 3.2], spin: 0.5 }, { p: [-16.5, 19.6, 0], r: [0, 0] }
+    { p: [-0.6, 26.6, 0], r: [3.6, 4.2] }, { p: [-1, 26.4, 0], r: [6, 9] }, { p: [-2.4, 25.6, 0], r: [7.8, 11.2] },
+    { p: [-5.2, 25.2, 0], r: [8.1, 11], spin: 0.5 }, { p: [-9.2, 24.4, 0], r: [6, 7.8] }, { p: [-13, 23, 0], r: [2.8, 3.2], spin: 0.5 }, { p: [-16.5, 19.6, 0], r: [0, 0] }
   ], rules(HOOD, [(f) => f.ny < 0, HOOD_DARK], [(f) => f.ny > 0.8, 0x38764f]), { axis: 'x', n: 9, spin: 0.5, capStart: false });
 
   s.bone('cape', 'body', [-5, 19, 0]);

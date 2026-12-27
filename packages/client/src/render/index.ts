@@ -1,0 +1,297 @@
+import * as THREE from 'three';
+
+import type { ClassId, GameEvent, LevelData, PlayerSnap } from '@starbuds/shared';
+
+import { DEFAULT_SETTINGS, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
+import { CameraRig } from './cameraRig';
+import { Creatures } from './creatures';
+import { Decals, Lights } from './decals';
+import { Effects } from './effects';
+import { Governor } from './governor';
+import { applyPalette, createShadowMaterial, createStaticMaterial, shared } from './materials';
+import { CLASS_RGB, METEOR, PALETTES, rgb, type Rgb } from './palette';
+import { Numbers, Particles } from './particles';
+import { ProjectileArt } from './projectiles';
+import { drawAmbience, drawHeroGround, drawPickups, drawStage } from './scenery';
+import { Shapes } from './shapes';
+import type { Brush } from './stage';
+import { buildWorld, type WorldMeshes } from './terrain';
+import { Vista, type MenuScene } from './vista';
+import { drawZones } from './zones';
+
+const PARTICLES = 1300;
+const NEUTRAL: Rgb = rgb(METEOR);
+const breathe = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
+
+class WorldRenderer implements GameRenderer {
+  readonly stats = { fps: 60, frameMs: 0, drawCalls: 0, triangles: 0, worldMs: 0, quality: 'medium' as 'low' | 'medium' | 'high' };
+  private canvas!: HTMLCanvasElement;
+  private gl!: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly rig = new CameraRig();
+  private readonly governor = new Governor();
+  private settings: Settings = DEFAULT_SETTINGS;
+  private creatures: Creatures | null = null;
+
+  private readonly ground = createStaticMaterial();
+  private readonly shadow = createShadowMaterial();
+  private readonly terrain = new THREE.Group();
+  private world: WorldMeshes | null = null;
+  private level: LevelData | null = null;
+  private vista: Vista | null = null;
+  private mode: 'none' | 'game' | MenuScene = 'none';
+
+  private brush!: Brush;
+  private numbers!: Numbers;
+  private effects!: Effects;
+  private readonly projectiles = new ProjectileArt();
+  private readonly classes = new Map<number, ClassId>();
+  private readonly picked = new Set<ClassId>();
+  private last: RenderFrame | null = null;
+  private needsSnap = true;
+
+  private readonly classOf = (id: number): ClassId => this.classes.get(id) ?? 'hen';
+  private readonly colorOf = (id: number): Rgb => {
+    const cls = this.classes.get(id);
+    return cls ? CLASS_RGB[cls] : NEUTRAL;
+  };
+
+  async init(canvas: HTMLCanvasElement, settings: Settings, onProgress: (p: number) => void): Promise<void> {
+    this.canvas = canvas;
+    this.settings = settings;
+    this.governor.configure(settings.quality);
+    this.gl = new THREE.WebGLRenderer({
+      canvas, antialias: this.governor.tier !== 'low', stencil: true, alpha: false, powerPreference: 'high-performance'
+    });
+    this.gl.info.autoReset = false;
+    onProgress(0.1);
+    await breathe();
+
+    const shapes = new Shapes();
+    const decals = new Decals();
+    const lights = new Lights();
+    const particles = new Particles(PARTICLES);
+    this.numbers = new Numbers();
+    this.brush = { shapes, decals, lights, particles, time: 0, dt: 0, density: 1, flash: 1 };
+    this.effects = new Effects(
+      this.brush, this.numbers,
+      { trauma: (n) => this.rig.addTrauma(n), punch: (n) => this.rig.addPunch(n) },
+      this.colorOf,
+      (id) => this.last?.snapshot.players.find((p) => p.id === id) ?? null
+    );
+    this.scene.add(this.terrain, lights.mesh, decals.mesh, shapes.group, particles.mesh, this.numbers.mesh);
+    onProgress(0.3);
+    await breathe();
+
+    this.actors();
+    onProgress(0.75);
+    await breathe();
+
+    this.vista = new Vista(this.ground);
+    this.scene.add(this.vista.group);
+    onProgress(0.9);
+    await breathe();
+    this.resize();
+    this.applySettings(settings);
+    // Draw once with everything present, so no shader compiles in the middle of a fight.
+    this.scene.traverse((o) => { o.userData.hidden = !o.visible; o.visible = true; });
+    this.gl.compile(this.scene, this.vista.camera);
+    this.scene.traverse((o) => { o.visible = !o.userData.hidden; });
+    onProgress(1);
+  }
+
+  private actors(): Creatures {
+    if (!this.creatures) {
+      this.creatures = new Creatures(this.governor.tier);
+      this.scene.add(this.creatures.group);
+    }
+    return this.creatures;
+  }
+
+  loadLevel(level: LevelData): void {
+    this.unloadLevel();
+    this.level = level;
+    const density = { low: 0.45, medium: 0.8, high: 1 }[this.governor.tier];
+    this.world = buildWorld(level, density);
+    for (const g of this.world.ground) this.terrain.add(freeze(new THREE.Mesh(g, this.ground)));
+    for (const g of this.world.shadows) {
+      const m = freeze(new THREE.Mesh(g, this.shadow));
+      m.renderOrder = 1;
+      this.terrain.add(m);
+    }
+    this.effects.clear();
+    this.brush.particles.reset();
+    this.numbers.reset();
+    this.needsSnap = true;
+    this.mode = 'none';
+  }
+
+  private unloadLevel(): void {
+    for (const child of [...this.terrain.children]) {
+      ((child as THREE.Mesh).geometry).dispose();
+      this.terrain.remove(child);
+    }
+    this.world = null;
+    this.level = null;
+  }
+
+  setPlayers(players: Array<{ id: number; classId: ClassId; name: string }>): void {
+    this.classes.clear();
+    this.picked.clear();
+    for (const p of players) {
+      this.classes.set(p.id, p.classId);
+      this.picked.add(p.classId);
+    }
+  }
+
+  handleEvents(events: GameEvent[], localId: number): void {
+    if (events.length === 0) return;
+    this.effects.handle(events, localId);
+    for (const e of events) {
+      this.creatures?.handleEvent(e);
+      const shard = e.type === 'shard-done' ? this.last?.snapshot.stage.shards[e.index] : undefined;
+      if (shard) this.effects.shardDone(shard.x, shard.y);
+    }
+  }
+
+  render(frame: RenderFrame, dt: number): void {
+    const started = performance.now();
+    const b = this.brush;
+    const { snapshot, localId } = frame;
+    if (this.mode !== 'game' && this.level) this.enter('game', PALETTES[this.level.biome]);
+    this.last = frame;
+    const step = Math.min(dt, 0.1);
+    this.begin(snapshot.paused ? 0 : step);
+
+    const hero = this.subject(snapshot.players, localId);
+    if (hero) {
+      if (this.needsSnap) this.rig.snap(hero.x, hero.y);
+      this.needsSnap = false;
+      this.rig.follow(hero.x, hero.y, hero.aim, step);
+      this.rig.reveal(hero.x, hero.y, this.canvas.width, this.canvas.height, hero.status !== 'dead');
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const p = snapshot.players[i];
+      if (p) shared.uPush.value[i].set(p.x, p.y, 26);
+      else shared.uPush.value[i].set(1e6, 1e6, 1);
+    }
+
+    if (this.world && this.level) {
+      drawAmbience(b, this.world, this.rig.focus.x, this.rig.focus.z, PALETTES[this.level.biome].mote);
+    }
+    drawHeroGround(b, snapshot.players, this.colorOf, localId);
+    drawStage(b, snapshot.stage);
+    drawPickups(b, snapshot.pickups);
+    this.effects.update(b.dt);
+    drawZones(b, snapshot.zones, this.colorOf);
+    this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
+    this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
+    this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera);
+    this.finish(this.rig.camera, started);
+  }
+
+  /** The local hero, or whoever is still standing once they are gone. */
+  private subject(players: PlayerSnap[], localId: number): PlayerSnap | undefined {
+    const mine = players.find((p) => p.id === localId);
+    if (mine && mine.status !== 'dead') return mine;
+    return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
+  }
+
+  renderMenu(dt: number, scene: MenuScene): void {
+    const started = performance.now();
+    if (!this.vista) return;
+    if (this.mode !== scene) this.enter(scene, this.vista.palettes[scene]);
+    const step = Math.min(dt, 0.1);
+    this.begin(step);
+    shared.uHero.value.set(0, 0, 0, 1);
+    for (const p of shared.uPush.value) p.set(1e6, 1e6, 1);
+    const frame = this.vista.draw(this.brush, scene, step, this.rig.camera.aspect, this.picked);
+    this.creatures?.update(frame, this.vista.classOf, step, this.vista.camera);
+    this.finish(this.vista.camera, started);
+  }
+
+  private enter(mode: 'game' | MenuScene, palette: (typeof PALETTES)[keyof typeof PALETTES]): void {
+    this.mode = mode;
+    this.terrain.visible = mode === 'game';
+    if (this.vista) this.vista.group.visible = mode !== 'game';
+    applyPalette(palette);
+    (this.shadow.uniforms.uShade.value as THREE.Vector3).set(...palette.shadow);
+    this.gl.setClearColor(new THREE.Color().setRGB(...palette.fog, THREE.SRGBColorSpace), 1);
+    this.effects.clear();
+    this.brush.particles.reset();
+    this.numbers.reset();
+  }
+
+  private begin(dt: number): void {
+    const b = this.brush;
+    b.dt = dt;
+    b.time += dt;
+    shared.uTime.value = b.time;
+    b.shapes.begin();
+    b.decals.begin();
+    b.lights.begin();
+  }
+
+  private finish(camera: THREE.Camera, started: number): void {
+    const b = this.brush;
+    b.shapes.end();
+    b.decals.end();
+    b.lights.end();
+    b.particles.flush();
+    this.numbers.flush();
+    this.gl.info.reset();
+    this.gl.render(this.scene, camera);
+    const { stats } = this;
+    stats.drawCalls = this.gl.info.render.calls;
+    stats.triangles = this.gl.info.render.triangles;
+    stats.frameMs += (performance.now() - started - stats.frameMs) * 0.1;
+    if (this.governor.tick(started)) this.adopt();
+    stats.fps = Math.round(this.governor.fps);
+  }
+
+  /** Applies the governor's current tier and scale. */
+  private adopt(): void {
+    const { tier } = this.governor;
+    this.stats.quality = tier;
+    this.brush.density = { low: 0.4, medium: 0.75, high: 1 }[tier];
+    this.creatures?.setQuality(tier);
+    this.gl.setPixelRatio(this.governor.pixelRatio());
+    this.gl.setSize(this.canvas.clientWidth || window.innerWidth, this.canvas.clientHeight || window.innerHeight, false);
+  }
+
+  toWorld(sx: number, sy: number): { x: number; y: number } {
+    return this.rig.toWorld(sx, sy);
+  }
+
+  applySettings(settings: Settings): void {
+    if (settings.quality !== this.settings.quality) this.governor.configure(settings.quality);
+    this.settings = settings;
+    this.rig.shake = settings.screenShake;
+    this.effects.showNumbers = settings.damageNumbers;
+    this.brush.flash = settings.reducedFlashing ? 0.35 : 1;
+    this.adopt();
+  }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.rig.resize(rect.width > 0 ? rect : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight });
+    this.adopt();
+  }
+
+  portrait(classId: ClassId, size: number): HTMLCanvasElement {
+    return this.actors().portrait(classId, size);
+  }
+
+  icon(id: string, size: number): HTMLCanvasElement {
+    return this.actors().icon(id, size);
+  }
+}
+
+function freeze(m: THREE.Mesh): THREE.Mesh {
+  m.matrixAutoUpdate = false;
+  return m;
+}
+
+export function createRenderer(): GameRenderer {
+  return new WorldRenderer();
+}

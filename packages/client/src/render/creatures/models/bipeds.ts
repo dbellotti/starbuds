@@ -47,8 +47,8 @@ export function buildRaccoon(): Rig {
   s.ball([11.8, 19.5, 0], [1.1, 1, 1.2], INK, { rows: 3, n: 5, vary: 0 });
   s.sides((x) => {
     // Pale brows over the bandit mask.
-    s.place({ at: [4.4, 23.4, 3.9], rot: [0, Math.PI / 2 - 0.65, 0] }, () => s.place({ rot: [-0.4, 0, 0] }, () => s.plate([[2.6, 0.2], [2.2, 1.6], [-2.8, 2.7], [-3, 1]], 1.2, pale, { bevel: 0.15 })));
-    eye(s, { at: [5.4, 21.4, 3.6], yaw: 0.65, pitch: 0.2, size: [1.8, 1.4], white: 0xfff0b0, whiteMat: MAT.eye, pupil: INK, scowl: 0.8, gaze: [0.4, 0.75] });
+    s.place({ at: [3.9, 24, 3.9], rot: [0, Math.PI / 2 - 0.65, 0] }, () => s.place({ rot: [-0.4, 0, 0] }, () => s.plate([[2.6, 0.2], [2.2, 1.6], [-2.8, 2.7], [-3, 1]], 1.2, pale, { bevel: 0.15 })));
+    eye(s, { at: [5.5, 21.6, 3.7], yaw: 0.6, pitch: 0.5, size: [2.4, 2], white: 0xfff0b0, whiteMat: MAT.eye, pupil: INK, scowl: 0.8, gaze: [0.4, 0.75] });
     s.bone(`ear${x}`, 'head', [-0.6, 26.6, 5]);
     s.place({ at: [-0.6, 26, 5.2], rot: [0.5, 1, 0] }, () => s.leaf([[-2.4, 0], [2.4, 0], [2.4, 2.8], [0, 5], [-2.4, 2.8]], 1, rules(dark, [(f) => f.nz > 0.2, pale])));
   });
@@ -83,7 +83,7 @@ export function buildHusk(): Rig {
   s.loft([
     { p: [0.4, 28.6, 0], r: [3, 3.2] }, { p: [1, 31.4, 0], r: [6.6, 6.8], spin: 0.5 }, { p: [0.8, 36, 0], r: [7.4, 7.6] }, { p: [0, 41, 0], r: [5.6, 5.8], spin: 0.5 }
   ], rules(sack, [(f) => f.nx < -0.2 || f.ny < -0.2, sackDark]), { axis: 'y', n: 8, rough: 0.05, spin: 0.5 });
-  s.sides(() => s.place({ at: [7.2, 36, 3], rot: [0, Math.PI / 2 - 0.35, 0] }, () => {
+  s.sides(() => s.place({ at: [7.2, 35.4, 3.1], rot: [0, Math.PI / 2 - 0.35, 0], scale: [1.25, 1.25, 1] }, () => {
     s.plate([[1.7, -0.9], [1.5, 0.2], [-1.9, 1.8], [-1.6, -0.8], [0.2, -1.5]], 0.75, 0xffa53c, { mat: MAT.eye, vary: 0.2 });
     s.plate([[2.8, -1.4], [2.4, 0.9], [-2.7, 2.9], [-2.6, -1.4], [0.2, -2.7]], 0.4, INK, { vary: 0.3 });
     s.plate([[2.9, 0.3], [2.6, 1.5], [-3, 3.9], [-3.2, 2.3]], 1.5, sackDark);
@@ -94,10 +94,13 @@ export function buildHusk(): Rig {
     for (const x of [-2.4, -0.8, 0.8, 2.4]) s.place({ at: [x, -0.2, 0.7] }, () => s.plate([[-0.25, -1.3], [0.25, -1.3], [0.25, 1.3], [-0.25, 1.3]], 0.4, INK, { vary: 0 }));
   });
   // Broad, broken-brimmed hat.
+  // It sits on the back of the head, so the stitched face stays in view from above.
+  s.place({ at: [-2.4, 40, 0], rot: [0, 0, 0.5] }, () => s.place({ at: [0, -40, 0] }, () => {
   s.loft([
-    { p: [0.6, 39, 0], r: [12.4, 12.8] }, { p: [0.4, 40.6, 0], r: [11.6, 12] }, { p: [0, 41.6, 0], r: [6.6, 6.8], spin: 0.5 }, { p: [-0.8, 47, 0], r: [4.6, 4.8] }, { p: [-3.4, 52, 0.6], r: [2.4, 2.6], spin: 0.5 }, { p: [-6.6, 54, 1], r: [0, 0] }
+    { p: [0.2, 39.4, 0], r: [10.2, 11.6] }, { p: [0.1, 40.6, 0], r: [9.6, 11] }, { p: [0, 41.6, 0], r: [6.6, 6.8], spin: 0.5 }, { p: [-0.8, 47, 0], r: [4.6, 4.8] }, { p: [-3.4, 52, 0.6], r: [2.4, 2.6], spin: 0.5 }, { p: [-6.6, 54, 1], r: [0, 0] }
   ], rules(0x7c5b38, [(f) => f.y > 42.6, 0x946e44], [(f) => f.ny < -0.2, LEATHER_DARK]), { axis: 'y', n: 10, rough: 0.09 });
   s.band([-0.1, 42.8, 0], [6.9, 7.1], 2, 1, 0x9c3f33, { n: 9 });
+  }));
   s.cracks(['body', 'head'], 8, 7, 0.4);
   menace(s, 'head', [-1, 47, 0], 24, 3.4);
   return s.finish();

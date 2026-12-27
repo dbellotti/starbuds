@@ -50,4 +50,4 @@ export function tileAt(level: LevelData, x: number, y: number): number {
   return level.tiles[ty * level.width + tx];
 }
 
-export { generateLevel } from './levelgen';
+export { generateLevel, PROP_SIZE } from './levelgen';

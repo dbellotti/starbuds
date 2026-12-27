@@ -9,6 +9,10 @@ const STRIDE = 9;
  */
 export class Pose {
   readonly count: number;
+  /** Horizontal drift per unit of height, in world space, and vertical scale. See `Creatures.stand`. */
+  leanX = 0;
+  leanZ = 0;
+  squat = 1;
   private readonly joints: Float32Array;
   private readonly parents: Int16Array;
   private readonly pivots: Float32Array;
@@ -57,6 +61,9 @@ export class Pose {
     const pv = this.pivots;
     const cw = Math.cos(yaw) * scale;
     const sw = Math.sin(yaw) * scale;
+    const up = scale * this.squat;
+    const lx = this.leanX * up;
+    const lz = this.leanZ * up;
     for (let b = 0; b < this.count; b++) {
       const o = b * STRIDE;
       const rx = j[o], ry = j[o + 1], rz = j[o + 2];
@@ -75,9 +82,9 @@ export class Pose {
       let a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23;
       const parent = this.parents[b];
       if (parent < 0) {
-        a00 = cw; a01 = 0; a02 = sw; a03 = x;
-        a10 = 0; a11 = scale; a12 = 0; a13 = y;
-        a20 = -sw; a21 = 0; a22 = cw; a23 = z;
+        a00 = cw; a01 = lx; a02 = sw; a03 = x;
+        a10 = 0; a11 = up; a12 = 0; a13 = y;
+        a20 = -sw; a21 = lz; a22 = cw; a23 = z;
       } else {
         const p = at + parent * 12;
         a00 = out[p]; a01 = out[p + 1]; a02 = out[p + 2]; a03 = out[p + 3];

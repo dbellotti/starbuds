@@ -38,8 +38,8 @@ export function buildBat(): Rig {
   s.place({ at: [10.2, 23, 0], rot: [0, Math.PI / 2, 0] }, () => s.plate([[-1, 0], [1, 0], [0, 2.2]], 0.7, SKIN));
   s.sides(() => {
     eye(s, {
-      at: [7.6, 25.8, 3.9], yaw: 0.5, pitch: 0.12, size: [2.9, 2.5], white: 0xff9248, whiteMat: MAT.glow, pupil: INK, scowl: 1,
-      gaze: [0.2, 0.62], look: [0.2, -0.15], brow: FUR_DARK
+      at: [7.7, 26.2, 4.1], yaw: 0.5, pitch: 0.3, size: [3.5, 3.1], white: 0xff9248, whiteMat: MAT.glow, pupil: INK, scowl: 1,
+      gaze: [0.22, 0.66], look: [0.2, -0.15], brow: FUR_DARK
     });
     limb(s, [[8.6, 21.4, 1.3], [9, 19.2, 1.2]], [0.6, 0.02], 0xf2e8d8, 4);
   });

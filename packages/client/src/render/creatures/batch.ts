@@ -52,6 +52,7 @@ precision highp int;
 uniform highp sampler2D uBones;
 uniform vec3 uSky, uGround, uKey, uKeyDir;
 uniform float uTime;
+uniform vec2 uLean;
 attribute vec3 aCentre;
 attribute vec4 aColor;
 attribute vec2 aTag;
@@ -79,6 +80,8 @@ void main() {
   p.y += gone * gone * 14.0 * seed;
   vec3 world = vec3(dot(r0, p), dot(r1, p), dot(r2, p));
   vec3 n = normalize(vec3(dot(r0.xyz, normal.xyz), dot(r1.xyz, normal.xyz), dot(r2.xyz, normal.xyz)) + 1e-5);
+  // Undo the lean, so facets are lit as the upright model would be.
+  n = normalize(vec3(n.x - uLean.x * n.y, n.y, n.z - uLean.y * n.y));
 
   vec3 albedo = toLinear(aColor.rgb);
   float shade = aColor.a;
@@ -115,7 +118,7 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createCreatureMaterial(bones: BoneTexture, light: Lighting, time: { value: number }): THREE.ShaderMaterial {
+export function createCreatureMaterial(bones: BoneTexture, light: Lighting, time: { value: number }, lean = { value: new THREE.Vector2() }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     name: 'creatures',
     vertexShader: VERTEX,
@@ -126,7 +129,8 @@ export function createCreatureMaterial(bones: BoneTexture, light: Lighting, time
       uGround: { value: light.ground },
       uKey: { value: light.key },
       uKeyDir: { value: light.keyDirection },
-      uTime: time
+      uTime: time,
+      uLean: lean
     }
   });
 }
@@ -145,7 +149,9 @@ export class RigBatch {
     this.instances = new Float32Array(capacity * INSTANCE_FLOATS);
     this.buffer = new THREE.InstancedInterleavedBuffer(this.instances, INSTANCE_FLOATS, 1);
     this.buffer.setUsage(THREE.DynamicDrawUsage);
-    this.geometry = rig.geometry;
+    // Own geometry object, shared vertex data: the portrait renderer draws the same rigs in another context.
+    this.geometry = new THREE.InstancedBufferGeometry();
+    for (const name of Object.keys(rig.geometry.attributes)) this.geometry.setAttribute(name, rig.geometry.getAttribute(name));
     this.geometry.setAttribute('iState', new THREE.InterleavedBufferAttribute(this.buffer, 4, 0));
     this.geometry.setAttribute('iTint', new THREE.InterleavedBufferAttribute(this.buffer, 4, 4));
     this.geometry.setAttribute('iPsi', new THREE.InterleavedBufferAttribute(this.buffer, 4, 8));

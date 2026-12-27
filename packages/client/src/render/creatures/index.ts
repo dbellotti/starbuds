@@ -9,6 +9,7 @@ import { FOE_ANIMATORS } from './anim-foes';
 import { HERO_ANIMATORS } from './anim-heroes';
 import { BoneTexture, createCreatureMaterial, type Lighting, RigBatch } from './batch';
 import { drawIcon } from './icons';
+import { type Rig, Sculpt } from './kit';
 import { FOE_BUILDERS, HERO_BUILDERS } from './models';
 import { type Animator, clamp01, Motion, smooth, wrapAngle } from './motion';
 import { Bars, Debris, Gems, Shadows } from './overlays';
@@ -20,7 +21,33 @@ export type CreatureQuality = 'low' | 'medium' | 'high';
 interface Cast {
   batch: RigBatch;
   animate: Animator;
+  /** Fewer facets, no crown or cracks. Drawn for plain regulars when `coarse` is on. */
+  light?: Cast;
 }
+
+/** How hard a creature plays to the camera: head pitch towards it, extra head yaw in profile, head size. */
+interface Face {
+  tilt: number;
+  turn: number;
+  size: number;
+}
+const FACES: Record<ClassId | EnemyKind, Face> = {
+  hen: { tilt: 0.3, turn: 0.55, size: 1.1 }, frog: { tilt: 0.34, turn: 0.5, size: 1.08 },
+  bat: { tilt: 0.36, turn: 0.55, size: 1.14 }, snake: { tilt: 0.5, turn: 0.6, size: 1.02 },
+  crow: { tilt: 0.4, turn: 0.5, size: 1.4 }, fox: { tilt: 0.5, turn: 0.5, size: 1.4 }, weasel: { tilt: 0.5, turn: 0.5, size: 1.4 },
+  skunk: { tilt: 0.5, turn: 0.5, size: 1.4 }, hawk: { tilt: 0.4, turn: 0.4, size: 1.35 }, raccoon: { tilt: 0.36, turn: 0.5, size: 1.2 },
+  owl: { tilt: 0.3, turn: 0.7, size: 1.08 }, boar: { tilt: 0.42, turn: 0.4, size: 1.12 }, moth: { tilt: 0.3, turn: 0.4, size: 1.3 },
+  husk: { tilt: 0.42, turn: 0.6, size: 1.06 }, howler: { tilt: 0.3, turn: 0.35, size: 1.06 },
+  harvester: { tilt: 0, turn: 0, size: 1 }, heart: { tilt: 0, turn: 0, size: 1 }
+};
+/** Models lean this far back from a camera that looks down on them, per unit of height. */
+const LEAN = 0.36;
+const SQUAT = 0.93;
+/** Medium quality swaps to light models above the first count and back below the second. */
+const CROWD_ON = 60;
+const CROWD_OFF = 42;
+/** Hands the thread back so the page can paint; unlike rAF this keeps going in a background tab. */
+const pause = () => new Promise<void>((resolve) => { setTimeout(resolve, 0); });
 
 const BOSSES = new Set<EnemyKind>(['howler', 'harvester', 'heart']);
 /** Shadow half length and half width, as multiples of the sim radius. */
@@ -59,10 +86,18 @@ export class Creatures {
 
   private readonly bones = new BoneTexture();
   private readonly time = { value: 0 };
-  private readonly material = createCreatureMaterial(this.bones, this.lighting, this.time);
+  private readonly lean = { value: new THREE.Vector2() };
+  private readonly material = createCreatureMaterial(this.bones, this.lighting, this.time, this.lean);
   private readonly heroes = {} as Record<ClassId, Cast>;
   private readonly foes = {} as Record<EnemyKind, Cast>;
   private readonly casts: Cast[] = [];
+  /** Models still to be built, one step each. */
+  private readonly pending: Array<() => void> = [];
+  private coarse = false;
+  private regulars = 0;
+  /** Where the camera sits around the vertical axis, and how much of the top-down cheats to apply. */
+  private cameraYaw = 0;
+  private cheat = 0;
   private readonly shadows = new Shadows(MAX_ENEMIES * 2 + 32);
   private readonly gems = new Gems(MAX_ENEMIES * 2 + 32, this.lighting);
   private readonly bars = new Bars(MAX_ENEMIES);
@@ -79,27 +114,66 @@ export class Creatures {
   constructor(private quality: CreatureQuality) {
     this.group.name = 'creatures';
     for (const id of CLASS_IDS) {
-      const rig = HERO_BUILDERS[id]();
-      this.heroes[id] = this.register({ batch: new RigBatch(rig, this.material, this.bones, 8), animate: HERO_ANIMATORS[id](rig) });
+      this.pending.push(() => {
+        const rig = HERO_BUILDERS[id]();
+        this.heroes[id] = this.register(new RigBatch(rig, this.material, this.bones, 8), HERO_ANIMATORS[id](rig));
+      });
     }
     for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
-      const build = FOE_BUILDERS[kind];
-      const animator = FOE_ANIMATORS[kind];
-      const rig = build();
-      this.foes[kind] = this.register({
-        batch: new RigBatch(rig, this.material, this.bones, BOSSES.has(kind) ? 6 : MAX_ENEMIES), animate: animator(rig)
+      const boss = BOSSES.has(kind);
+      this.pending.push(() => {
+        const rig = FOE_BUILDERS[kind]();
+        this.foes[kind] = this.register(new RigBatch(rig, this.material, this.bones, boss ? 6 : MAX_ENEMIES), FOE_ANIMATORS[kind](rig));
+      });
+      if (boss) continue;
+      this.pending.push(() => {
+        const rig = Sculpt.light(FOE_BUILDERS[kind]);
+        this.foes[kind].light = this.register(new RigBatch(rig, this.material, this.bones, MAX_ENEMIES), FOE_ANIMATORS[kind](rig));
       });
     }
     this.debris = new Debris(DEBRIS_CAPACITY[quality], this.lighting);
     this.group.add(this.shadows.mesh, this.debris.mesh, this.gems.mesh, this.bars.mesh);
   }
 
+  /**
+   * Builds every model and the portraits, handing the thread back between each. Await it behind the loading screen;
+   * anything not built yet when it is first needed is built on the spot. `onProgress` runs 0..1.
+   */
+  async warmup(onProgress?: (p: number) => void): Promise<void> {
+    const total = this.pending.length + CLASS_IDS.length + 1;
+    let done = 0;
+    const tick = async () => {
+      onProgress?.(Math.min(1, ++done / total));
+      await pause();
+    };
+    while (this.pending.length > 0) {
+      this.pending.shift()?.();
+      await tick();
+    }
+    if (!this.portraits) {
+      const work = renderPortraits(this.heroRigs());
+      for (;;) {
+        const step = work.next();
+        if (step.done) {
+          this.portraits = step.value;
+          break;
+        }
+        await tick();
+      }
+    }
+    onProgress?.(1);
+  }
+
   update(frame: RenderFrame, classOf: (id: number) => ClassId, dt: number, camera: THREE.Camera): void {
+    this.finishModels();
     const started = performance.now();
     const step = Math.min(dt, 0.05);
     this.time.value += step;
     this.stamp++;
     camera.updateMatrixWorld();
+    this.stand(camera);
+    this.coarse = this.quality === 'low' || (this.quality === 'medium' && this.regulars > (this.coarse ? CROWD_OFF : CROWD_ON));
+    this.regulars = 0;
     this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.viewProjection);
     this.bones.begin();
@@ -174,7 +248,7 @@ export class Creatures {
 
   /** Three-quarter bust on a transparent background. Rendered once for all classes, then only copied. */
   portrait(classId: ClassId, size: number): HTMLCanvasElement {
-    this.portraits ??= renderPortraits();
+    this.portraits ??= this.portraitsNow();
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = size;
     const context = canvas.getContext('2d');
@@ -190,9 +264,11 @@ export class Creatures {
   }
 
   /** Model facts for tooling. */
-  describe(kind: ClassId | EnemyKind): { triangles: number; bones: number; height: number } | null {
-    const rig = (this.heroes[kind as ClassId] ?? this.foes[kind as EnemyKind])?.batch.rig;
-    return rig ? { triangles: rig.triangles, bones: rig.bones.length, height: Math.round(rig.height) } : null;
+  describe(kind: ClassId | EnemyKind): { triangles: number; light: number; bones: number; height: number } | null {
+    this.finishModels();
+    const cast = this.heroes[kind as ClassId] ?? this.foes[kind as EnemyKind];
+    const rig = cast?.batch.rig;
+    return rig ? { triangles: rig.triangles, light: cast.light?.batch.rig.triangles ?? 0, bones: rig.bones.length, height: Math.round(rig.height) } : null;
   }
 
   dispose(): void {
@@ -207,7 +283,65 @@ export class Creatures {
     this.group.clear();
   }
 
-  private register(cast: Cast): Cast {
+  private finishModels(): void {
+    while (this.pending.length > 0) this.pending.shift()?.();
+  }
+
+  private heroRigs(): Record<ClassId, Rig> {
+    this.finishModels();
+    return Object.fromEntries(CLASS_IDS.map((id) => [id, this.heroes[id].batch.rig])) as Record<ClassId, Rig>;
+  }
+
+  private portraitsNow(): Record<ClassId, HTMLCanvasElement> {
+    const work = renderPortraits(this.heroRigs());
+    for (;;) {
+      const step = work.next();
+      if (step.done) return step.value;
+    }
+  }
+
+  /**
+   * The game camera looks down 55 degrees, which would show nothing but hats. Models are sheared away from it in
+   * world space, so they read as if seen from about 40 degrees while their feet stay where the sim says.
+   */
+  private stand(camera: THREE.Camera): void {
+    const e = camera.matrixWorld.elements;
+    const flat = Math.hypot(e[8], e[10]) || 1;
+    this.cameraYaw = Math.atan2(e[10], e[8]);
+    this.cheat = clamp01((e[9] - 0.4) / 0.35);
+    this.lean.value.set(-e[8] / flat, -e[10] / flat).multiplyScalar(LEAN * this.cheat);
+  }
+
+  /** Applies the lean and plays the head to the camera: chin up when facing it, a cheated three-quarter in profile. */
+  private pose(cast: Cast, m: Motion, face: Face): void {
+    const { pose, rig } = cast.batch;
+    pose.leanX = this.lean.value.x;
+    pose.leanZ = this.lean.value.y;
+    pose.squat = 1 + (SQUAT - 1) * this.cheat;
+    pose.reset();
+    cast.animate(pose, m);
+    if (face.size === 1 && face.tilt === 0) return;
+    const off = wrapAngle(this.cameraYaw - m.yaw - m.look * -1);
+    const side = Math.sin(off);
+    const front = Math.cos(off);
+    const k = this.cheat * (1 - m.fallen);
+    const head = rig.index('head');
+    const size = 1 + (face.size - 1) * this.cheat;
+    pose.turn(head, side * -0.16 * k, side * -face.turn * k, face.tilt * (front > 0 ? 0.35 + front * 0.65 : 0.35 + front * 0.35) * k);
+    pose.size(head, size, size, size);
+  }
+
+  /** Overlay anchor at height y above a creature, following the lean. */
+  private anchorX(x: number, y: number): number {
+    return x + this.lean.value.x * y;
+  }
+
+  private anchorZ(z: number, y: number): number {
+    return z + this.lean.value.y * y;
+  }
+
+  private register(batch: RigBatch, animate: Animator): Cast {
+    const cast: Cast = { batch, animate };
     this.casts.push(cast);
     this.group.add(cast.batch.mesh);
     return cast;
@@ -304,9 +438,7 @@ export class Creatures {
       return;
     }
     m.gone = false;
-    const pose = cast.batch.pose;
-    pose.reset();
-    cast.animate(pose, m);
+    this.pose(cast, m, FACES[classId]);
     const o = cast.batch.add(p.x, m.lift, p.y, -m.yaw, 1);
     if (o < 0) return;
     const d = cast.batch.data;
@@ -327,12 +459,12 @@ export class Creatures {
     const lagZ = -p.vy * 0.012;
     const charge = p.ult >= 1 ? 0.3 + Math.sin(m.clock * 6) * 0.15 : 0;
     const dim = m.fallen > 0.5 ? 0.45 + 0.3 * Math.sin(m.clock * 7) : 1;
-    this.gems.add(p.x + lagX, y, p.y + lagZ, 3.9 + charge * 1.2, 15 + charge * 14, colour.r * dim, colour.g * dim, colour.b * dim, 0.34 + charge * 0.6, m.clock * (1.1 + charge * 5));
+    this.gems.add(this.anchorX(p.x + lagX, y), y, this.anchorZ(p.y + lagZ, y), 3.9 + charge * 1.2, 15 + charge * 14, colour.r * dim, colour.g * dim, colour.b * dim, 0.34 + charge * 0.6, m.clock * (1.1 + charge * 5));
   }
 
   private drawEnemy(e: EnemySnap, dt: number): void {
-    const cast = this.foes[e.kind];
-    if (!cast) return;
+    const full = this.foes[e.kind];
+    if (!full) return;
     const m = this.motion(this.enemies, e.id, e.x, e.y, e.aim);
     const def = ENEMIES[e.kind];
     const boss = BOSSES.has(e.kind);
@@ -353,9 +485,9 @@ export class Creatures {
 
     const reach = def.radius * e.scale * 3 + 20;
     if (!this.visible(e.x, 12 * e.scale, e.y, reach)) return;
-    const pose = cast.batch.pose;
-    pose.reset();
-    cast.animate(pose, m);
+    if (!boss) this.regulars++;
+    const cast = this.coarse && !e.elite && full.light ? full.light : full;
+    this.pose(cast, m, FACES[e.kind]);
     const o = cast.batch.add(e.x, m.lift * e.scale, e.y, -m.yaw, e.scale);
     if (o < 0) return;
     this.stats.drawn++;
@@ -382,7 +514,8 @@ export class Creatures {
     this.shadows.add(e.x, e.y, size * foot[0], size * foot[1], m.yaw, 0.55 * Math.max(0.35, m.shadow));
     if (e.elite && !hidden) this.eliteCue(e, m, affix, def.radius);
     if (!boss && e.elite && (e.hp < 0.999 || m.ghostHp > e.hp)) {
-      this.bars.add(e.x, (cast.batch.rig.height + 9) * e.scale + m.lift, e.y, 13 * e.scale, e.hp, e.shield, m.ghostHp);
+      const top = (cast.batch.rig.height + 9) * e.scale + m.lift;
+      this.bars.add(this.anchorX(e.x, top), top, this.anchorZ(e.y, top), 13 * e.scale, e.hp, e.shield, m.ghostHp);
     }
   }
 

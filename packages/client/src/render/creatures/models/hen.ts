@@ -61,10 +61,10 @@ export function buildHen(): Rig {
     { p: [1.4, 37, 0], r: [0, 0] }
   ], rules(CREAM, [(f) => f.nx < -0.5, 0xd2bf94], [(f) => f.y < 22, 0xf3e8c9]), { axis: 'y', n: 9, spin: 0.5, rough: 0.03, square: 0.15, capStart: false });
   fringe(s, [1, 19.6, 0], [9.8, 9.2], [13.8, 12.4], 5.2, 9, CREAM, 0.5);
-  s.band([1.9, 32, 0], [7.9, 7.8], 2.9, 1.2, LEATHER, { n: 9, spin: 0.5, square: 0.12 });
-  s.gem([9.7, 32, 0], 1.7, 2, 0xffffff, { mat: MAT.psi });
+  s.band([1.5, 33, 0], [7.5, 7.4], 2.5, 1.2, LEATHER, { n: 9, spin: 0.5, square: 0.12 });
+  s.gem([9, 33.2, 0], 1.7, 2, 0xffffff, { mat: MAT.psi });
   s.sides(() => eye(s, {
-    at: [7.1, 27.6, 4.1], yaw: 0.62, pitch: 0.05, size: [2.2, 2.7], white: 0xfff6e0, pupil: INK, scowl: 0.75, gaze: [0.62, 0.95],
+    at: [7.2, 27.5, 4.3], yaw: 0.62, pitch: 0.22, size: [2.8, 3.3], white: 0xfff6e0, pupil: INK, scowl: 0.75, gaze: [0.58, 0.9],
     look: [0.3, 0], glint: true, brow: 0x9a4d22
   }));
   s.loft([
@@ -73,9 +73,9 @@ export function buildHen(): Rig {
   s.sides(() => limb(s, [[9.2, 24.4, 0.6], [10.6, 21.4, 1.3], [10.4, 18.6, 1.2]], [1.2, 1.9, 0.8], RED, 6));
 
   s.bone('comb', 'head', [1.5, 36, 0]);
-  limb(s, [[4, 34.8, 0], [6.2, 39.6, 0], [7, 43.4, 0]], [2.6, 3.3, 2], RED, 5);
-  limb(s, [[0.6, 35.4, 0], [-0.2, 40, 0], [-0.4, 42, 0]], [2.4, 2.9, 1.7], RED, 5);
-  limb(s, [[-2.4, 34.4, 0], [-5, 37.4, 0], [-6.2, 38.8, 0]], [2.1, 2.4, 1.3], RED, 5);
+  limb(s, [[1.8, 35.4, 0], [2.4, 39.4, 0], [2.4, 42.4, 0]], [2.4, 2.9, 1.7], RED, 5);
+  limb(s, [[-1.4, 35, 0], [-3, 38.8, 0], [-4, 40.6, 0]], [2.2, 2.6, 1.5], RED, 5);
+  limb(s, [[-3.6, 33, 0], [-6.6, 35.6, 0], [-8, 36.6, 0]], [1.9, 2.1, 1.1], RED, 5);
 
   s.bone('flame', 'wingR', [4, 10, 15]);
   s.loft([

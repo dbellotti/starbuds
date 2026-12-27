@@ -43,7 +43,7 @@ export function buildCrow(): Rig {
   fringe(s, [4.6, 11.6, 0], [3.3, 3.5], [5.2, 4.8], 2.9, 6, rag, 0.5);
   s.loft([{ p: [2.8, 14.2, 0], r: [2.4, 2.8] }, { p: [5.4, 14.8, 0], r: [3.6, 3.8], spin: 0.5 }, { p: [8.6, 14, 0], r: [2.5, 2.6] }], rules(ink, [(f) => f.ny > 0.5, sheen]), { axis: 'x', n: 7 });
   s.loft([{ p: [8, 14, 0], r: [1.9, 1.9] }, { p: [11.6, 13.4, 0], r: [1.2, 1.1] }, { p: [14.8, 11.6, 0], r: [0, 0] }], rules(0x8b7f6c, [(f) => f.ny < 0, 0x5f5548]), { axis: 'x', n: 5, spin: 0.5, capStart: false });
-  s.sides(() => eye(s, { at: [7.4, 15, 2.5], yaw: 0.85, pitch: 0.25, size: [1.35, 1.15], white: 0xf5e27a, whiteMat: MAT.eye, pupil: INK, scowl: 0.9, gaze: [0.4, 0.7] }));
+  s.sides(() => eye(s, { at: [7.3, 15.7, 2.3], yaw: 0.7, pitch: 0.5, size: [1.9, 1.6], white: 0xf5e27a, whiteMat: MAT.eye, pupil: INK, scowl: 0.9, gaze: [0.4, 0.7] }));
   for (const k of [0, 1, 2]) s.place({ at: [4.2 - k * 1.4, 17.2 - k * 0.6, 0], rot: [0, 0, 0.7 + k * 0.4] }, () => s.leaf([[-0.9, 0], [0.9, 0], [0, 3.4]], 0.6, dark));
   s.cracks(['body', 'head'], 4, 5, 0.3);
   menace(s, 'head', [5, 19.5, 0], 13, 2);
@@ -71,13 +71,13 @@ export function buildHawk(): Rig {
   s.loft([{ p: [4.4, 10.8, 0], r: [2.8, 3.2] }, { p: [7.6, 11.6, 0], r: [3.9, 4.2], spin: 0.5 }, { p: [11, 11, 0], r: [2.9, 3] }], rules(light, [(f) => f.ny < -0.2, cream]), { axis: 'x', n: 8 });
   s.loft([{ p: [10.4, 11.2, 0], r: [2.2, 2] }, { p: [13.2, 11, 0], r: [1.7, 1.4] }, { p: [15, 9, 0], r: [0.7, 0.6] }, { p: [14.8, 7.2, 0], r: [0, 0] }], rules(0xe0a53a, [(f) => f.x > 13.4, 0x4a3a38]), { n: 5, spin: 0.5, capStart: false });
   // Aviator cap, goggles pushed up.
-  s.loft([{ p: [9.4, 14.2, 0], r: [1.4, 3] }, { p: [7.4, 13, 0], r: [3.4, 4.7], spin: 0.5 }, { p: [4, 11.6, 0], r: [3.4, 4] }, { p: [2.4, 10.8, 0], r: [1.8, 2.4] }], rules(LEATHER_DARK, [(f) => f.ny > 0.6, LEATHER]), { axis: 'x', n: 8 });
+  s.loft([{ p: [7.8, 14.2, 0], r: [1.4, 3] }, { p: [6, 13, 0], r: [3.4, 4.7], spin: 0.5 }, { p: [4, 11.6, 0], r: [3.4, 4] }, { p: [2.4, 10.8, 0], r: [1.8, 2.4] }], rules(LEATHER_DARK, [(f) => f.ny > 0.6, LEATHER]), { axis: 'x', n: 8 });
   s.sides(() => {
-    s.place({ at: [9, 14.4, 1.9], rot: [0, Math.PI / 2 - 0.3, 0] }, () => s.place({ rot: [-0.75, 0, 0] }, () => {
+    s.place({ at: [7, 15, 1.9], rot: [0, Math.PI / 2 - 0.3, 0] }, () => s.place({ rot: [-0.75, 0, 0] }, () => {
       s.plate([[-1.7, -0.9], [0, -1.7], [1.7, -0.9], [1.7, 0.9], [0, 1.7], [-1.7, 0.9]], 1.2, BRONZE, { bevel: 0.2 });
       s.place({ at: [0, 0, 1] }, () => s.plate([[-1, -0.6], [0, -1.1], [1, -0.6], [1, 0.6], [0, 1.1], [-1, 0.6]], 0.4, 0x7fb4b8));
     }));
-    eye(s, { at: [10.2, 11.7, 2.5], yaw: 0.75, pitch: 0.2, size: [1.5, 1.1], white: 0xffd23a, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.4, 0.75] });
+    eye(s, { at: [10.1, 12, 2.6], yaw: 0.66, pitch: 0.45, size: [2, 1.6], white: 0xffd23a, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.4, 0.75] });
   });
   s.cracks(['body', 'wingR', 'wingL'], 6, 5, 0.35);
   menace(s, 'head', [7, 18, 0], 18, 2.5);
@@ -112,13 +112,13 @@ export function buildOwl(): Rig {
   ], rules(plume, [(f) => f.nx < -0.3, dark], [(f) => f.ny > 0.6, dark]), { axis: 'y', n: 9 });
   s.sides(() => {
     // Hollow eye sockets: pale disc, black pit, one cold spark.
-    s.place({ at: [6.6, 27, 3.9], rot: [0, Math.PI / 2 - 0.36, 0] }, () => {
+    s.place({ at: [7, 27.4, 4.2], rot: [0, Math.PI / 2 - 0.36, 0] }, () => s.place({ rot: [-0.3, 0, 0], scale: [1.08, 1.08, 1] }, () => {
       const disc = (r: number) => Array.from({ length: 9 }, (_, i) => [Math.cos((i / 9) * 6.283) * r, Math.sin((i / 9) * 6.283) * r] as const);
       s.plate(disc(4.7), 1.3, pale, { bevel: 0.12, face: 0xdcc9a0 });
       s.place({ at: [0.2, 0, 1.2] }, () => s.plate(disc(3.3), 0.3, INK, { vary: 0.3 }));
-      s.place({ at: [0.6, 0, 1.5] }, () => s.plate(disc(1.35), 0.3, 0xd9f0ea, { mat: MAT.eye, vary: 0.2 }));
-      s.plate([[4.6, 0.9], [4.4, 3.4], [-4.6, 6.8], [-5.2, 4.2]], 2.5, dark, { bevel: 0.15 });
-    });
+      s.place({ at: [0.6, 0, 1.5] }, () => s.plate(disc(1.45), 0.3, 0xd9f0ea, { mat: MAT.eye, vary: 0.2 }));
+      s.plate([[4.6, 0.9], [4.4, 3.4], [-4.6, 6.4], [-5.2, 3.6]], 2.2, dark, { bevel: 0.15 });
+    }));
     s.place({ at: [0.6, 31.4, 6.2], rot: [0.55, 0.5, 0] }, () => s.leaf([[-2, 0], [2.4, 0], [1.6, 4], [-0.8, 8.4], [-2.4, 3.6]], 1.2, dark));
   });
   s.loft([{ p: [8, 25.4, 0], r: [1.7, 1.5] }, { p: [10.4, 24, 0], r: [1, 0.9] }, { p: [10.4, 21.6, 0], r: [0, 0] }], 0xc98f3a, { n: 5, capStart: false });

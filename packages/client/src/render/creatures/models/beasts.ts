@@ -52,7 +52,7 @@ export function buildFox(): Rig {
   ], rules(coat, [(f) => f.ny < -0.1 && f.x > 9, white], [(f) => Math.abs(f.nz) > 0.75 && f.y < 17, white], [(f) => f.ny > 0.75, 0xd3743a]), { axis: 'x', n: 8 });
   s.ball([20.6, 15.3, 0], [0.9, 0.8, 0.9], INK, { rows: 3, n: 5, vary: 0 });
   s.sides((x) => {
-    eye(s, { at: [13, 17.9, 3.5], yaw: 0.72, pitch: 0.35, size: [1.8, 1.3], white: 0xffd86a, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.22, 0.8], brow: dark });
+    eye(s, { at: [12.6, 18.6, 3.2], yaw: 0.62, pitch: 0.6, size: [2.5, 2], white: 0xffd86a, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.22, 0.8], brow: dark });
     s.bone(`ear${x}`, 'head', [8.4, 20.6, 3.2]);
     s.place({ at: [8.2, 20.2, 3.4], rot: [0.32, 0.9, 0] }, () => s.leaf([[-2.6, 0], [2.6, 0], [2.3, 3.4], [0.2, 8.4], [-2.4, 3.2]], 1, rules(coat, [(f) => f.y > 4.4, INK], [(f) => f.nz > 0.2, white]), { mid: [0, 2.6] }));
   });
@@ -87,7 +87,7 @@ export function buildSkunk(): Rig {
   ], rules(coat, [(f) => f.ny > 0.3 && Math.abs(f.z) < 1.5, white], [(f) => f.ny > 0.4, light]), { axis: 'x', n: 8, spin: 0.5 });
   s.ball([16.6, 10.4, 0], [0.9, 0.8, 0.9], 0xc97a7a, { rows: 3, n: 5, vary: 0 });
   s.sides((x) => {
-    eye(s, { at: [11.6, 12.6, 3], yaw: 0.7, pitch: 0.35, size: [1.7, 1.35], white: 0xd9e05a, whiteMat: MAT.eye, pupil: INK, scowl: 0.8, gaze: [0.35, 0.7], brow: coat });
+    eye(s, { at: [11, 13.7, 2.9], yaw: 0.6, pitch: 0.62, size: [2.3, 1.9], white: 0xd9e05a, whiteMat: MAT.eye, pupil: INK, scowl: 0.8, gaze: [0.35, 0.7], brow: light });
     s.bone(`ear${x}`, 'head', [7, 16, 3]);
     s.ball([7, 16.2, 3.4], [1.2, 1.9, 1.7], light, { rows: 3, n: 6 });
   });
@@ -115,12 +115,12 @@ export function buildWeasel(): Rig {
   ], rules(coat, [(f) => f.ny < -0.05, cream]), { axis: 'x', n: 8 });
   s.ball([15.8, 11.3, 0], [0.8, 0.7, 0.8], INK, { rows: 3, n: 5, vary: 0 });
   s.sides(() => {
-    eye(s, { at: [11.8, 12.6, 2.6], yaw: 0.75, pitch: 0.25, size: [1.5, 1.2], white: 0xffe08a, whiteMat: MAT.eye, pupil: INK, scowl: 0.9, gaze: [0.4, 0.75] });
+    eye(s, { at: [11.6, 13.3, 2.4], yaw: 0.62, pitch: 0.55, size: [2, 1.7], white: 0xffe08a, whiteMat: MAT.eye, pupil: INK, scowl: 0.9, gaze: [0.4, 0.75] });
     limb(s, [[14.8, 10.2, 0.8], [15.4, 8.4, 0.9]], [0.45, 0.02], 0xf4ead0, 4);
   });
   // Miner's cap with a working lamp.
-  s.loft([{ p: [8.4, 14, 0], r: [5, 4.8] }, { p: [8.2, 14.6, 0], r: [4.2, 4.2] }, { p: [7.8, 17.2, 0], r: [3.2, 3.2], spin: 0.5 }, { p: [7.6, 18.4, 0], r: [0, 0] }], rules(LEATHER, [(f) => f.y < 14.5, LEATHER_DARK]), { axis: 'y', n: 8 });
-  s.place({ at: [11.4, 16, 0], rot: [0, Math.PI / 2, 0] }, () => {
+  s.loft([{ p: [6.8, 14, 0], r: [4.2, 4.4] }, { p: [6.6, 14.8, 0], r: [3.7, 3.9] }, { p: [6, 17, 0], r: [2.8, 2.9], spin: 0.5 }, { p: [5.7, 18, 0], r: [0, 0] }], rules(LEATHER, [(f) => f.y < 14.5, LEATHER_DARK]), { axis: 'y', n: 8 });
+  s.place({ at: [9.6, 16, 0], rot: [0, Math.PI / 2, 0] }, () => {
     s.plate([[-1.5, -1.5], [1.5, -1.5], [1.9, 0], [1.5, 1.5], [-1.5, 1.5], [-1.9, 0]], 1, BRONZE);
     s.place({ at: [0, 0, 1] }, () => s.plate([[-0.95, -0.95], [0.95, -0.95], [0.95, 0.95], [-0.95, 0.95]], 0.5, 0xffe7a0, { mat: MAT.eye, vary: 0 }));
   });
@@ -167,10 +167,10 @@ export function buildBoar(): Rig {
     { p: [24, 12.6, 0], r: [3.9, 3.9], spin: 0.5 }, { p: [27, 12, 0], r: [3.6, 3.9] }
   ], pelt, { axis: 'x', n: 8 });
   s.loft([{ p: [26.6, 12, 0], r: [3.7, 4] }, { p: [28.4, 12, 0], r: [3.4, 3.7] }], 0xb57a6a, { axis: 'x', n: 8 });
-  s.place({ at: [17.4, 19.8, 0], rot: [0, 0, -0.42] }, () => s.place({ rot: [-Math.PI / 2, 0, 0] }, () => s.plate([[-5, -3.6], [4, -2.8], [6, 0], [4, 2.8], [-5, 3.6]], 1.4, 0x7a6a5c, { bevel: 0.2, face: STEEL })));
+  s.place({ at: [17.4, 19.8, 0], rot: [0, 0, -0.42] }, () => s.place({ rot: [-Math.PI / 2, 0, 0] }, () => s.plate([[-5, -2.8], [2.4, -2], [4, 0], [2.4, 2], [-5, 2.8]], 1.4, 0x7a6a5c, { bevel: 0.2, face: STEEL })));
   s.sides((x) => {
     s.ball([28.3, 12.4, 1.4], [0.5, 0.9, 0.7], INK, { rows: 2, n: 5, vary: 0 });
-    eye(s, { at: [18.4, 17.4, 5], yaw: 0.8, pitch: 0.2, size: [1.7, 1.3], white: 0xff8c42, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.35, 0.7], brow: dark });
+    eye(s, { at: [18.2, 18.2, 4.9], yaw: 0.66, pitch: 0.55, size: [2.7, 2.1], white: 0xff8c42, whiteMat: MAT.eye, pupil: INK, scowl: 1, gaze: [0.35, 0.7], brow: dark });
     limb(s, [[22, 10.4, 3.6], [24.6, 9.6, 6.2], [27, 12.6, 7.4], [27.6, 17, 6.8]], [1.6, 1.7, 1.25, 0.05], ivory, 5);
     s.bone(`ear${x}`, 'head', [12, 23, 5.4]);
     s.place({ at: [12, 22.6, 5.6], rot: [0.75, 0.6, 0.3] }, () => s.leaf([[-2.4, 0], [2.4, 0], [2, 3.4], [-0.6, 6.8], [-2.6, 3]], 0.9, rules(hide, [(f) => f.nz > 0, 0x9a6a5c])));

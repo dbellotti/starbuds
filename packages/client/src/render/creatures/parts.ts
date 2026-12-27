@@ -62,7 +62,7 @@ export function eye(s: Sculpt, o: EyeOptions): void {
       [px + pw, Math.min(py + ph * 0.6, lid(px + pw))], [px, Math.min(py + ph, lid(px))],
       [px - pw, Math.min(py + ph * 0.6, lid(px - pw))], [px - pw, py - ph * 0.6], [px, py - ph], [px + pw, py - ph * 0.6]
     ], 0.35, o.pupil, { mat: o.pupilMat ?? MAT.solid, vary: 0 }));
-    if (o.glint) {
+    if (o.glint && !s.coarse) {
       s.place({ at: [px - pw * 0.1, py + ph * 0.15, 0.75] }, () => {
         const q = Math.min(w, h) * 0.2;
         s.plate([[-q, -q], [q, -q], [q, q], [-q, q]], 0.15, 0xffffff, { mat: MAT.glow, vary: 0 });
@@ -79,6 +79,7 @@ export function eye(s: Sculpt, o: EyeOptions): void {
 export function fringe(
   s: Sculpt, at: V3, top: V2, tip: V2, drop: number, n: number, paint: Paint, spin = 0
 ): void {
+  if (s.coarse) n = Math.max(5, Math.round(n * 0.7));
   for (let i = 0; i < n; i++) {
     const a0 = ((i + spin) / n) * Math.PI * 2;
     const a1 = ((i + 1 + spin) / n) * Math.PI * 2;
@@ -90,6 +91,7 @@ export function fringe(
     const c = p(am, tip, -d);
     const m = p(am, [top[0] * 1.04 + 0.4, top[1] * 1.04 + 0.4], -d * 0.25);
     for (const [q, r] of [[a, c], [c, b], [b, a]] as const) s.tri(m, r, q, paint);
+    if (s.coarse) continue;
     s.tri(a, b, c, paint);
   }
 }
@@ -136,9 +138,12 @@ export function menace(s: Sculpt, parent: string, at: V3, radius: number, size: 
   s.bone('shards', 'root', [0, at[1] * 0.75, 0], { ghost: true });
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + 0.6;
+    if (s.coarse && i === 3) break;
     s.gem([Math.cos(a) * radius, at[1] * (0.62 + (i % 2) * 0.3), Math.sin(a) * radius], size * 0.42, size * (0.9 + (i % 3) * 0.2), HOSTILE, { mat: MAT.glow, n: 4 });
   }
   s.bone('crown', parent, at, { ghost: true });
+  // Elites always use the full model.
+  if (s.coarse) return;
   const r = size * 1.7;
   s.band([at[0], at[1], at[2]], [r, r], size * 0.5, size * 0.3, BRONZE, { n: 8 });
   for (let i = 0; i < 6; i++) {

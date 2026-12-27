@@ -4,7 +4,7 @@ import { CLASS_COLORS, CLASS_IDS, type ClassId } from '@starbuds/shared';
 
 import { HERO_ANIMATORS } from './anim-heroes';
 import { BoneTexture, createCreatureMaterial, type Lighting, RigBatch } from './batch';
-import { HERO_BUILDERS } from './models';
+import type { Rig } from './kit';
 import { Motion } from './motion';
 import { Gems } from './overlays';
 
@@ -18,8 +18,8 @@ const FRAMING: Record<ClassId, { yaw: number; y: number; span: number; x: number
   snake: { yaw: -1.02, y: 31, span: 36, x: 2.5 }
 };
 
-/** Renders all four busts with one short-lived WebGL context, which is released before returning. */
-export function renderPortraits(): Record<ClassId, HTMLCanvasElement> {
+/** Renders all four busts with one short-lived WebGL context, released at the end. Yields between busts. */
+export function* renderPortraits(rigs: Record<ClassId, Rig>): Generator<void, Record<ClassId, HTMLCanvasElement>> {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, premultipliedAlpha: true });
   renderer.setPixelRatio(1);
   renderer.setSize(SIZE, SIZE, false);
@@ -35,7 +35,7 @@ export function renderPortraits(): Record<ClassId, HTMLCanvasElement> {
   const result = {} as Record<ClassId, HTMLCanvasElement>;
   for (const id of CLASS_IDS) {
     const scene = new THREE.Scene();
-    const rig = HERO_BUILDERS[id]();
+    const rig = rigs[id];
     const batch = new RigBatch(rig, material, bones, 1);
     const gems = new Gems(1, light);
     scene.add(batch.mesh, gems.mesh);
@@ -65,6 +65,7 @@ export function renderPortraits(): Record<ClassId, HTMLCanvasElement> {
     result[id] = canvas;
     batch.dispose();
     gems.dispose();
+    yield;
   }
   material.dispose();
   bones.texture.dispose();
