@@ -38,6 +38,8 @@ export function startStage(w: World): void {
     p.vx = 0;
     p.vy = 0;
     p.dashT = 0;
+    // A Bullrush only ends itself while dashing. Left set, it would lock out every ability.
+    p.mem.rush = 0;
     p.iframes = Math.max(p.iframes, 1.5);
     if (travelled) recover(w, p);
   });

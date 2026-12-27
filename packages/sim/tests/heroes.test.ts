@@ -359,3 +359,20 @@ test('same seed and inputs give identical snapshots', () => {
   assert.ok(first.length > 10000);
   assert.ok(first === run());
 });
+
+test('a Bullrush cut short by travelling to the next stage does not lock the frog', () => {
+  const w = new World({ seed: 3, night: 1, solo: true, players: [{ id: 1, name: 'B', classId: 'frog', ranks: {} }] });
+  const input = (secondary: boolean, primary: boolean, seq: number) =>
+    w.setInput(1, { seq, mx: 0, my: 0, ax: 9999, ay: w.players[0].y, primary, secondary, dash: false, ultimate: false });
+  input(true, false, 1);
+  w.step();
+  w.step();
+  assert.ok(w.players[0].mem.rush);
+  w.loadStage(1);
+  w.takeEvents();
+  for (let i = 0; i < 60; i += 1) {
+    input(false, true, i + 3);
+    w.step();
+  }
+  assert.ok(w.takeEvents().some((e) => e.type === 'cast' && e.ability === 'primary'));
+});

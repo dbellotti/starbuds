@@ -33,7 +33,12 @@ export class Connection implements RoomLink {
       if (!this.room) ws.terminate();
     }, HELLO_TIMEOUT_MS);
     ws.on('message', (data, isBinary) => this.onMessage(data, isBinary));
-    ws.on('pong', () => (this.alive = true));
+    ws.on('pong', () => {
+      if (this.admit(performance.now())) this.alive = true;
+    });
+    ws.on('ping', (data) => {
+      if (this.admit(performance.now()) && ws.bufferedAmount < SLOW_BYTES) ws.pong(data);
+    });
     ws.on('error', () => ws.terminate());
     ws.on('close', (code) => {
       clearTimeout(this.helloTimer);
@@ -66,7 +71,7 @@ export class Connection implements RoomLink {
   /* ----- Heartbeat and shutdown ----- */
 
   heartbeat(): void {
-    if (!this.alive) {
+    if (!this.alive || this.ws.bufferedAmount > DEAD_BYTES) {
       this.ws.terminate();
       return;
     }
@@ -81,8 +86,8 @@ export class Connection implements RoomLink {
 
   /* ----- Incoming ----- */
 
-  private onMessage(data: RawData, isBinary: boolean): void {
-    const now = performance.now();
+  /** Counts every kind of frame, control frames included. False once the flood limit has closed the socket. */
+  private admit(now: number): boolean {
     if (now - this.windowStart > 1000) {
       this.windowStart = now;
       this.windowCount = 0;
@@ -90,9 +95,14 @@ export class Connection implements RoomLink {
     this.windowCount += 1;
     if (this.windowCount > MAX_MESSAGES_PER_SECOND) {
       this.ws.terminate();
-      return;
+      return false;
     }
-    if (isBinary) return;
+    return true;
+  }
+
+  private onMessage(data: RawData, isBinary: boolean): void {
+    const now = performance.now();
+    if (!this.admit(now) || isBinary) return;
     let raw: unknown;
     try {
       // `data` is a Buffer: we never set binaryType to anything else.
@@ -100,7 +110,7 @@ export class Connection implements RoomLink {
     } catch {
       return;
     }
-    if (this.room) this.room.receive(this.playerId, raw, now);
+    if (this.room) this.room.receive(this.playerId, raw, now, this);
     else this.hello(raw);
   }
 

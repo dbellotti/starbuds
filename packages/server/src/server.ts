@@ -73,7 +73,8 @@ export async function startServer(options: ServerOptions): Promise<GameServer> {
   });
 
   // Snapshots are already dense, and per-socket deflate contexts would eat the 512 MB machine.
-  const wss = new WebSocketServer({ server: http, perMessageDeflate: false, maxPayload: MAX_PAYLOAD });
+  // autoPong is off so that Connection can count pings: unread automatic pongs would pile up in memory without limit.
+  const wss = new WebSocketServer({ server: http, perMessageDeflate: false, maxPayload: MAX_PAYLOAD, autoPong: false });
   wss.on('connection', (ws) => {
     const connection = new Connection(ws, rooms, () => draining);
     connections.add(connection);

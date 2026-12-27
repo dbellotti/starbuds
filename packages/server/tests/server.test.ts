@@ -184,3 +184,21 @@ test('healthz reports, and closing tells players why', async () => {
   await other.close();
   assert.ok(seen.some((s) => s.includes('restarting')));
 });
+
+test('a flood of pings from a silent socket is cut off instead of filling memory', async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+  ws.on('error', () => undefined);
+  await once(ws, 'open');
+  const closed = once(ws, 'close');
+  for (let i = 0; i < 2000 && ws.readyState === WebSocket.OPEN; i += 1) ws.ping(Buffer.alloc(100));
+  await closed;
+});
+
+test('honest pings are answered', async () => {
+  const ws = new WebSocket(`ws://127.0.0.1:${server.port}`);
+  await once(ws, 'open');
+  const pong = once(ws, 'pong');
+  ws.ping('hi');
+  assert.equal(String((await pong)[0]), 'hi');
+  ws.terminate();
+});

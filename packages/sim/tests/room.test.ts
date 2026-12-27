@@ -354,3 +354,30 @@ test('input queue: jitter is absorbed, taps survive trimming, silence stops the 
   for (let i = 0; i < 20; i += 1) q.next();
   assert.equal(q.next().mx, 0);
 });
+
+test('when the last runner abandons, the run is gone and the host starts a fresh one', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  const c = new FakeClient(room, 'C');
+  run(room, 30);
+  // A hosts and leaves for good, then B leaves the run: only C, still in the lobby, may be host by then.
+  room.disconnect(b.id, b, false, clock);
+  room.disconnect(a.id, a, true, clock);
+  const back = new FakeClient(room, 'B', {}, b.token);
+  if (back.state.players.find((p) => p.id === back.id)?.isHost) {
+    room.disconnect(back.id, back, false, clock);
+    const again = new FakeClient(room, 'B', {}, b.token);
+    again.say({ type: 'abandon' });
+  } else back.say({ type: 'abandon' });
+  assert.equal(room.world, null);
+  const host = [back, c].find((x) => room['hostId'] === x.id);
+  assert.ok(host);
+});
+
+test('a replaced tab can no longer act for the seat', () => {
+  const { room, crew: [a] } = party(['A']);
+  const fresh = new FakeClient(room, 'A', {}, a.token);
+  room.receive(a.id, { type: 'abandon' }, clock, a);
+  assert.ok(room.world, 'the old tab ended the run');
+  room.receive(fresh.id, { type: 'abandon' }, clock, fresh);
+  assert.equal(room.world, null);
+});

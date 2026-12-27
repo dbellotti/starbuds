@@ -147,9 +147,10 @@ export class Room {
   /* ----- Messages ----- */
 
   /** Accepts anything. Invalid, late, forbidden or too frequent messages are ignored. */
-  receive(playerId: number, raw: unknown, now: number): void {
+  receive(playerId: number, raw: unknown, now: number, from?: RoomLink): void {
     const seat = this.seat(playerId);
-    if (!seat?.link) return;
+    // A replaced tab can still be talking while its socket closes.
+    if (!seat?.link || (from && from !== seat.link)) return;
     const message = parseClientMessage(raw);
     if (!message) return;
     if (message.type === 'input') {
@@ -349,6 +350,7 @@ export class Room {
     world.removePlayer(seat.id);
     seat.inRun = false;
     seat.ready = false;
+    if (!this.seats.some((s) => s.inRun)) this.world = null;
     this.syncDraft(seat);
   }
 
