@@ -11,6 +11,8 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "dependencies": {
+    "@starbuds/shared": "*",
+    "@starbuds/sim": "*",
     "three": "^0.180.0"
   },
   "devDependencies": {

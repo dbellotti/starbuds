@@ -10,7 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const TS_PROJECT_FILES = [
   'packages/client/tsconfig.json',
   'packages/server/tsconfig.json',
-  'packages/shared/tsconfig.json'
+  'packages/shared/tsconfig.json',
+  'packages/sim/tsconfig.json'
 ];
 
 const tsRecommended = tseslint.configs.recommendedTypeChecked.map((config) => ({

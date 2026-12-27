@@ -1,0 +1,149 @@
+/**
+ * Seams between client workstreams. `app.ts` wires them together; nothing else imports across folders.
+ *
+ *   net/    -> NetClient      connection, prediction, interpolation, solo worker
+ *   input/  -> InputSource    keyboard+mouse, gamepad
+ *   render/ -> GameRenderer   world, creatures, VFX, camera
+ *   audio/  -> AudioEngine    music + SFX
+ *   ui/     -> GameUi         DOM: title, lobby, HUD, drafts, menus, summary
+ */
+import type {
+  ClassId, ClientMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
+} from '@starbuds/shared';
+
+/* ---------- Settings, persisted in localStorage ---------- */
+
+export interface Settings {
+  master: number;
+  music: number;
+  sfx: number;
+  quality: 'auto' | 'low' | 'medium' | 'high';
+  screenShake: number; // 0..1
+  damageNumbers: boolean;
+  reducedFlashing: boolean;
+  /** Hold primary automatically while an enemy is in range. */
+  autoFire: boolean;
+  showStats: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  master: 0.8, music: 0.7, sfx: 0.8, quality: 'auto', screenShake: 1, damageNumbers: true, reducedFlashing: false,
+  autoFire: false, showStats: false
+};
+
+/* ---------- Net ---------- */
+
+/** What to draw this frame: interpolated remotes, predicted local player. Reused between frames; do not retain. */
+export interface RenderFrame {
+  snapshot: Snapshot;
+  localId: number;
+}
+
+export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed';
+
+export interface NetClient {
+  /** Runs the sim in a Web Worker. No server needed. */
+  startSolo(name: string, profile: Profile): Promise<void>;
+  /** `room` null creates a new room. */
+  joinOnline(name: string, room: string | null, profile: Profile): Promise<void>;
+  leave(): void;
+  send(message: ClientMessage): void;
+  /** Call once per animation frame with fresh input. Sends at TICK_RATE and advances prediction. */
+  update(input: PlayerInput, nowMs: number): void;
+  /** Null until in a run. */
+  frame(nowMs: number): RenderFrame | null;
+  /** Events whose moment has arrived on the interpolated timeline. Drained by the call. */
+  takeEvents(): GameEvent[];
+  onMessage(listener: (message: Exclude<ServerMessage, { type: 'snapshot' }>) => void): () => void;
+  onStatus(listener: (status: ConnectionStatus) => void): () => void;
+  readonly status: ConnectionStatus;
+  readonly stats: { pingMs: number; kbps: number; snapshotHz: number };
+}
+
+/* ---------- Input ---------- */
+
+export interface InputSource {
+  /** `toWorld` converts a screen point to world units; `origin` is the local player, for gamepad aim. */
+  sample(toWorld: (sx: number, sy: number) => { x: number; y: number }, origin: { x: number; y: number }): PlayerInput;
+  /** False while a menu is open: returns neutral input. */
+  enabled: boolean;
+  readonly device: 'kbm' | 'gamepad';
+  /** Non-gameplay buttons: 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll' | menu navigation. */
+  onAction(listener: (action: InputAction) => void): () => void;
+  rumble(strength: number, ms: number): void;
+  dispose(): void;
+}
+export type InputAction =
+  | 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll'
+  | 'nav-up' | 'nav-down' | 'nav-left' | 'nav-right' | 'nav-accept' | 'nav-back';
+
+/* ---------- Render ---------- */
+
+export interface GameRenderer {
+  /** Builds meshes. `onProgress` is 0..1. */
+  init(canvas: HTMLCanvasElement, settings: Settings, onProgress: (p: number) => void): Promise<void>;
+  loadLevel(level: LevelData): void;
+  /** `classOf` maps player ids to class and display name. */
+  setPlayers(players: Array<{ id: number; classId: ClassId; name: string }>): void;
+  handleEvents(events: GameEvent[], localId: number): void;
+  render(frame: RenderFrame, dt: number): void;
+  /** Animated backdrop for title and lobby screens. */
+  renderMenu(dt: number, scene: 'title' | 'lobby'): void;
+  toWorld(sx: number, sy: number): { x: number; y: number };
+  applySettings(settings: Settings): void;
+  resize(): void;
+  /** Portrait for the UI, rendered from the in-game model. */
+  portrait(classId: ClassId, size: number): HTMLCanvasElement;
+  /** Square card/node/ability icon. `id` = node id, mutation id, `<class>.primary|secondary|dash|ultimate`, or meta id. */
+  icon(id: string, size: number): HTMLCanvasElement;
+  readonly stats: { fps: number; frameMs: number; drawCalls: number; quality: 'low' | 'medium' | 'high' };
+}
+
+/* ---------- Audio ---------- */
+
+export type MusicScene = 'title' | 'lobby' | 'farm' | 'wood' | 'crater' | 'boss' | 'victory' | 'defeat' | 'none';
+export type UiSound = 'hover' | 'click' | 'back' | 'ready' | 'start' | 'card' | 'card-epic' | 'buy' | 'error';
+
+export interface AudioEngine {
+  /** Must be called from a user gesture. Safe to call repeatedly. */
+  unlock(): Promise<void>;
+  setScene(scene: MusicScene, stage?: number): void;
+  /** 0..1, smoothed internally. Call every frame. */
+  setIntensity(level: number): void;
+  handleEvents(events: GameEvent[], localId: number, listener: { x: number; y: number }): void;
+  ui(sound: UiSound): void;
+  /** Duck and low-pass while paused, drafting or downed. */
+  setMuffled(muffled: boolean): void;
+  applySettings(settings: Settings): void;
+}
+
+/* ---------- UI ---------- */
+
+export interface UiActions {
+  startSolo(name: string): void;
+  createRoom(name: string): void;
+  joinRoom(name: string, code: string): void;
+  leave(): void;
+  send(message: ClientMessage): void;
+  changeSettings(settings: Settings): void;
+  sound(sound: UiSound): void;
+}
+
+export interface GameUi {
+  mount(root: HTMLElement, actions: UiActions, renderer: Pick<GameRenderer, 'portrait' | 'icon'>): void;
+  setLoading(progress: number): void;
+  /** `joinCode` comes from the URL (?room=ABCD). */
+  showTitle(joinCode: string | null): void;
+  setRoom(room: RoomState | null, localId: number): void;
+  setProfile(profile: Profile): void;
+  setSettings(settings: Settings): void;
+  setStatus(status: ConnectionStatus): void;
+  setDraft(draft: Draft | null): void;
+  showError(message: string): void;
+  /** Every frame during a run. Must not touch the DOM unless a value changed. */
+  update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
+  handleEvents(events: GameEvent[], localId: number): void;
+  handleAction(action: InputAction): void;
+  /** True when gameplay input should be blocked. */
+  readonly capturesInput: boolean;
+}
