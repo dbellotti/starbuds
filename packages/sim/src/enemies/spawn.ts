@@ -17,24 +17,18 @@ const FLOCK_SIZE = 9;
 
 /** Toughness from how late it is, which Night, and how many are playing. 1 at the start of a solo Night 1. */
 export function hpFactor(w: World): number {
-  const crowd = 1 + 0.45 * Math.max(0, w.players.length - 1);
-  return (1 + 0.27 * w.stage.threat) * (1 + 0.18 * (w.night - 1)) * crowd;
+  const crowd = 1 + 0.5 * Math.max(0, w.players.length - 1);
+  return (1 + 0.27 * w.stage.threat) * (1 + 0.11 * (w.night - 1)) * crowd;
 }
 
 export function damageFactor(w: World): number {
   // Revives forgive a lot, so blows land harder on a full party.
   const party = 1 + 0.2 * Math.max(0, w.players.length - 1);
-  return party * (1 + 0.32 * w.stage.threat) * (1 + 0.14 * (w.night - 1));
+  return party * (1 + 0.45 * w.stage.threat + w.stage.index) * (1 + 0.08 * (w.night - 1));
 }
 
-/** Scales the content HP so a decent build needs 45-75 s, enough to see every pattern twice. */
-const BOSS_TOUGHNESS = [5.2, 9.5, 14];
-
-/** The first boss teaches; the later ones mean it. */
-const BOSS_BITE = [0.95, 1.45, 1.8];
-
 export function bossHpFactor(w: World): number {
-  return BOSS_TOUGHNESS[w.stage.index] * (1 + 1.2 * Math.max(0, w.players.length - 1)) * (1 + 0.28 * (w.night - 1));
+  return (1 + 1.75 * Math.max(0, w.players.length - 1)) * (1 + 0.13 * (w.night - 1));
 }
 
 export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, o: SpawnOptions = {}): Enemy | null {
@@ -48,7 +42,7 @@ export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, o: S
     ? bossHpFactor(w)
     : hpFactor(w) * (awakened ? 1.4 : 1) * (elite ? 3.6 : 1);
   const maxHp = Math.max(1, Math.round(def.hp * toughness * (o.hpScale ?? 1)));
-  const bite = boss ? BOSS_BITE[w.stage.index] : elite ? 1.25 : 1;
+  const bite = elite ? 1.25 : 1;
   const e: Enemy = {
     id: w.id(), kind, x, y, vx: 0, vy: 0, kx: 0, ky: 0, aim: 0, radius: def.radius * scale, scale, hp: maxHp, maxHp,
     shield: 0, maxShield: 0, damage: def.damage * damageFactor(w) * bite, speed: def.speed * (1 + Math.min(0.25, 0.018 * w.stage.threat)),

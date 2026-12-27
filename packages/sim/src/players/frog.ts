@@ -45,7 +45,7 @@ function swing(w: World, p: Player, combo: number, aim: number, scale: number): 
     const d = Math.hypot(e.x - p.x, e.y - p.y);
     // Point-blank always connects; otherwise a wide 150 degree sweep.
     if (d > e.radius + 16 && angleOff(Math.atan2(e.y - p.y, e.x - p.x), aim) > 1.3 + e.radius / d) continue;
-    damageEnemy(w, e, damage, { source: p.id, via: 'primary', knockback: 120 });
+    damageEnemy(w, e, damage, { source: p.id, via: 'primary', knockback: 95 });
   }
 }
 
@@ -100,7 +100,7 @@ export function stepRush(w: World, p: Player, moved: number): void {
     rush.hit.add(e.id);
     damageEnemy(w, e, DEF.secondary.damage * power(p), { source: p.id, via: 'secondary', knockback: e.radius > 20 ? 150 : 0 });
     if (has(p, 'frog.ironhide.3')) {
-      p.shield = Math.max(p.shield, p.stats.maxHp * 0.25);
+      p.shield = Math.max(p.shield, p.stats.maxHp * 0.18);
       p.shieldT = 5;
     }
     if (e.dead && has(p, 'frog.frenzy.4')) p.secondaryCd = 0;

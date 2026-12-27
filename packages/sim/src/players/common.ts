@@ -28,7 +28,7 @@ export function area(p: Player): number {
 }
 
 export function attackRate(p: Player): number {
-  return p.stats.attackSpeed + (p.mem.temper ?? 0) * 0.04;
+  return p.stats.attackSpeed + (p.mem.temper ?? 0) * 0.05;
 }
 
 const ACTION_TIME: Record<PlayerAction, number> = { none: 0, primary: 0.25, secondary: 0.4, ultimate: 0.7, dash: 0.18 };

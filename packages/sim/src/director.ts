@@ -13,6 +13,9 @@ import { healPlayer } from './players';
 import type { Player } from './types';
 import type { World } from './world';
 
+/** Counted from the boss's death. After this, one player inside is enough to take everyone along. */
+const RIFT_PATIENCE = 45;
+const SHARD_STARDUST = 10;
 const RIFT_SECONDS = 1.5;
 const RIFT_DELAY = 1.6;
 const VICTORY_DELAY = 3.5;
@@ -20,6 +23,8 @@ const DEFEAT_DELAY = 1.2;
 const TRAVEL_HEAL = 0.3;
 const RETURN_HP = 0.5;
 const GENTLE_SECONDS = 28;
+/** On the farm the crowd grows to full strength by here, so newcomers can find their feet. */
+const WARMUP_SECONDS = 90;
 /** Build-up, peak, lull. */
 const WAVE_SECONDS = 38;
 
@@ -107,7 +112,7 @@ function checkDefeat(w: World): boolean {
 }
 
 export function threatAt(stageIndex: number, seconds: number, shards: number, night: number): number {
-  return stageIndex * 3.4 + (seconds / 60) * 0.75 + shards * 0.45 + (night - 1) * 1.1;
+  return stageIndex * 3.4 + (seconds / 60) * 0.75 + shards * 0.45 + (night - 1) * 0.55;
 }
 
 function updateThreat(w: World): void {
@@ -132,7 +137,7 @@ function stepShards(w: World): void {
     if (!s.active && s.progress <= 0) {
       w.emit({ type: 'shard-start', index });
       // The crash of the first wave is part of touching the thing.
-      w.mem.budget += 4 + w.stage.threat;
+      w.mem.budget += (4 + w.stage.threat) * w.players.length;
     }
     s.active = true;
     w.mem.surge = 1;
@@ -153,7 +158,11 @@ function stepShards(w: World): void {
     }
     spawnPickup(w, 'berry', s.x, s.y, 14);
     // The dead get theirs too: they come back next stage and should not come back weaker.
-    for (const p of w.players) queueDraft(w, p, 'mutation');
+    // Stardust per shard, so that even runs that end on the farm add up to something at the Silo.
+    for (const p of w.players) {
+      queueDraft(w, p, 'mutation');
+      p.totals.stardust += SHARD_STARDUST;
+    }
   });
 }
 
@@ -172,15 +181,16 @@ function spawnWaves(w: World, scale: number): void {
   const { threat } = w.stage;
   const clock = w.mem.clock ?? 0;
   const gentle = clock < GENTLE_SECONDS && w.stage.index === 0;
-  const crowd = Math.max(1, w.players.length);
+  const crowd = 1 + 1.25 * Math.max(0, w.players.length - 1);
   const surge = w.mem.surge ? 1.7 : 1;
-  const rate = gentle ? 0.9 : (2.4 + threat * 2.9) * pacing(clock) * surge;
+  const warm = w.stage.index === 0 ? Math.min(1, 0.5 + 0.5 * (clock - GENTLE_SECONDS) / (WARMUP_SECONDS - GENTLE_SECONDS)) : 1;
+  const rate = gentle ? 0.9 : (2.4 + threat * 2.9) * pacing(clock) * surge * warm;
   w.mem.budget = Math.min(w.mem.budget + rate * crowd * scale * TICK_DT, 20 + threat * 11);
 
   const cap = Math.round(Math.min(gentle ? 9 : 30 + threat * 6, 90) * (0.55 + 0.45 * w.players.length) * (surge > 1 ? 1.2 : 1));
   const room = Math.min(w.enemyRoom, cap - w.enemies.length);
   // Boredom guard: with almost nobody left, the next group comes on credit.
-  const lonely = w.enemies.length < (gentle ? 2 : 9 + threat * 2.6) * scale;
+  const lonely = w.enemies.length < (gentle ? 2 : (9 + threat * 2.6) * warm) * scale;
   w.mem.gap = (w.mem.gap ?? 0) - TICK_DT;
   const paid = w.mem.budget >= 5 + threat * 0.6;
   if (room > 0 && w.mem.gap <= 0 && (paid || lonely)) {
@@ -278,9 +288,11 @@ function stepCleared(w: World): void {
     return;
   }
   const { rift } = stage;
-  const ready = w.players.every(
-    (p) => p.status !== 'alive' || Math.hypot(p.x - rift.x, p.y - rift.y) < RIFT_RADIUS
-  );
+  const inside = (p: { x: number; y: number }): boolean => Math.hypot(p.x - rift.x, p.y - rift.y) < RIFT_RADIUS;
+  const living = w.livingPlayers();
+  // It waits for everybody standing, but not for ever: someone may have gone to make tea.
+  const patient = w.mem.won < RIFT_PATIENCE;
+  const ready = patient ? living.every(inside) : living.some(inside);
   rift.progress = ready ? rift.progress + TICK_DT / RIFT_SECONDS : Math.max(0, rift.progress - TICK_DT * 2);
   if (rift.progress < 1) return;
   // Nothing earned is left behind on the grass.

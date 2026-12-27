@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { DASH_SPEED, Rng, SnapshotDecoder, SnapshotEncoder, TICK_DT, emptyInput, emptyProfile } from '@starbuds/shared';
+import { CLASSES, DASH_SPEED, Rng, SnapshotDecoder, SnapshotEncoder, TICK_DT, emptyInput, emptyProfile } from '@starbuds/shared';
 import type { ClassId, GameEvent, LevelData, PlayerInput, PlayerSnap, ServerMessage, Snapshot } from '@starbuds/shared';
 import { Room, World, parseClientMessage } from '@starbuds/sim';
 
@@ -181,7 +181,7 @@ test('casts: each ability is heard exactly once', () => {
   assert.ok(dashes.every((c) => c.from === 'predicted'));
   const eggs = casts.filter((c) => c.ability === 'secondary');
   assert.ok(eggs.length >= 3 && eggs.length <= 4, String(eggs.length));
-  assert.ok(eggs.every((c, i) => i === 0 || c.tick - eggs[i - 1].tick > 170));
+  assert.ok(eggs.every((c, i) => i === 0 || c.tick - eggs[i - 1].tick > CLASSES.hen.secondary.cooldown * 30 - 10));
   const firsts = casts.filter((c) => c.ability === 'primary' && c.from === 'predicted');
   assert.ok(firsts.length >= 8);
   for (const f of firsts) assert.ok(!casts.some((c) => c !== f && c.ability === 'primary' && Math.abs(c.tick - f.tick) < 7), `doubled at ${f.tick}`);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MUTATIONS, MUTATION_IDS } from '@starbuds/shared';
+import { CLASSES, MUTATIONS, MUTATION_IDS } from '@starbuds/shared';
 import type { ClassId } from '@starbuds/shared';
 
 import { CENTER, arena, lost, near } from './heroes.helpers';
@@ -39,7 +39,7 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(80, 0);
     a.press('primary');
     a.seconds(1);
-    near(lost(e), 13 * 1.12);
+    near(lost(e), CLASSES.hen.primary.damage * 1.12);
   },
   twitch: () => {
     near(delta('twitch', 'attackSpeed'), 0.12);
@@ -68,7 +68,7 @@ const CASES: Record<string, () => void> = {
     assert.ok(lost(e) > 0, 'just out of reach without it');
   },
   'quick-study': () => {
-    near(setup('hen', 'quick-study').p.secondaryCdMax, 6 / 1.15);
+    near(setup('hen', 'quick-study').p.secondaryCdMax, CLASSES.hen.secondary.cooldown / 1.15);
     const charge = (a: Arena): number => {
       damageEnemy(a.w, a.dummy(80, 0), 100, { source: 1, via });
       return a.p.ult;
@@ -78,7 +78,7 @@ const CASES: Record<string, () => void> = {
   shell: () => {
     const a = setup('hen', 'shell');
     damagePlayer(a.w, a.p, 50, null, 0, 0);
-    near(a.p.hp, 90 - 47);
+    near(a.p.hp, CLASSES.hen.maxHp - 47);
   },
   lodestone: () => {
     near(delta('lodestone', 'magnet'), 0.4);
@@ -120,7 +120,7 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(50, 0);
     a.press('primary');
     a.seconds(1);
-    near(lost(e), 22 * 0.9 * 1.5);
+    near(lost(e), CLASSES.frog.primary.damage * 0.9 * 1.5);
   },
   'needle-mind': () => {
     near(delta('needle-mind', 'damage'), 0.08);
@@ -192,7 +192,7 @@ const CASES: Record<string, () => void> = {
   },
   'glass-skull': () => {
     near(delta('glass-skull', 'damage'), 0.35);
-    assert.equal(setup('hen', 'glass-skull').p.stats.maxHp, 72);
+    near(setup('hen', 'glass-skull').p.stats.maxHp, CLASSES.hen.maxHp * 0.8, 0.01);
   },
   satellite: () => {
     const a = setup('hen', 'satellite', 'satellite');
@@ -240,7 +240,7 @@ const CASES: Record<string, () => void> = {
       }
       wasOpen = open;
     }
-    assert.equal(bubbles, 3, 'at 3 s, 23 s and 43 s');
+    assert.equal(bubbles, 4, 'at 3, 17, 31 and 45 s');
   },
   'chain-mind': () => {
     const a = setup('hen', 'chain-mind');

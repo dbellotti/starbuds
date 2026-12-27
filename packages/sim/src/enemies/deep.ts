@@ -60,20 +60,21 @@ export function stepBoar(w: World, e: Enemy, t: Target): void {
 
 /* ----- Moth: pretty, slow, about to be a crater. ----- */
 
-const BLAST = 64;
+const BLAST = 70;
 
 export function stepMoth(w: World, e: Enemy, t: Target): void {
   if (e.action === 'windup') {
-    push(e, Math.cos(t.angle) * 62, Math.sin(t.angle) * 62);
+    push(e, Math.cos(t.angle) * 124, Math.sin(t.angle) * 124);
     return;
   }
   const flutter = Math.sin(w.time * 3.1 + e.mem.seed) * 0.8;
   const bob = 0.75 + 0.35 * Math.sin(w.time * 5.3 + e.mem.seed * 2);
-  chase(w, e, t, e.speed * bob, t.d > 60 ? flutter : 0);
+  // The last stretch is a dart, not a drift.
+  chase(w, e, t, e.speed * (t.d < 150 ? 1.9 : bob), t.d > 60 ? flutter : 0);
   if (t.d < 64 && mayAttack(w, e)) {
     windup(w, e);
     const radius = BLAST * e.scale;
-    telegraph(w, e, 'warn-circle', e.x, e.y, 0.75, { radius }, (z) => {
+    telegraph(w, e, 'warn-circle', e.x, e.y, 0.65, { radius }, (z) => {
       w.fx('explosion', e.x, e.y, radius);
       strike(w, e, z, 1);
       // Its friends should have stood further back.
@@ -212,7 +213,7 @@ export function stepHusk(w: World, e: Enemy, t: Target): void {
       const volleys = 7;
       if (e.actionT > e.mem.n * 0.34) {
         const base = e.mem.seed + e.mem.n * 0.31 * e.mem.side;
-        for (let i = 0; i < arms; i += 1) shoot(w, e, 'straw', base + (i / arms) * Math.PI * 2, 125, 0.65, 6, 2.6);
+        for (let i = 0; i < arms; i += 1) shoot(w, e, 'straw', base + (i / arms) * Math.PI * 2, 125, 0.45, 6, 2.6);
         e.aim = base;
         e.mem.n += 1;
         if (e.mem.n >= volleys) act(e, 'recover');

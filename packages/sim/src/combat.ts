@@ -50,6 +50,13 @@ export function killEnemy(w: World, e: Enemy, source: Player | undefined, o: Hit
   }
 }
 
+/** However late it is, nobody goes from full health to the floor in fewer than three blows. */
+const WORST_BLOW = 0.36;
+/** Friends can pick you up, so a full party may be hit a little harder. Four players: 0.48, still three blows. */
+const PARTY_BLOW = 0.04;
+export const capBlow = (w: World, p: Player, amount: number): number =>
+  Math.min(amount, p.stats.maxHp * (WORST_BLOW + PARTY_BLOW * (w.players.length - 1)));
+
 /** The ONLY way to hurt a player. `attacker` is null for hazards with no living owner. */
 export function damagePlayer(w: World, p: Player, amount: number, attacker: Enemy | null, x: number, y: number): number {
   if (p.status !== 'alive' || amount <= 0) return 0;

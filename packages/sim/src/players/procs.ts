@@ -52,7 +52,7 @@ function share(w: World, p: Player, e: Enemy, amount: number): void {
 
 function onCrit(w: World, p: Player, e: Enemy, dealt: number): void {
   if (has(p, 'hen.foresight.4')) p.secondaryCd = Math.max(0, p.secondaryCd - 0.4);
-  if (has(p, 'bat.fortune.2') && w.rng.chance(0.1)) spawnPickup(w, 'xp', e.x, e.y, 1);
+  if (has(p, 'bat.fortune.2') && w.rng.chance(0.2)) spawnPickup(w, 'xp', e.x, e.y, 1);
   if (has(p, 'bat.fortune.3') && w.rng.chance(0.25)) {
     w.fx('claw', e.x, e.y, e.radius * 1.6, p.id);
     damageEnemy(w, e, dealt * 0.5, { source: p.id, via: 'proc', crit: false });
@@ -69,7 +69,7 @@ function onCrit(w: World, p: Player, e: Enemy, dealt: number): void {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- part of the hook's contract with combat.ts
 export function onPlayerKill(w: World, p: Player, e: Enemy, _o: HitOptions): void {
-  if (has(p, 'frog.frenzy.3')) healPlayer(w, p, 2);
+  if (has(p, 'frog.frenzy.3')) healPlayer(w, p, 1);
   const volatile = stacks(p, 'volatile');
   if (volatile > 0 && w.rng.chance(0.2 * volatile)) {
     // A short fuse turns a chain of these into a ripple rather than a stack overflow.
@@ -125,7 +125,7 @@ export function stepTimers(w: World, p: Player): void {
   if (debt > 0) {
     p.mem.debtT = (p.mem.debtT ?? 3) - TICK_DT;
     if (p.mem.debtT <= 0) {
-      p.mem.debtT = 20 / debt;
+      p.mem.debtT = 14 / debt;
       timeBubble(w, p);
     }
   }

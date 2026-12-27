@@ -33,7 +33,11 @@ function attackOnce(a: Arena, wait = 0.8): void {
   a.press('primary');
   a.seconds(wait);
 }
-const bolt = (a: Arena): number => 13 * a.p.stats.damage;
+const EGG = CLASSES.hen.secondary.damage;
+const SWING = CLASSES.frog.primary.damage;
+const SLAM = CLASSES.snake.primary.damage;
+const HEAVY = SLAM * 1.1;
+const bolt = (a: Arena): number => CLASSES.hen.primary.damage * a.p.stats.damage;
 const stat = (id: string, pick: (a: Arena) => number): [number, number] => [pick(without(id)), pick(withNode(id))];
 
 const CASES: Record<string, () => void> = {
@@ -43,7 +47,7 @@ const CASES: Record<string, () => void> = {
     const other = a.dummy(80, 80);
     const third = a.dummy(80, 160);
     attackOnce(a);
-    near(lost(other), bolt(a) * 0.4);
+    near(lost(other), bolt(a) * 0.6);
     assert.equal(lost(third), 0);
   },
   'hen.storm.2': () => {
@@ -75,7 +79,7 @@ const CASES: Record<string, () => void> = {
     };
     const b = total(without('hen.storm.4'));
     const n = total(withNode('hen.storm.4'));
-    near(b, 55 * 1.15);
+    near(b, EGG * 1.15);
     near(n, b * 1.8, 0.02, 'four shocks of 20%');
   },
   'hen.storm.5': () => {
@@ -90,13 +94,13 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(100, 0);
     a.seconds(7);
     assert.equal(a.w.orbitals.filter((o) => o.kind === 'chick').length, 1);
-    const pecks = lost(e) / (bolt(a) * 0.5);
+    const pecks = lost(e) / (bolt(a) * 0.8);
     near(pecks, Math.round(pecks));
     assert.ok(pecks >= 8 && pecks <= 11, `pecks ${pecks}`);
   },
   'hen.brood.2': () => {
     const [b, n] = stat('hen.brood.2', (a) => a.p.stats.maxHp);
-    assert.equal(n - b, 15);
+    assert.equal(n - b, 25);
     const a = withNode('hen.brood.2');
     a.tick();
     assert.equal(a.w.orbitals.length, 2);
@@ -130,7 +134,7 @@ const CASES: Record<string, () => void> = {
       if (homing[0]) damage = homing[0].damage;
     }
     assert.equal(eggs, 5);
-    near(damage, 55 * 0.35);
+    near(damage, EGG * 0.35);
   },
   'hen.brood.5': () => {
     const a = withNode('hen.brood.5', { cards: [...upTo('hen.storm.3'), 'needle-mind'] });
@@ -161,7 +165,7 @@ const CASES: Record<string, () => void> = {
   },
   'hen.foresight.2': () => {
     const [b, n] = stat('hen.foresight.2', (a) => a.p.stats.attackSpeed);
-    near(n - b, 0.1);
+    near(n - b, 0.2);
     const reach = (a: Arena): boolean[] => {
       const line = [a.dummy(50, 0), a.dummy(90, 0), a.dummy(130, 0)];
       attackOnce(a);
@@ -215,7 +219,7 @@ const CASES: Record<string, () => void> = {
     };
     assert.equal(swings(without('frog.quake.1'), 3), 0);
     assert.equal(swings(withNode('frog.quake.1'), 2), 0);
-    near(swings(withNode('frog.quake.1'), 3), 44 * 0.6);
+    near(swings(withNode('frog.quake.1'), 3), SWING * 2 * 0.6);
   },
   'frog.quake.2': () => {
     near(stat('frog.quake.2', (a) => a.p.stats.area)[1], 1.2);
@@ -255,7 +259,7 @@ const CASES: Record<string, () => void> = {
     const a = withNode('frog.quake.5');
     const e = a.dummy(50, 0);
     a.press('primary');
-    near(lost(e), 44 + 44 * 0.6, 0.02, 'first swing slams and quakes');
+    near(lost(e), SWING * 2 * 1.6, 0.02, 'first swing slams and quakes');
   },
   'frog.frenzy.1': () => {
     const rate = (a: Arena): number => {
@@ -265,7 +269,7 @@ const CASES: Record<string, () => void> = {
       return lost(e);
     };
     const gain = rate(withNode('frog.frenzy.1')) / rate(without('frog.frenzy.1'));
-    assert.ok(gain > 1.25 && gain < 1.42, `gain ${gain}`);
+    assert.ok(gain > 1.32 && gain < 1.52, `gain ${gain}`);
     const a = withNode('frog.frenzy.1');
     a.dummy(50, 0);
     attackOnce(a, 0.1);
@@ -281,8 +285,8 @@ const CASES: Record<string, () => void> = {
       a.press('primary');
       return lost(e);
     };
-    near(hit(false), 22 * 1.08);
-    near(hit(true), 22 * 1.08 * 1.2);
+    near(hit(false), SWING * 1.08);
+    near(hit(true), SWING * 1.08 * 1.2);
   },
   'frog.frenzy.3': () => {
     const a = withNode('frog.frenzy.3');
@@ -309,7 +313,7 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(50, 0);
     const edge = a.dummy(100, 0);
     a.press('primary');
-    near(lost(e), 22 * 1.08 * 1.5);
+    near(lost(e), SWING * 1.08 * 1.5);
     assert.ok(lost(edge) > 0, '+40% reach');
     const hp = a.p.hp;
     damagePlayer(a.w, a.p, 20, null, 0, 0);
@@ -327,7 +331,7 @@ const CASES: Record<string, () => void> = {
     const a = withNode('frog.ironhide.2');
     const e = a.dummy(50, 0);
     damagePlayer(a.w, a.p, 15, e, e.x, e.y);
-    near(lost(e), 30);
+    near(lost(e), 60);
   },
   'frog.ironhide.3': () => {
     const a = withNode('frog.ironhide.3');
@@ -339,7 +343,7 @@ const CASES: Record<string, () => void> = {
     a.dummy(60, 0);
     a.press('secondary');
     a.seconds(0.4);
-    near(a.p.shield, a.p.stats.maxHp * 0.25);
+    near(a.p.shield, a.p.stats.maxHp * 0.18);
     a.seconds(5);
     assert.equal(a.p.shield, 0);
   },
@@ -361,7 +365,7 @@ const CASES: Record<string, () => void> = {
     damagePlayer(a.w, a.p, 9999, null, 0, 0);
     assert.equal(a.p.status, 'alive');
     assert.equal(a.p.hp, 1);
-    near(lost(e), 66);
+    near(lost(e), SWING * 3);
     a.p.iframes = 0;
     a.p.hp = 100;
     damagePlayer(a.w, a.p, 9999, null, 0, 0);
@@ -406,7 +410,7 @@ const CASES: Record<string, () => void> = {
       return lost(e);
     };
     assert.equal(boom(without('bat.shadow.3')), 0);
-    near(boom(withNode('bat.shadow.3')), 40);
+    near(boom(withNode('bat.shadow.3')), 90);
   },
   'bat.shadow.4': () => {
     const cd = (a: Arena, hp: number): number => {
@@ -495,14 +499,14 @@ const CASES: Record<string, () => void> = {
   },
   'bat.fortune.1': () => {
     const a = arena('bat', { crits: true, cards: ['bat.fortune.1'] });
-    near(a.p.stats.critChance, 0.13);
+    near(a.p.stats.critChance, 0.19);
     near(a.p.stats.luck, 1.2);
   },
   'bat.fortune.2': () => {
     const a = withNode('bat.fortune.2');
     const e = a.dummy(300, 0);
     for (let i = 0; i < 1000; i += 1) damageEnemy(a.w, e, 1, { source: 1, via, crit: true });
-    near(a.w.pickups.filter((x) => x.kind === 'xp').length, 100, 0.3);
+    near(a.w.pickups.filter((x) => x.kind === 'xp').length, 200, 0.3);
   },
   'bat.fortune.3': () => {
     const a = withNode('bat.fortune.3');
@@ -552,7 +556,7 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(0, 56);
     a.seconds(2 * Math.PI / 2.9);
     assert.equal(a.w.orbitals.filter((o) => o.kind === 'boulder').length, 2);
-    near(lost(e), 30 * 1.1 * 0.6 * 2, 0.51);
+    near(lost(e), HEAVY * 0.6 * 2, 0.51);
     assert.ok(lost(e) > 0);
   },
   'snake.gravity.4': () => {
@@ -563,8 +567,8 @@ const CASES: Record<string, () => void> = {
     const mid = a.dummy(60, 0);
     const rim = a.dummy(60, 66);
     attackOnce(a);
-    near(lost(mid), 33 * 1.6);
-    near(lost(rim), 33);
+    near(lost(mid), HEAVY * 1.6);
+    near(lost(rim), HEAVY);
   },
   'snake.gravity.5': () => {
     const a = withNode('snake.gravity.5');
@@ -578,7 +582,7 @@ const CASES: Record<string, () => void> = {
     near(hole.life, 2);
     const before = lost(e);
     a.seconds(2);
-    near(lost(e) - before, 33 * 1.5);
+    near(lost(e) - before, HEAVY * 1.5);
     assert.ok(Math.abs(e.y - CENTER) < 20, 'dragged in');
   },
   'snake.harvest.1': () => {
@@ -611,9 +615,9 @@ const CASES: Record<string, () => void> = {
       return lost(e);
     };
     const mates: ClassId[] = ['frog'];
-    near(hit(withNode('snake.harvest.3', { mates }), true), 27.5);
-    near(hit(withNode('snake.harvest.3', { mates }), false), 22);
-    near(hit(without('snake.harvest.3', { mates }), true), 22);
+    near(hit(withNode('snake.harvest.3', { mates }), true), SWING * 1.25);
+    near(hit(withNode('snake.harvest.3', { mates }), false), SWING);
+    near(hit(without('snake.harvest.3', { mates }), true), SWING);
   },
   'snake.harvest.4': () => {
     const a = withNode('snake.harvest.4');
@@ -622,7 +626,7 @@ const CASES: Record<string, () => void> = {
     assert.ok(a.w.zones.some((z) => z.kind === 'spores'));
     const e = a.dummy(60, 0);
     a.seconds(3.2);
-    near(lost(e), 30 * 0.25 * 6, 0.18);
+    near(lost(e), SLAM * 0.5 * 6, 0.18);
   },
   'snake.harvest.5': () => {
     const a = withNode('snake.harvest.5');
@@ -670,7 +674,7 @@ const CASES: Record<string, () => void> = {
     const e = a.dummy(60, 0);
     a.press('secondary');
     a.seconds(3.1);
-    near(lost(e), 30 * 0.6 * 3);
+    near(lost(e), SLAM * 0.6 * 3);
     assert.ok(e.kx > 0, 'pushed outwards');
   },
   'snake.rampart.5': () => {

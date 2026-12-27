@@ -1,7 +1,7 @@
 import { HURT_IFRAMES, PLAYER_RADIUS, TICK_DT, circleBlocked, clamp } from '@starbuds/shared';
 import type { EnemyAction, EnemyKind, ProjectileKind, ZoneKind } from '@starbuds/shared';
 
-import { damagePlayer } from '../combat';
+import { capBlow, damagePlayer } from '../combat';
 import { spawnProjectile } from '../projectiles';
 import type { Enemy, Player, Projectile, Zone } from '../types';
 import type { World } from '../world';
@@ -232,11 +232,8 @@ function blame(w: World, key: string, dealt: number): void {
   l[key] = (l[key] ?? 0) + dealt;
 }
 
-/** However late it is, nobody goes from full health to the floor in fewer than three blows. */
-const WORST_BLOW = 0.42;
-
 export function hurt(w: World, e: Enemy, p: Player, scale: number, x = e.x, y = e.y): number {
-  const dealt = damagePlayer(w, p, Math.min(e.damage * scale, p.stats.maxHp * WORST_BLOW), e, x, y);
+  const dealt = damagePlayer(w, p, capBlow(w, p, e.damage * scale), e, x, y);
   if (dealt > 0) leech(w, e, dealt);
   blame(w, e.kind, dealt);
   return dealt;

@@ -1,6 +1,6 @@
 import { PLAYER_RADIUS, TICK_DT, shotBlocked } from '@starbuds/shared';
 
-import { damageEnemy, damagePlayer } from './combat';
+import { capBlow, damageEnemy, damagePlayer } from './combat';
 import type { Projectile } from './types';
 import type { World } from './world';
 
@@ -45,7 +45,7 @@ export function stepProjectiles(w: World): void {
         const r = p.radius + PLAYER_RADIUS * 0.8; // a little mercy
         if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 > r * r) continue;
         p.hitIds.push(player.id);
-        damagePlayer(w, player, p.damage, owner, p.x, p.y);
+        damagePlayer(w, player, capBlow(w, player, p.damage), owner, p.x, p.y);
         p.onHit?.(w, p, player);
         if (p.pierce-- <= 0) {
           end(w, p);

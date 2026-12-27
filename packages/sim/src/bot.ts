@@ -18,6 +18,8 @@ export interface BotSkill {
   aimError: number;
   /** Ticks between changes of mind about where to walk. */
   tempo: number;
+  /** Take cards at random: how card strength is measured without the bot's own taste in the way. */
+  randomDraft?: boolean;
 }
 
 export const BOT_SKILL: Record<'novice' | 'decent' | 'expert', BotSkill> = {
@@ -27,7 +29,7 @@ export const BOT_SKILL: Record<'novice' | 'decent' | 'expert', BotSkill> = {
 };
 
 /** [distance it likes to fight at, furthest it will attack from] */
-const STANCE: Record<ClassId, readonly [number, number]> = { hen: [165, 270], frog: [38, 62], bat: [85, 130], snake: [130, 215] };
+const STANCE: Record<ClassId, readonly [number, number]> = { hen: [225, 345], frog: [38, 62], bat: [110, 145], snake: [135, 225] };
 
 interface Mind {
   levelVersion: number;
@@ -82,7 +84,7 @@ export function botInput(w: World, playerId: number, skill: BotSkill = BOT_SKILL
   const p = w.player(playerId);
   if (!p) return input;
   const m = mindFor(w, playerId);
-  botDraft(w, playerId);
+  botDraft(w, playerId, skill.randomDraft);
   if (p.status !== 'alive') return input;
 
   const threats = noticed(w, p, skill);
@@ -121,7 +123,7 @@ function cardValue(w: World, p: Player, card: DraftCard): number {
 }
 
 /** Answers an open draft after a short think. Returns true when a card was taken. */
-export function botDraft(w: World, playerId: number): boolean {
+export function botDraft(w: World, playerId: number, random = false): boolean {
   const draft = w.drafts.get(playerId);
   const p = w.player(playerId);
   if (!draft || !p) return false;
@@ -132,7 +134,7 @@ export function botDraft(w: World, playerId: number): boolean {
   let best = 0;
   let bestValue = -Infinity;
   draft.cards.forEach((card, i) => {
-    const value = cardValue(w, p, card);
+    const value = random ? noise(draft.id, w.seed + i * 7919) : cardValue(w, p, card);
     if (value <= bestValue) return;
     bestValue = value;
     best = i;

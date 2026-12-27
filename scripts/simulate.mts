@@ -1,6 +1,7 @@
 /**
  * Headless balance runs.
  *   npm run simulate -- [--runs 12] [--class hen,frog] [--night 1] [--players 1] [--skill decent] [--seed 1] [--ranks 0]
+ *   npm run simulate -- --cards --runs 150   random drafts, then every card ranked by its effect on boss fights
  */
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
@@ -12,11 +13,13 @@ import { damageLedger } from '../packages/sim/src/enemies/kit.ts';
 import { World } from '../packages/sim/src/world.ts';
 
 type Skill = keyof typeof BOT_SKILL;
-interface Job { seed: number; classId: ClassId; night: number; players: number; skill: Skill; ranks: number }
+interface Job { seed: number; classId: ClassId; night: number; players: number; skill: Skill; ranks: number; random: boolean }
+/** One boss fight: what the hero brought and how it went. */
+interface Fight { stage: number; build: string[]; dps: number; won: boolean }
 interface Result {
   classId: ClassId; seed: number; outcome: string; stage: number; seconds: number; stageSeconds: number[]; bossSeconds: number[];
   levels: number[]; dps: number[]; hurt: number[]; taken: number; hurtBy: Record<string, number>; killedBy: string; kills: number;
-  stardust: number; build: string[]; msAvg: number; msP99: number; msMax: number; peakEnemies: number;
+  stardust: number; build: string[]; fights: Fight[]; msAvg: number; msP99: number; msMax: number; peakEnemies: number;
 }
 
 const MAX_SECONDS = 1500;
@@ -31,6 +34,7 @@ function play(job: Job): Result {
   }));
   const w = new World({ seed: job.seed, night: job.night, solo: job.players === 1, players });
   const hero = w.players[0];
+  const skill = { ...BOT_SKILL[job.skill], randomDraft: job.random };
   const samples: number[] = [];
   const stageSeconds: number[] = [];
   const bossSeconds: number[] = [];
@@ -42,6 +46,16 @@ function play(job: Job): Result {
   let damageAt = 0;
   let takenAt = 0;
   let peak = 0;
+  const fights: Fight[] = [];
+  let fight: Fight | null = null;
+  let fightDamage = 0;
+  const endFight = (won: boolean): void => {
+    if (!fight) return;
+    fight.dps = (hero.totals.damage - fightDamage) / Math.max(1, w.time - bossStart);
+    fight.won = won;
+    fights.push(fight);
+    fight = null;
+  };
   const closeStage = (): void => {
     const span = Math.max(1, w.time - stageStart);
     stageSeconds.push(span);
@@ -53,25 +67,33 @@ function play(job: Job): Result {
     takenAt = hero.totals.taken;
   };
   while (!w.outcome && w.time < MAX_SECONDS) {
-    for (const p of w.players) w.setInput(p.id, botInput(w, p.id, BOT_SKILL[job.skill]));
+    for (const p of w.players) w.setInput(p.id, botInput(w, p.id, skill));
     const stage = w.stage.index;
     const t0 = performance.now();
     w.step();
     if (!w.paused) samples.push(performance.now() - t0);
     peak = Math.max(peak, w.enemies.length);
     for (const ev of w.takeEvents()) {
-      if (ev.type === 'boss-spawn') bossStart = w.time;
-      else if (ev.type === 'boss-dead') bossSeconds.push(w.time - bossStart);
+      if (ev.type === 'boss-spawn') {
+        bossStart = w.time;
+        fightDamage = hero.totals.damage;
+        fight = { stage: w.stage.index, build: [...hero.buildOrder], dps: 0, won: false };
+      }
+      else if (ev.type === 'boss-dead') {
+        bossSeconds.push(w.time - bossStart);
+        endFight(true);
+      }
     }
     if (w.stage.index !== stage) closeStage();
   }
+  endFight(false);
   closeStage();
   samples.sort((a, b) => a - b);
   return {
     classId: job.classId, seed: job.seed, outcome: w.outcome ?? 'timeout', stage: w.stage.index, seconds: w.time,
     stageSeconds, bossSeconds, levels, dps, hurt, taken: hero.totals.taken, hurtBy: damageLedger(w),
     killedBy: w.outcome === 'defeat' ? `s${w.stage.index + 1} ${w.killedBy ?? 'hazard'}${w.stage.phase === 'boss' ? ' (boss)' : ''}` : '',
-    kills: hero.totals.kills, stardust: hero.totals.stardust, build: hero.buildOrder,
+    kills: hero.totals.kills, stardust: hero.totals.stardust, build: hero.buildOrder, fights,
     msAvg: samples.reduce((a, b) => a + b, 0) / samples.length, msP99: samples[Math.floor(samples.length * 0.99)],
     msMax: samples[samples.length - 1], peakEnemies: peak
   };
@@ -108,6 +130,50 @@ function tally(rs: Result[], pick: (r: Result) => Record<string, number>): strin
   return Object.entries(all).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${show((v / total) * 100)}%`).join(', ');
 }
 
+/**
+ * Ridge regression over boss fights: log DPS and winning, against stacks of each card, inside each class and stage.
+ * Random drafts make the picks independent of how the run was going.
+ */
+function rankCards(rs: Result[]): void {
+  const rows = rs.flatMap((r) => r.fights.map((f) => ({ ...f, cell: `${r.classId}${f.stage}` })));
+  const ids = [...new Set(rows.flatMap((r) => r.build))].sort();
+  const n = ids.length;
+  const x = rows.map((r) => ids.map((id) => r.build.filter((b) => b === id).length));
+  const ys = [rows.map((r) => Math.log(Math.max(1, r.dps))), rows.map((r) => (r.won ? 1 : 0))];
+  for (const cell of new Set(rows.map((r) => r.cell))) {
+    const at = rows.flatMap((r, i) => (r.cell === cell ? [i] : []));
+    for (const y of ys) {
+      const m = mean(at.map((i) => y[i]));
+      for (const i of at) y[i] -= m;
+    }
+    for (let k = 0; k < n; k += 1) {
+      const m = mean(at.map((i) => x[i][k]));
+      for (const i of at) x[i][k] -= m;
+    }
+  }
+  // Solve (X'X + ridge) b = X'y for both outcomes by Gauss-Jordan.
+  const a = ids.map((_, i) => [
+    ...ids.map((__, j) => x.reduce((sum, row) => sum + row[i] * row[j], i === j ? 4 : 0)),
+    ...ys.map((y) => x.reduce((sum, row, k) => sum + row[i] * y[k], 0))
+  ]);
+  for (let c = 0; c < n; c += 1) {
+    const pivot = a[c][c];
+    for (let j = c; j < n + 2; j += 1) a[c][j] /= pivot;
+    for (let i = 0; i < n; i += 1) {
+      const f = a[i][c];
+      if (i === c || f === 0) continue;
+      for (let j = c; j < n + 2; j += 1) a[i][j] -= f * a[c][j];
+    }
+  }
+  const table = ids.map((card, i) => ({
+    card, seen: rows.filter((r) => r.build.includes(card)).length, 'dps %': Math.round((Math.exp(a[i][n]) - 1) * 100),
+    'boss win pts': Math.round(a[i][n + 1] * 100)
+  }));
+  table.sort((p, q) => p['dps %'] + 1.5 * p['boss win pts'] - q['dps %'] - 1.5 * q['boss win pts']);
+  console.log(`cards, weakest first (${rows.length} boss fights)`);
+  console.table(table);
+}
+
 async function main(): Promise<void> {
   const runs = Number(option('runs', '12'));
   const classes = option('class', CLASS_IDS.join(',')).split(',') as ClassId[];
@@ -115,7 +181,8 @@ async function main(): Promise<void> {
   const jobs: Job[] = classes.flatMap((classId) =>
     Array.from({ length: runs }, (_, i) => ({
       seed: first + i * 101, classId, night: Number(option('night', '1')), players: Number(option('players', '1')),
-      skill: option('skill', 'decent') as Skill, ranks: Number(option('ranks', '0'))
+      skill: option('skill', 'decent') as Skill, ranks: Number(option('ranks', '0')),
+      random: process.argv.includes('--cards')
     }))
   );
   const results: Result[] = [];
@@ -142,6 +209,7 @@ async function main(): Promise<void> {
   console.table([...classes.map((c) => report(c, results.filter((r) => r.classId === c))), report('ALL', results)]);
   console.log('killed by:   ', tally(results.filter((r) => r.killedBy), (r) => ({ [r.killedBy]: 1 })) || 'nobody died');
   console.log('damage from: ', tally(results, (r) => r.hurtBy));
+  if (process.argv.includes('--cards')) rankCards(results);
   const timeouts = results.filter((r) => r.outcome === 'timeout');
   if (timeouts.length) console.log('TIMEOUTS:    ', timeouts.map((r) => `${r.classId}#${r.seed} stage ${r.stage + 1}`).join(', '));
   console.log(

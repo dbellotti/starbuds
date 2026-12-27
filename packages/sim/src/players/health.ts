@@ -68,7 +68,7 @@ export function beforePlayerHurt(w: World, p: Player, amount: number, attacker: 
   if (attacker && !attacker.dead && has(p, 'frog.ironhide.2')) {
     // Reflects the blow as thrown, so armour never blunts the thorns.
     const thrown = amount / (1 - Math.min(0.6, p.stats.armor));
-    damageEnemy(w, attacker, thrown * 2, { source: p.id, via: 'proc', crit: false, knockback: 80 });
+    damageEnemy(w, attacker, thrown * 4, { source: p.id, via: 'proc', crit: false, knockback: 80 });
   }
   const grudge = stacks(p, 'grudge');
   if (grudge > 0) {

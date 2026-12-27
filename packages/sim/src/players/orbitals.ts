@@ -76,7 +76,7 @@ function work(w: World, p: Player, o: Orbital): void {
     return;
   }
   o.mem.cd += 0.7;
-  fireBolt(w, p, o.x, o.y, Math.atan2(e.y - o.y, e.x - o.x), 0.5, true);
+  fireBolt(w, p, o.x, o.y, Math.atan2(e.y - o.y, e.x - o.x), 0.8, true);
 }
 
 /** Hard Boiled: a ready chick throws itself in front of anything about to reach the hen. */

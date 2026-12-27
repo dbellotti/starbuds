@@ -40,7 +40,7 @@ test('gravity egg drags enemies together, then bursts', () => {
   assert.ok(e.y - CENTER < 20);
   assert.equal(lost(e), 0);
   a.seconds(0.4);
-  near(lost(e), 55);
+  near(lost(e), CLASSES.hen.secondary.damage);
 });
 
 test('bullrush carries enemies and stuns them on a wall', () => {
@@ -129,7 +129,7 @@ test('second wind: solo only, once, at half health with enemies pushed away', ()
   solo.tick();
   kill(solo.w, solo.p);
   assert.equal(solo.p.status, 'alive');
-  near(solo.p.hp, 45);
+  near(solo.p.hp, CLASSES.hen.maxHp * 0.5);
   assert.ok(e.kx > 0 && solo.p.iframes > 0);
   assert.ok(solo.w.events.some((x) => x.type === 'revived'));
   solo.p.iframes = 0;
@@ -157,7 +157,7 @@ test('a teammate revives in 2.5 s; leaving undoes progress; nobody means death a
   mate.y -= 300;
   a.seconds(1.6);
   assert.equal(a.p.status, 'alive');
-  near(a.p.hp, 36);
+  near(a.p.hp, CLASSES.hen.maxHp * 0.4);
   assert.equal(mate.totals.revives, 1);
   a.p.iframes = 0;
   mate.y += 300;

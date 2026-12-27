@@ -36,12 +36,12 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   raccoon: e('raccoon', 'Bin Bandit', 46, 86, 12, 11, 5, 5, 0, 2, 'Keeps its distance and lobs junk.', 'Steals nearby XP motes and drops double.'),
   hawk: e('hawk', 'Red Hawk', 32, 160, 12, 16, 5, 5, 0, 3, 'Marks a line, then dives along it.', 'Dive leaves a wall of cutting feathers.'),
   boar: e('boar', 'Tusker', 150, 72, 18, 22, 10, 10, 1, 4, 'Long wind-up charge; stuns itself on walls.', 'Front armour: only flanks take full damage.'),
-  moth: e('moth', 'Lantern Moth', 26, 95, 11, 24, 4, 4, 1, 4, 'Drifts close, glows, explodes.', 'Explosion leaves a gravity well.'),
+  moth: e('moth', 'Lantern Moth', 58, 104, 11, 24, 4, 4, 1, 4, 'Drifts close, glows, explodes.', 'Explosion leaves a gravity well.'),
   owl: e('owl', 'Hollow Owl', 60, 80, 13, 10, 8, 8, 1, 5, 'Tethers allies with shields; screeches a cone.', 'Revives one fallen enemy every 8 s.'),
   husk: e('husk', 'Scarecrow Husk', 110, 40, 15, 13, 9, 9, 2, 6, 'Plants itself and fires rotating volleys.', 'Teleports when players come close.'),
-  howler: e('howler', 'Old Howler', 1500, 92, 30, 20, 120, 0, 0, 0, 'Pounces, howls up crow packs, runs crescent slashes.', 'Below 50%: splits into three phantoms, one real.'),
-  harvester: e('harvester', 'The Harvester', 3000, 66, 40, 26, 200, 0, 1, 0, 'Possessed combine. Mowing charges, blade rings, hay-bale bombs.', 'Below 50%: leaves burning rows and charges twice.'),
-  heart: e('heart', 'The Heart', 5200, 0, 46, 24, 400, 0, 2, 0, 'The meteor core. Spiral barrages, sweeping beams, gravity pulses, awakened adds.', 'At 66% and 33%: shell breaks, pattern set changes.')
+  howler: e('howler', 'Old Howler', 7800, 92, 30, 19, 120, 0, 0, 0, 'Pounces, howls up crow packs, runs crescent slashes.', 'Below 50%: splits into three phantoms, one real.'),
+  harvester: e('harvester', 'The Harvester', 28500, 66, 40, 38, 200, 0, 1, 0, 'Possessed combine. Mowing charges, blade rings, hay-bale bombs.', 'Below 50%: leaves burning rows and charges twice.'),
+  heart: e('heart', 'The Heart', 72000, 0, 46, 43, 400, 0, 2, 0, 'The meteor core. Spiral barrages, sweeping beams, gravity pulses, awakened adds.', 'At 66% and 33%: shell breaks, pattern set changes.')
 };
 
 export const AFFIXES: Record<AffixId, { name: string; description: string }> = {

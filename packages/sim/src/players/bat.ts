@@ -77,7 +77,7 @@ export function batDash(w: World, p: Player): void {
     onEnd: (world, z) => {
       if (!has(p, 'bat.shadow.3')) return;
       world.fx('explosion', z.x, z.y, r, p.id);
-      blast(world, p, z.x, z.y, r, DEF.primary.damage * 4 * power(p), 'proc', { knockback: 160 });
+      blast(world, p, z.x, z.y, r, DEF.primary.damage * 9 * power(p), 'proc', { knockback: 160 });
     }
   });
 }

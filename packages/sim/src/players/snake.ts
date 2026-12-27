@@ -80,7 +80,7 @@ function sprout(w: World, p: Player, x: number, y: number): void {
   for (const z of w.zones) if (z.kind === 'spores' && z.owner === p.id && !z.dead) count += 1;
   if (count >= MAX_SPORES) return;
   const r = 52 * area(p);
-  const damage = DEF.primary.damage * 0.25 * power(p);
+  const damage = DEF.primary.damage * 0.5 * power(p);
   spawnZone(w, {
     kind: 'spores', hostile: false, owner: p.id, x, y, radius: r, life: 3, tickEvery: 0.5,
     onTick: (world) => blast(world, p, x, y, r, damage, 'dot')

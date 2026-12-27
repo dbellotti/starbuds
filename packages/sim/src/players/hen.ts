@@ -25,7 +25,7 @@ export function fireBolt(w: World, p: Player, x: number, y: number, angle: numbe
     x: x + Math.cos(angle) * 12, y: y + Math.sin(angle) * 12,
     vx: Math.cos(angle) * BOLT_SPEED, vy: Math.sin(angle) * BOLT_SPEED,
     radius: thunder ? 11 : chick ? 5 : 7, damage: base * (thunder ? 3 : 1), ttl: 0.85, z: 12,
-    pierce: copies ? p.stats.pierce : 0, knockback: thunder ? 150 : 55,
+    pierce: copies ? p.stats.pierce : 0, knockback: thunder ? 150 : 75,
     via: chick ? 'proc' : 'primary', crit: copies ? undefined : false,
     onHit: (world, shot, target) => boltHit(world, p, shot, target as Enemy, thunder, chick)
   });
@@ -50,7 +50,7 @@ function boltHit(w: World, p: Player, shot: Projectile, target: Enemy, thunder: 
     if (!next) break;
     seen.push(next.id);
     w.fx('arc', from.x, from.y, 0, p.id, next.x, next.y);
-    damageEnemy(w, next, shot.damage * 0.4, { source: p.id, via: 'proc' });
+    damageEnemy(w, next, shot.damage * 0.6, { source: p.id, via: 'proc' });
     from = next;
   }
 }

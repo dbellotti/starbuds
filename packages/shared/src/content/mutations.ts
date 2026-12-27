@@ -35,7 +35,7 @@ const defs: MutationDef[] = [
   { id: 'satellite', name: 'Satellite', description: 'A shard orbits you, dealing 20 damage on contact', rarity: 'rare', maxStacks: 4 },
   { id: 'grudge', name: 'Grudge', description: 'When hurt, release a nova for 60 damage', rarity: 'rare', maxStacks: 3 },
   { id: 'echo', name: 'Echo Chamber', description: '20% chance for your secondary to cast twice', rarity: 'epic', maxStacks: 3 },
-  { id: 'time-debt', name: 'Time Debt', description: 'Every 20 s, enemies and their shots near you slow by 60% for 3 s', rarity: 'epic', maxStacks: 2 },
+  { id: 'time-debt', name: 'Time Debt', description: 'Every 14 s, enemies and their shots near you slow by 60% for 3 s', rarity: 'epic', maxStacks: 2 },
   { id: 'chain-mind', name: 'Hive Mind', description: 'Your hits share 25% of their damage with 3 other enemies nearby', rarity: 'epic', maxStacks: 2 },
   { id: 'second-meteor', name: 'Second Meteor', description: 'Every 10 s a meteor falls on the nearest enemy for 180 damage', rarity: 'epic', maxStacks: 3 },
   { id: 'overmind', name: 'Overmind', description: '+15% to damage, attack speed, area and recharge', rarity: 'epic', maxStacks: 2, mods: { damage: 0.15, attackSpeed: 0.15, area: 0.15, cooldown: 0.15 } }
