@@ -55,6 +55,11 @@ export class Motion {
   ghostHp = 1;
   sinceHurt = 99;
   sinceAttack = 99;
+  /** Hitstop: seconds this body stays frozen where it was struck, then how far behind the truth that left it. */
+  hold = 0;
+  sinceHold = 99;
+  slipX = 0;
+  slipZ = 0;
   phase = 0;
   awakened = false;
   elite = false;
@@ -84,7 +89,8 @@ export class Motion {
     this.lift = this.prevSpeed = this.reviving = 0;
     this.action = 'none';
     this.dissolve = this.hp = this.ghostHp = this.shadow = 1;
-    this.sinceHurt = this.sinceAttack = 99;
+    this.sinceHurt = this.sinceAttack = this.sinceHold = 99;
+    this.hold = this.slipX = this.slipZ = 0;
     this.gone = this.awakened = this.elite = this.comboKnown = false;
     this.altitude = 1;
     this.spin = this.shed = 0;

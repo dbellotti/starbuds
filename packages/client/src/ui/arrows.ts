@@ -1,12 +1,12 @@
 import { VIEW_HEIGHT } from '@starbuds/shared';
 import type { ClassId, PlayerSnap, Snapshot } from '@starbuds/shared';
 
-import { bind, bindShow, gem, h, pointer } from './dom';
+import { bind, bindClass, bindShow, gem, h, pointer } from './dom';
 
 /** Screen margins the arrows keep to, as fractions of the 80x45 rem reference frame. */
 const INSET_X = 3;
 const INSET_TOP = 6.5;
-const INSET_BOTTOM = 8.5;
+const INSET_BOTTOM = 11.5;
 const KINDS = ['shard', 'shard', 'shard', 'boss', 'rift', 'friend', 'friend', 'friend'] as const;
 
 interface Arrow {
@@ -14,6 +14,7 @@ interface Arrow {
   place: (value: string) => void;
   turn: (value: string) => void;
   gem: (value: ClassId) => void;
+  near: (on: boolean) => void;
 }
 
 /** Points at things that matter and are off screen. Assumes the camera keeps the local player near the centre. */
@@ -23,6 +24,7 @@ export class Arrows {
   private halfW = 640;
   private halfH = 360;
   private rem = 16;
+  private nearest = -1;
 
   constructor() {
     this.arrows = KINDS.map((kind) => {
@@ -35,7 +37,8 @@ export class Arrows {
         show,
         place: bind((v: string) => (el.style.transform = v)),
         turn: bind((v: string) => (tip.style.transform = v)),
-        gem: bind((v: ClassId) => (el.dataset.gem = v))
+        gem: bind((v: ClassId) => (el.dataset.gem = v)),
+        near: bindClass(el, 'is-near')
       };
     });
   }
@@ -48,7 +51,19 @@ export class Arrows {
 
   update(s: Snapshot, me: PlayerSnap, classOf: (id: number) => ClassId): void {
     const hunting = s.stage.phase === 'hunt' || s.stage.phase === 'boss';
+    // Three equal arrows are three questions. The nearest shard is the answer.
+    let nearest = -1;
+    let best = Infinity;
     for (let i = 0; i < 3; i += 1) {
+      const shard = s.stage.shards[i];
+      const d = shard && !shard.done ? Math.hypot(shard.x - me.x, shard.y - me.y) - (i === this.nearest ? 150 : 0) : Infinity;
+      if (d >= best) continue;
+      best = d;
+      nearest = i;
+    }
+    this.nearest = nearest;
+    for (let i = 0; i < 3; i += 1) {
+      this.arrows[i].near(i === nearest);
       const shard = s.stage.shards[i];
       if (shard && hunting && !shard.done && s.stage.phase === 'hunt') this.point(i, me, shard.x, shard.y);
       else this.arrows[i].show(false);

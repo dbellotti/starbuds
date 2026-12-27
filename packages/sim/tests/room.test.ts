@@ -381,3 +381,17 @@ test('a replaced tab can no longer act for the seat', () => {
   room.receive(fresh.id, { type: 'abandon' }, clock, fresh);
   assert.equal(room.world, null);
 });
+
+test('a player whose line dropped does not hold the others at the rift', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  const w = room.world;
+  assert.ok(w);
+  w.stage.phase = 'cleared';
+  w.stage.rift = { x: w.level.bossArena.x, y: w.level.bossArena.y, progress: 0 };
+  room.disconnect(b.id, b, false, clock);
+  const hero = w.player(a.id);
+  assert.ok(hero);
+  Object.assign(hero, w.stage.rift);
+  run(room, 90);
+  assert.equal(room.world?.stage.index, 1);
+});

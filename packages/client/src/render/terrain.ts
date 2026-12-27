@@ -138,6 +138,15 @@ class Ground {
     }
     return [x, y, z];
   }
+
+  /** Within a stride of a pool. */
+  nearWater(x: number, z: number): boolean {
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI) / 4;
+      if (this.tile(Math.floor((x + Math.cos(a) * 11) / TILE_SIZE), Math.floor((z + Math.sin(a) * 11) / TILE_SIZE)) === Tile.water) return true;
+    }
+    return false;
+  }
 }
 
 function groundPaint(g: Ground, x: number, z: number, p: Palette): Paint {
@@ -148,7 +157,7 @@ function groundPaint(g: Ground, x: number, z: number, p: Palette): Paint {
   const wx = x + (smooth(x * 0.05, z * 0.05, 5) - 0.5) * 26;
   const wz = z + (smooth(x * 0.05, z * 0.05, 6) - 0.5) * 26;
   const t = g.tile(Math.floor(wx / TILE_SIZE), Math.floor(wz / TILE_SIZE));
-  if (g.level.biome === 'crater') return strata(g, x, z, p, t);
+  if (g.level.biome === 'crater') return g.nearWater(x, z) ? p.shore : strata(g, x, z, p, t);
   if (t === Tile.path) return p.path;
   if (t === Tile.tall) return p.tall;
   return smooth(x * 0.011, z * 0.011, 7) > 0.6 ? p.patch : p.ground;
@@ -175,7 +184,7 @@ function drawGround(f: Facets, g: Ground, p: Palette, tx: number, ty: number): v
   f.cast = false;
   f.vary = wet ? 0.5 : 0.42;
   f.shimmer = wet ? 1 : 0;
-  f.glow = wet ? (g.level.biome === 'crater' ? 0.95 : 0.25) : 0;
+  f.glow = wet ? (g.level.biome === 'crater' ? 0.5 : 0.25) : 0;
   for (let cy = ty * 2; cy < ty * 2 + 2; cy += step) {
     for (let cx = tx * 2; cx < tx * 2 + 2; cx += step) {
       const a = g.vertex(cx, cy);

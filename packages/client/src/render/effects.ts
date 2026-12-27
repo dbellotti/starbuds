@@ -1,4 +1,4 @@
-import type { FxKind, GameEvent } from '@starbuds/shared';
+import { SHARD_RADIUS, type FxKind, type GameEvent } from '@starbuds/shared';
 
 import { Shape } from './decals';
 import { GOLD, HEAL, HOSTILE, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
@@ -35,12 +35,14 @@ const LIVE = 112;
 const FX_PER_FRAME = 32;
 const FX_PER_KIND = 8;
 const HITS_PER_FRAME = 64;
-const NUMBERS_PER_SECOND = 80;
-const NUMBER_BURST = 18;
+const NUMBERS_PER_SECOND = 40;
+const NUMBER_BURST = 12;
+/** One body shows its running total this often, however many times it is hit. */
+const TALLY_SECONDS = 0.28;
 const SPARKS_PER_FRAME = 130;
 
 const LIFE: Partial<Record<Style, number>> = {
-  arc: 0.17, thunder: 0.32, 'meteor-impact': 0.75, slam: 0.6, spear: 0.16, claw: 0.24, dive: 0.4, 'clone-strike': 0.24,
+  arc: 0.17, thunder: 0.26, 'meteor-impact': 0.75, slam: 0.6, spear: 0.16, claw: 0.24, dive: 0.4, 'clone-strike': 0.24,
   shockwave: 0.4, nova: 0.5, explosion: 0.42, howl: 0.8, blink: 0.35, collapse: 0.5, summon: 0.7, 'boulder-impact': 0.45,
   'stone-ring': 0.4, 'ward-break': 0.4, taunt: 0.55, reflect: 0.22, 'egg-burst': 0.4, feathers: 0.3, 'bolt-hit': 0.16,
   pillar: 0.8, ping: 3, star: 0.5, heal: 0.6, puff: 0.35, ring: 0.4
@@ -54,6 +56,17 @@ interface Hit {
   crit: boolean;
   mine: boolean;
   source: number;
+}
+
+/** Damage dealt to one body and not yet shown. */
+interface Tally {
+  x: number;
+  y: number;
+  amount: number;
+  crit: boolean;
+  mine: boolean;
+  source: number;
+  wait: number;
 }
 
 export interface Kick {
@@ -71,7 +84,12 @@ export class Effects {
   private readonly hits: Hit[] = Array.from({ length: HITS_PER_FRAME }, () => ({
     target: 0, x: 0, y: 0, amount: 0, crit: false, mine: false, source: 0
   }));
+  private readonly tallies = new Map<number, Tally>();
   private readonly perKind = new Map<FxKind, number>();
+  /** Life steal arrives in crumbs; show it as a sum. */
+  private healed = 0;
+  private healWait = 0;
+  private localId = 0;
   private numberBudget = NUMBER_BURST;
   private sparkBudget = SPARKS_PER_FRAME;
 
@@ -85,9 +103,11 @@ export class Effects {
 
   clear(): void {
     for (const f of this.live) f.life = 0;
+    this.tallies.clear();
   }
 
   handle(events: GameEvent[], localId: number): void {
+    this.localId = localId;
     this.sparkBudget = SPARKS_PER_FRAME;
     this.perKind.clear();
     this.mergeHits(events, localId);
@@ -139,14 +159,42 @@ export class Effects {
           this.kick.punch(0.012);
           punched = true;
         }
-        if (!this.showNumbers || this.numberBudget < 1 || h.amount < 1) continue;
-        this.numberBudget -= 1;
-        const size = (h.crit ? 14 : 10) + Math.min(9, Math.log2(1 + h.amount / 20) * 1.7);
-        this.numbers.pop(
-          h.x + rand(-6, 6), 30, h.y, Math.round(h.amount), h.crit ? GOLD : h.mine ? WHITE : c,
-          h.mine ? size : size * 0.72, h.crit ? 0.95 : 0.65
-        );
+        if (this.showNumbers) this.tally(h);
       }
+    }
+  }
+
+  private tally(h: Hit): void {
+    let t = this.tallies.get(h.target);
+    if (!t) this.tallies.set(h.target, (t = { x: 0, y: 0, amount: 0, crit: false, mine: false, source: 0, wait: 0 }));
+    t.x = h.x;
+    t.y = h.y;
+    t.amount += h.amount;
+    t.crit ||= h.crit;
+    t.mine ||= h.mine;
+    t.source = h.source;
+  }
+
+  /** What cannot be shown yet keeps adding up, so the totals stay honest. */
+  private showTallies(dt: number): void {
+    for (const [target, t] of this.tallies) {
+      t.wait -= dt;
+      if (t.wait > 0) continue;
+      if (t.amount < 1) {
+        this.tallies.delete(target);
+        continue;
+      }
+      // A friend's numbers give way to yours.
+      if (this.numberBudget < (t.mine ? 1 : NUMBER_BURST / 2)) continue;
+      this.numberBudget -= 1;
+      const size = (t.crit ? 11.5 : 8.5) + Math.min(4, Math.log2(1 + t.amount / 25) * 0.9);
+      this.numbers.pop(
+        t.x + rand(-13, 13), 28 + rand(0, 14), t.y, Math.round(t.amount), t.crit ? GOLD : t.mine ? WHITE : this.colorOf(t.source),
+        t.mine ? size : size * 0.75, t.crit ? 0.85 : 0.6
+      );
+      t.amount = 0;
+      t.crit = t.mine = false;
+      t.wait = TALLY_SECONDS;
     }
   }
 
@@ -264,14 +312,14 @@ export class Effects {
         if (!mine) return;
         kick.trauma(Math.min(0.55, 0.26 + e.amount / 90));
         this.spawn('ring', at.x, at.y, 34, HURT, at.x, at.y, 0.28);
-        if (this.showNumbers) this.numbers.pop(at.x, 40, at.y, Math.max(1, Math.round(e.amount)), HURT, 16, 0.9, '-');
+        if (this.showNumbers) this.numbers.pop(at.x, 58, at.y, Math.max(1, Math.round(e.amount)), HURT, 14, 0.9, '-');
         return;
       }
       case 'heal': {
         const at = this.whereIs(e.player);
         if (!at || e.amount < 1) return;
         this.burst(Mote.spark, at.x, 8, at.y, 6, 40, HEAL, 2.8, 0.8, -60, 1.4);
-        if (this.showNumbers && this.numberBudget > 3) this.numbers.pop(at.x, 42, at.y, Math.round(e.amount), HEAL, 12, 0.8, '+');
+        if (e.player === localId) this.healed += e.amount;
         return;
       }
       case 'kill': {
@@ -358,8 +406,29 @@ export class Effects {
     this.kick.punch(0.05);
   }
 
+  shardWakes(x: number, y: number): void {
+    this.spawn('ring', x, y, SHARD_RADIUS * 1.6, ICE, x, y, 0.5, 2);
+    this.spawn('pillar', x, y, 26, ICE, x, y, 0.8);
+    this.burst(Mote.spark, x, 20, y, 18, 170, ICE, 3, 0.7, -60, 1.6);
+    this.kick.trauma(0.25);
+  }
+
+  bossWakes(x: number, y: number): void {
+    this.spawn('pillar', x, y, 70, HOSTILE, x, y, 1.8);
+    for (let i = 0; i < 3; i += 1) this.spawn('ring', x, y, 160 + i * 130, HOSTILE, x, y, 0.6 + i * 0.25, 2.4);
+    this.burst(Mote.chip, x, 14, y, 30, 300, HOSTILE, 5, 1.1, 340, 1.5);
+  }
+
   update(dt: number): void {
     this.numberBudget = Math.min(NUMBER_BURST, this.numberBudget + dt * NUMBERS_PER_SECOND);
+    this.showTallies(dt);
+    this.healWait -= dt;
+    if (this.healed >= 1 && this.healWait <= 0) {
+      const at = this.whereIs(this.localId);
+      if (at && this.showNumbers) this.numbers.pop(at.x + 20, 44, at.y, Math.round(this.healed), HEAL, 10, 0.8, '+');
+      this.healed = 0;
+      this.healWait = 0.7;
+    }
     for (const f of this.live) {
       if (f.t >= f.life) continue;
       f.t += dt;
@@ -404,7 +473,7 @@ export class Effects {
         this.flash(f, k, 60, f.c, 0.6);
         break;
       case 'thunder':
-        lightning(b, f.x + 40, 330, f.y - 60, f.x, 0, f.y, f.c, 6 * out + 0.5, Math.min(1, out * 1.6), f.seed);
+        lightning(b, f.x + 40, 330, f.y - 60, f.x, 0, f.y, f.c, 3.6 * out + 0.5, Math.min(0.9, out * 1.2), f.seed);
         this.wave(f, k, 1, 1);
         decals.round(Shape.crack, f.x, f.y, f.r * 0.8, f.c, out, 0, 0, f.seed);
         this.flash(f, k, f.r * 3.2, f.c, 1.3);

@@ -21,6 +21,10 @@ class Input implements InputSource {
   private aimY = 0;
   private aimReach = 160;
 
+  get aiming(): boolean {
+    return this.device === 'gamepad' ? this.pad.aim.x !== 0 || this.pad.aim.y !== 0 : this.kbm.pointing;
+  }
+
   constructor(canvas: HTMLCanvasElement) {
     const playing = (): boolean => this.enabled;
     const fire = (action: InputAction): void => {

@@ -116,6 +116,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const perfText = h('div', 'perf', '');
   const setPerf = bindText(perfText);
   const showPerf = bindShow(perfText);
+  const ouch = h('div', 'ouch');
   const danger = h('div', 'danger');
   const showDanger = bindShow(danger);
 
@@ -145,7 +146,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const arrows = new Arrows();
   const tips = new Tips();
   const el = h(
-    'section', 'hud', danger, arrows.el, top, partyBox, perfText, strip,
+    'section', 'hud', ouch, danger, arrows.el, top, partyBox, perfText, strip,
     h('div', 'hud-bottom', tips.el, draftRow, vitals), h('div', 'xp', xpFill), stageCard, fallen
   );
 
@@ -371,7 +372,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       for (const e of events) {
         switch (e.type) {
           case 'hurt':
-            if (e.player === localId) tipState.hurt = true;
+            if (e.player !== localId) break;
+            tipState.hurt = true;
+            ouch.animate(
+              [{ opacity: (ctx.settings.reducedFlashing ? 0.15 : 0.35) + Math.min(0.3, e.amount / 90) }, { opacity: 0 }],
+              { duration: 380, easing: 'ease-out' }
+            );
             break;
           case 'shard-done': {
             announce('Shard absorbed', 'good');

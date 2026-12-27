@@ -238,6 +238,11 @@ export class Room {
         const player = world.player(seat.id);
         if (player) player.iframes = Math.max(player.iframes, 0.1);
       }
+      // The rift waits for everybody standing. Someone whose line is dead is carried in, or the others would sit there for a minute.
+      if (!seat.link && world.stage.rift) {
+        const player = world.player(seat.id);
+        if (player) Object.assign(player, { x: world.stage.rift.x, y: world.stage.rift.y });
+      }
     }
     world.step();
 

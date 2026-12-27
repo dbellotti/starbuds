@@ -12,7 +12,7 @@ import { applyPalette, createShadowMaterial, createStaticMaterial, shared } from
 import { CLASS_RGB, METEOR, PALETTES, rgb, type Rgb } from './palette';
 import { Numbers, Particles } from './particles';
 import { ProjectileArt } from './projectiles';
-import { drawAmbience, drawHeroGround, drawOrbitals, drawPickups, drawStage } from './scenery';
+import { drawAmbience, drawHeroGround, drawLocalRing, drawOrbitals, drawPickups, drawStage } from './scenery';
 import { Shapes } from './shapes';
 import type { Brush } from './stage';
 import { buildWorld, emptyWorld, type WorldMeshes } from './terrain';
@@ -192,8 +192,11 @@ class WorldRenderer implements GameRenderer {
     this.effects.handle(events, localId);
     for (const e of events) {
       this.creatures?.handleEvent(e);
-      const shard = e.type === 'shard-done' ? this.last?.snapshot.stage.shards[e.index] : undefined;
-      if (shard) this.effects.shardDone(shard.x, shard.y);
+      if (e.type === 'boss-spawn' && this.level) this.effects.bossWakes(this.level.bossArena.x, this.level.bossArena.y);
+      if (e.type !== 'shard-done' && e.type !== 'shard-start') continue;
+      const shard = this.last?.snapshot.stage.shards[e.index];
+      if (shard && e.type === 'shard-done') this.effects.shardDone(shard.x, shard.y);
+      else if (shard) this.effects.shardWakes(shard.x, shard.y);
     }
   }
 
@@ -224,11 +227,12 @@ class WorldRenderer implements GameRenderer {
       drawAmbience(b, this.world, this.rig.focus.x, this.rig.focus.z, PALETTES[this.level.biome].mote);
     }
     drawHeroGround(b, snapshot.players, this.colorOf, localId);
-    drawStage(b, snapshot.stage);
+    drawStage(b, snapshot.stage, snapshot.enemies);
     drawPickups(b, snapshot.pickups);
     drawOrbitals(b, snapshot.orbitals, snapshot.players, this.colorOf);
     this.effects.update(b.dt);
     drawZones(b, snapshot.zones, this.colorOf);
+    drawLocalRing(b, snapshot.players, this.colorOf, localId);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
     this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera);

@@ -71,6 +71,9 @@ class Ui implements GameUi {
     window.addEventListener('pointermove', () => this.setDevice('kbm', false), { passive: true });
     window.addEventListener('pointerdown', () => this.setDevice('kbm', false), { passive: true });
     window.addEventListener('resize', () => this.resize());
+    window.addEventListener('blur', () => this.away());
+    window.addEventListener('gamepaddisconnected', () => this.away());
+    document.addEventListener('visibilitychange', () => document.hidden && this.away());
     this.switchTo('title');
     this.resize();
   }
@@ -201,6 +204,11 @@ class Ui implements GameUi {
   }
 
   /* ---------- Internals ---------- */
+
+  /** Alone, nothing should bite you while you look elsewhere. */
+  private away(): void {
+    if (this.view === 'playing' && this.ctx.room?.solo && this.stack.length === 0 && !this.soloDraft) this.open('pause');
+  }
 
   private get soloDraft(): boolean {
     return this.ctx.room?.solo === true && this.draft?.open === true;

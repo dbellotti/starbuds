@@ -61,6 +61,10 @@ const AFFIX_COLORS: Record<AffixId, THREE.Color> = {
 };
 const HOSTILE = new THREE.Color(HOSTILE_COLOR);
 const FROST = new THREE.Color(0x8fd2ff);
+const OUCH = new THREE.Color(0xff2a3c);
+const HOLD_EVERY = 0.3;
+/** Further than any knockback carries a body in one hold: it blinked or was moved. */
+const MAX_SLIP = 24;
 const BLOOD = new THREE.Color(0xa01228);
 const WARD = new THREE.Color(0xb9d6ff);
 const WHITE = new THREE.Color(0xffffff);
@@ -206,6 +210,11 @@ export class Creatures {
         m.flash = Math.max(m.flash, e.crit ? 1 : 0.7);
         m.sinceHurt = 0;
         m.punch.kick(e.crit ? -9 : -5);
+        // A tick of damage every frame must not glue anyone to the floor.
+        if (m.sinceHold > HOLD_EVERY) {
+          m.hold = e.crit ? 0.08 : 0.045;
+          m.sinceHold = 0;
+        }
         return;
       }
       case 'hurt': {
@@ -443,10 +452,12 @@ export class Creatures {
     const o = cast.batch.add(p.x, m.lift, p.y, -m.yaw, 1);
     if (o < 0) return;
     const d = cast.batch.data;
-    d[o + 1] = m.flash * 0.85;
+    // Enemies flash white when struck; a hero flashes red, so the two are never confused.
+    d[o + 1] = m.flash * 0.25;
     d[o + 2] = smooth(m.dissolve);
     d[o + 3] = 0;
-    this.tint(d, o, p.shield > 0 ? WARD : WHITE, p.shield > 0 ? 0.22 : p.status === 'downed' ? 0.0 : 0);
+    if (m.flash > 0) this.tint(d, o, OUCH, Math.min(1, m.flash * 1.2) * 0.8);
+    else this.tint(d, o, p.shield > 0 ? WARD : WHITE, p.shield > 0 ? 0.22 : 0);
     d[o + 8] = colour.r;
     d[o + 9] = colour.g;
     d[o + 10] = colour.b;
@@ -469,6 +480,7 @@ export class Creatures {
     const m = this.motion(this.enemies, e.id, e.x, e.y, e.aim);
     const def = ENEMIES[e.kind];
     const boss = BOSSES.has(e.kind);
+    if (!boss) dt = this.hitstop(e, m, dt);
     const speed = Math.hypot(e.vx, e.vy);
     const heading = e.action === 'move' && speed > 12 && e.kind !== 'raccoon' && e.kind !== 'owl' ? Math.atan2(e.vy, e.vx) : e.aim;
     const rate = e.action === 'stunned' ? 0 : boss ? 6 : e.action === 'windup' || e.action === 'attack' ? 16 : 9;
@@ -531,6 +543,25 @@ export class Creatures {
       const top = (cast.batch.rig.height + 9) * e.scale + m.lift;
       this.bars.add(this.anchorX(e.x, top), top, this.anchorZ(e.y, top), 13 * e.scale, e.hp, e.shield, m.ghostHp);
     }
+  }
+
+  /** Freezes a struck body for a few frames, then lets it catch up with its knockback. Returns the time that passes for it. */
+  private hitstop(e: EnemySnap, m: Motion, dt: number): number {
+    m.sinceHold += dt;
+    const held = m.hold > 0;
+    if (held) {
+      m.hold -= dt;
+      m.slipX = m.x - e.x;
+      m.slipZ = m.z - e.y;
+      if (Math.abs(m.slipX) + Math.abs(m.slipZ) > MAX_SLIP) m.slipX = m.slipZ = m.hold = 0;
+    } else {
+      const k = Math.exp(-28 * dt);
+      m.slipX *= k;
+      m.slipZ *= k;
+    }
+    e.x += m.slipX;
+    e.y += m.slipZ;
+    return held ? dt * 0.1 : dt;
   }
 
   /** One small readable extra per affix, on top of the crown. */

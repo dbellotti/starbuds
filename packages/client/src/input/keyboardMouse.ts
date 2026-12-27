@@ -5,7 +5,9 @@ export type Held = 'up' | 'down' | 'left' | 'right' | 'primary' | 'secondary' | 
 /** `code` values are physical positions, so WASD stays WASD-shaped on every keyboard layout. */
 const HOLD: Partial<Record<string, Held>> = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right',
-  ArrowRight: 'right', Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'ultimate', KeyR: 'ultimate'
+  ArrowRight: 'right', Space: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyE: 'ultimate', KeyR: 'ultimate',
+  // No mouse needed: the aim finds the nearest enemy by itself (assist.ts).
+  KeyJ: 'primary', KeyK: 'secondary', KeyL: 'ultimate'
 };
 const PLAY: Partial<Record<string, InputAction>> = {
   Escape: 'pause', KeyP: 'pause', Tab: 'build', KeyQ: 'ping', Digit1: 'card1', Digit2: 'card2', Digit3: 'card3',
@@ -17,6 +19,10 @@ const MENU: Partial<Record<string, InputAction>> = {
   Space: 'nav-accept'
 };
 const BUTTONS: Partial<Record<number, Held>> = { 0: 'primary', 2: 'secondary' };
+
+const POINTING_MS = 2500;
+/** Someone who fights with the mouse keeps the aim even while it rests. */
+const CLICKING_MS = 20_000;
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.matches('input:not([type=range]):not([type=checkbox]), textarea, select') || t.isContentEditable);
@@ -32,6 +38,8 @@ export class KeyboardMouse {
   private readonly keys = new Map<string, Held>();
   /** Pressed since the last read, even if already released. */
   private readonly tapped = new Set<Held>();
+  private pointedAt = -Infinity;
+  private clickedAt = -Infinity;
   private readonly off = new AbortController();
 
   constructor(
@@ -58,6 +66,13 @@ export class KeyboardMouse {
   /** Is it held now, or was it tapped since the last `endFrame`? */
   held(what: Held): boolean {
     return this.down.has(what) || this.tapped.has(what);
+  }
+
+  /** The mouse moved lately, or is what they fight with. */
+  get pointing(): boolean {
+    for (const id of this.keys.keys()) if (id.startsWith('Mouse')) return true;
+    const now = performance.now();
+    return now - this.pointedAt < POINTING_MS || now - this.clickedAt < CLICKING_MS;
   }
 
   endFrame(): void {
@@ -111,6 +126,7 @@ export class KeyboardMouse {
     const what = BUTTONS[e.button];
     // Also stops middle-click autoscroll and text selection.
     e.preventDefault();
+    this.clickedAt = performance.now();
     if (what) this.press(`Mouse${e.button}`, what);
   }
 
@@ -118,6 +134,8 @@ export class KeyboardMouse {
     const moved = Math.abs(e.clientX - this.x) + Math.abs(e.clientY - this.y);
     this.x = e.clientX;
     this.y = e.clientY;
-    if (moved > 2) this.active();
+    if (moved <= 2) return;
+    this.pointedAt = performance.now();
+    this.active();
   }
 }

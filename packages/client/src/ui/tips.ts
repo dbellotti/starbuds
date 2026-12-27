@@ -36,7 +36,7 @@ const TIPS: Tip[] = [
   { id: 'boss', text: 'Coloured ground means something is about to land there. Be elsewhere.', when: (x) => x.s.stage.phase === 'boss' },
   { id: 'move', text: '{move} to move, {aim} to aim, hold {primary} to attack.', when: (x) => x.t > 2.5 },
   { id: 'shard', text: 'Follow an arrow to a meteor shard, then stand near it until it is empty.', when: (x) => x.t > 9 && x.s.stage.phase === 'hunt', until: (x) => x.s.stage.shards.some((shard) => shard.active) },
-  { id: 'surge', text: 'It noticed. Hold this ground until the shard is done.', when: (x) => x.s.stage.shards.some((shard) => shard.active) },
+  { id: 'surge', text: 'It noticed. Hold the ring, and clear it: enemies inside slow it down.', when: (x) => x.s.stage.shards.some((shard) => shard.active) },
   { id: 'secondary', text: '{secondary} does the clever thing. Use it whenever it is ready.', when: (x) => x.t > 24 && !x.usedSecondary, until: (x) => x.usedSecondary },
   { id: 'build', text: '{build} shows everything you have become so far.', when: (x) => x.picks > 1 }
 ];

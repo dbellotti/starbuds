@@ -1,7 +1,7 @@
-import { REVIVE_RADIUS, RIFT_RADIUS, SHARD_RADIUS, type OrbitalSnap, type PickupSnap, type PlayerSnap, type StageState } from '@starbuds/shared';
+import { REVIVE_RADIUS, RIFT_RADIUS, SHARD_RADIUS, type EnemySnap, type OrbitalSnap, type PickupSnap, type PlayerSnap, type StageState } from '@starbuds/shared';
 
 import { Shape } from './decals';
-import { GOLD, HEAL, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
+import { GOLD, HEAL, HOSTILE, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
 import { rand, trickle, type Brush } from './stage';
 import type { FixedLight, WorldMeshes } from './terrain';
@@ -39,16 +39,29 @@ export function drawShard(b: Brush, x: number, y: number, life: number, active: 
   }
 }
 
-export function drawStage(b: Brush, stage: StageState): void {
+const contested: [number, number, number] = [0, 0, 0];
+
+/** 0..1: how badly the enemies standing in a ring are holding it back. The sim stops counting at eight. */
+function pressure(x: number, y: number, enemies: readonly EnemySnap[]): number {
+  let foes = 0;
+  for (const e of enemies) if (Math.hypot(e.x - x, e.y - y) < SHARD_RADIUS) foes += 1;
+  return Math.min(1, foes / 8);
+}
+
+export function drawStage(b: Brush, stage: StageState, enemies: readonly EnemySnap[]): void {
   for (const s of stage.shards) {
     drawShard(b, s.x, s.y, s.done ? 0 : 1, s.active);
     if (s.done) continue;
-    b.decals.round(Shape.dial, s.x, s.y, SHARD_RADIUS, ICE, s.active || s.progress > 0 ? 0.95 : 0.5, s.progress, 6);
+    // The ring sours and its pull weakens while enemies stand in it, so clearing it is visibly the job.
+    const held = s.active ? pressure(s.x, s.y, enemies) : 0;
+    const mix = held > 0 ? 0.35 + held * 0.65 : 0;
+    for (let i = 0; i < 3; i += 1) contested[i] = ICE[i] + (HOSTILE[i] - ICE[i]) * mix;
+    b.decals.round(Shape.dial, s.x, s.y, SHARD_RADIUS, contested, s.active || s.progress > 0 ? 0.95 : 0.5, s.progress, 6);
     if (s.active) {
       const pull = (b.time * 1.1) % 1;
-      b.decals.round(Shape.shock, s.x, s.y, SHARD_RADIUS * (1 - pull * 0.8), ICE, pull * 0.6, 0, 5, 3, 0.7);
+      b.decals.round(Shape.shock, s.x, s.y, SHARD_RADIUS * (1 - pull * 0.8), contested, pull * 0.6 * (1 - held * 0.7), 0, 5, 3, 0.7);
       b.shapes.streak.add(s.x, 50, s.y, 0, 230, 15, 15, ICE, 1, 0.2 + 0.25 * s.progress, -Math.PI / 2, 0.4, 0.9);
-      for (let i = trickle(b, 40); i > 0; i -= 1) {
+      for (let i = trickle(b, 40 * (1 - held * 0.8)); i > 0; i -= 1) {
         const a = rand(0, 6.28);
         const v = SHARD_RADIUS * 1.5;
         b.particles.emit(Mote.spark, s.x + Math.cos(a) * SHARD_RADIUS, 4, s.y + Math.sin(a) * SHARD_RADIUS, -Math.cos(a) * v, 60, -Math.sin(a) * v, METEOR_TINTS[i % 5], 2.8, 0.8, 0, 1.2);
@@ -157,14 +170,20 @@ export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: nu
       continue;
     }
     b.lights.add(p.x, p.y, 72, c, 0.42);
-    if (p.id === localId) {
-      b.lights.add(p.x, p.y, 330, LANTERN, 0.6);
-      b.decals.round(Shape.shock, p.x, p.y, 17, c, 0.5, 0, 1.8, 5, 0.3);
-    }
+    if (p.id === localId) b.lights.add(p.x, p.y, 330, LANTERN, 0.6);
     if (p.ult >= 1) {
       b.decals.round(Shape.shock, p.x, p.y, 24 + Math.sin(b.time * 5) * 2, c, 0.75, 0, 2.6, Math.floor(b.time * 6), 0.6);
       for (let i = trickle(b, 9); i > 0; i -= 1) b.particles.emit(Mote.spark, p.x + rand(-15, 15), 2, p.y + rand(-15, 15), 0, rand(40, 80), 0, c, 2.3, 0.7, 0, 0.8);
     }
+  }
+}
+
+/** Your own footprint, drawn over every telegraph: "where am I" has to have an answer in the worst of it. */
+export function drawLocalRing(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number): void {
+  for (const p of players) {
+    if (p.id !== localId || p.status !== 'alive') continue;
+    b.decals.round(Shape.shock, p.x, p.y, 20, DARK, 0.6, 0, 5, 5);
+    b.decals.round(Shape.shock, p.x, p.y, 18.5, colorOf(p.id), 1, 0, 2.4, 5, 0.25);
   }
 }
 

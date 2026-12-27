@@ -211,3 +211,24 @@
 .summary-dust { display: flex; align-items: center; gap: 0.6rem; font-size: 1.1rem; --gem: var(--stardust); }
 .summary-dust .gem, .summary-dust strong { font-size: 2.4rem; }
 .summary-dust.is-done strong { color: var(--stardust); }
+
+/* Below the size where type stops shrinking, the class picker keeps what you choose with and drops the reading. */
+@media (max-width: 980px), (max-height: 560px) {
+  .lobby { grid-template-columns: minmax(0, 1fr) 17rem; gap: 0.6rem 0.9rem; padding: 0.8rem 1.2rem; }
+  .lobby-top { min-height: 2.8rem; gap: 0.9rem; }
+  .lobby-top h1 { font-size: 1.6rem; }
+  .lobby-top, .lobby .btn { white-space: nowrap; }
+  .class-card { min-height: 0; overflow: hidden; padding-bottom: 0.6rem; }
+  .class-stage { min-height: 0; overflow: hidden; }
+  .class-stage::before { bottom: auto; top: 50%; translate: 0 -50%; }
+  .class-stage .art { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .class-name { font-size: 1.2rem; }
+  .class-skills, .detail-right, .detail-blurb { display: none; }
+  .class-detail { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0.7rem 1rem; }
+  .lobby-side { gap: 0.5rem; overflow-y: auto; }
+  .side-box { padding: 0.6rem 0.9rem; }
+  .btn.go { font-size: 1.25rem; min-height: 3rem; flex: none; }
+}
+@media (max-height: 420px) {
+  .class-stage .art { zoom: 0.62; }
+}

@@ -68,6 +68,8 @@ export interface InputSource {
   /** False while a menu is open: returns neutral input. */
   enabled: boolean;
   readonly device: 'kbm' | 'gamepad';
+  /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick. */
+  readonly aiming: boolean;
   /** Non-gameplay buttons: 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll' | menu navigation. */
   onAction(listener: (action: InputAction) => void): () => void;
   rumble(strength: number, ms: number): void;

@@ -1,9 +1,11 @@
-import { STAGES, emptyInput } from '@starbuds/shared';
-import type { GameEvent, RoomState, Snapshot } from '@starbuds/shared';
+import { emptyInput } from '@starbuds/shared';
+import type { ClassId, GameEvent, RoomState } from '@starbuds/shared';
 
 import { createAudio } from './audio';
-import type { MusicScene, RenderFrame, UiActions } from './contracts';
+import { sceneOf } from './audio/scene';
+import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
+import { Assist } from './input/assist';
 import { createNetClient } from './net';
 import { createRenderer } from './render';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
@@ -126,7 +128,8 @@ export async function startApp(): Promise<void> {
         ui.setProfile(profile);
         break;
       case 'error':
-        explained = true;
+        // A refused request leaves the session running; anything else ends it.
+        if (message.code !== 'invalid') explained = true;
         ui.showError(message.message);
         break;
       case 'latency':
@@ -147,6 +150,8 @@ export async function startApp(): Promise<void> {
   const origin = { x: 0, y: 0 };
   const toWorld = (x: number, y: number): { x: number; y: number } => renderer.toWorld(x, y);
   const idle = emptyInput();
+  const assist = new Assist();
+  let view: RenderFrame | null = null;
 
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
@@ -157,11 +162,13 @@ export async function startApp(): Promise<void> {
     input.enabled = playing && !ui.capturesInput;
     if (room) {
       const sample = playing ? input.sample(toWorld, origin) : idle;
+      if (playing && view && input.enabled) assist.apply(sample, view, input.device, input.aiming, settings.autoFire, classIdOf(localId));
       if (playing) lastAim = { x: sample.ax, y: sample.ay };
       net.update(sample, now);
     }
 
     const frame = playing ? net.frame(now) : null;
+    view = frame;
     const events = net.takeEvents();
     if (frame) {
       const me = frame.snapshot.players.find((p) => p.id === localId);
@@ -191,6 +198,10 @@ export async function startApp(): Promise<void> {
     audio.setScene(sceneOf(room, frame?.snapshot ?? null), frame?.snapshot.stage.index);
   };
 
+  function classIdOf(id: number): ClassId {
+    return room?.players.find((p) => p.id === id)?.classId ?? 'hen';
+  }
+
   function rumble(events: GameEvent[]): void {
     for (const e of events) {
       if (e.type === 'hurt' && e.player === localId) input.rumble(0.6, 120);
@@ -200,13 +211,6 @@ export async function startApp(): Promise<void> {
   }
 
   requestAnimationFrame(loop);
-}
-
-function sceneOf(room: RoomState | null, snapshot: Snapshot | null): MusicScene {
-  if (!room) return 'title';
-  if (room.phase === 'summary') return room.summary?.victory ? 'victory' : 'defeat';
-  if (room.phase === 'lobby' || !snapshot) return 'lobby';
-  return snapshot.stage.phase === 'boss' ? 'boss' : STAGES[snapshot.stage.index].biome;
 }
 
 /** How hard the music should push: nearby pressure, the shard surge and low health all count. */

@@ -120,12 +120,13 @@ export function createHowto(ctx: Ctx): Overlay {
         row('dash', 'Dash through attacks'), row('ultimate', 'Ultimate, once charged'), row('ping', 'Point at something'),
         row('build', 'Your build'), row('pause', 'Pause')),
       h('ol', 'steps',
-        step('Absorb three shards', 'Follow the arrows. Stand near a shard until it is empty. Everything nearby will object.'),
+        step('Absorb three shards', 'Follow the arrows and stand in the ring until the shard is empty. Enemies in the ring slow it down.'),
         step('Pick what you become', 'Levels and shards offer three cards. Take one. They stack.'),
         step('Put down the boss', 'It wakes after the third shard, or when the clock runs out.'),
         step('Leave through the rift', 'Everyone still standing has to step in. Three stages, then home.'),
         step('Do not leave friends lying about', 'Stand next to a downed friend to get them up. Alone, you get one second wind.'))
     ),
+    h('p', 'dim', 'No mouse? J, K and L attack, and your aim finds the nearest enemy.'),
     closeRow(ctx, 'Got it')
   );
   return { el, refresh: () => {} };
