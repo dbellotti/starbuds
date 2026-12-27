@@ -1,0 +1,397 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { Rng, emptyInput, emptyProfile } from '@starbuds/shared';
+import type { ClientMessage, Profile, RoomState, ServerMessage, Snapshot } from '@starbuds/shared';
+
+import { InputQueue, Room, cleanName, cleanProfile, parseClientMessage } from '../src/index';
+import type { RoomLink } from '../src/index';
+
+type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>;
+
+/** A client that keeps clones, as a real wire would. */
+class FakeClient implements RoomLink {
+  log: ServerMessage[] = [];
+  slow = false;
+  wasReplaced = false;
+  id = 0;
+  token = '';
+  seq = 0;
+
+  constructor(readonly room: Room, readonly name: string, profile: Partial<Profile> = {}, token: string | null = null) {
+    const hello = parseClientMessage({
+      type: 'hello', protocol: 1, name, room: null, profile: { ...emptyProfile(), ...profile }, token
+    });
+    assert.ok(hello?.type === 'hello');
+    const result = room.join(this, hello);
+    if (!result.ok) throw new Error(result.code);
+    this.id = result.playerId;
+    this.token = this.last('welcome').token;
+  }
+
+  send(message: ServerMessage): void {
+    this.log.push(structuredClone(message));
+  }
+  ready(): boolean {
+    return !this.slow;
+  }
+  replaced(): void {
+    this.wasReplaced = true;
+  }
+  all<T extends ServerMessage['type']>(type: T): Array<Of<T>> {
+    return this.log.filter((m): m is Of<T> => m.type === type);
+  }
+  last<T extends ServerMessage['type']>(type: T): Of<T> {
+    const m = this.all(type).pop();
+    assert.ok(m, `${this.name} never received ${type}`);
+    return m;
+  }
+  get state(): RoomState {
+    const m = this.log.filter((x): x is Of<'room'> | Of<'welcome'> => x.type === 'room' || x.type === 'welcome').pop();
+    assert.ok(m);
+    return m.room;
+  }
+  get snap(): Snapshot {
+    return this.last('snapshot').snapshot;
+  }
+  say(message: ClientMessage, now = clock): void {
+    this.room.receive(this.id, structuredClone(message), now);
+  }
+  move(mx: number, my = 0): void {
+    this.seq += 1;
+    this.say({ type: 'input', input: { ...emptyInput(), seq: this.seq, mx, my } });
+  }
+}
+
+let clock = 1000;
+let tokens = 0;
+const makeRoom = (solo = false): Room =>
+  new Room({ code: 'TEST', solo, makeSeed: () => 42, makeToken: () => `token-${(tokens += 1)}` });
+const run = (room: Room, ticks: number, each?: () => void): void => {
+  for (let i = 0; i < ticks; i += 1) {
+    clock += 1000 / 30;
+    each?.();
+    room.tick(clock);
+  }
+};
+function party(names: string[], profile: Partial<Profile> = {}): { room: Room; crew: FakeClient[] } {
+  const room = makeRoom();
+  const crew = names.map((n) => new FakeClient(room, n, profile));
+  for (const c of crew.slice(1)) c.say({ type: 'ready', ready: true });
+  crew[0].say({ type: 'start' });
+  return { room, crew };
+}
+
+test('lobby: classes, duplicates, ready gate, host-only start and night limit', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A', { nightUnlocked: 3 });
+  const b = new FakeClient(room, 'B', { nightUnlocked: 5 });
+  assert.notEqual(a.state.players[0].classId, a.state.players[1].classId);
+  b.say({ type: 'pick-class', classId: 'bat' });
+  a.say({ type: 'pick-class', classId: 'bat' });
+  assert.deepEqual(a.state.players.map((p) => p.classId), ['bat', 'bat']);
+  b.say({ type: 'set-night', night: 5 });
+  assert.equal(a.state.night, 1);
+  a.say({ type: 'set-night', night: 5 });
+  assert.equal(b.state.night, 3);
+  b.say({ type: 'start' });
+  a.say({ type: 'start' });
+  assert.equal(a.state.phase, 'lobby');
+  assert.match(a.last('error').message, /Waiting for B/);
+  b.say({ type: 'ready', ready: true });
+  a.say({ type: 'start' });
+  assert.ok(room.world);
+  assert.equal(b.state.phase, 'playing');
+  assert.equal(room.world.night, 3);
+  run(room, 2);
+  assert.ok(a.log.findIndex((m) => m.type === 'level') < a.log.findIndex((m) => m.type === 'snapshot'));
+});
+
+test('a fifth player is refused; a seat lost in the lobby makes way', () => {
+  const room = makeRoom();
+  const crew = ['A', 'B', 'C', 'D'].map((n) => new FakeClient(room, n));
+  assert.throws(() => new FakeClient(room, 'E'), /full/);
+  room.disconnect(crew[2].id, crew[2], false, clock);
+  assert.equal(new FakeClient(room, 'E').state.players.length, 4);
+});
+
+test('snapshots show movement every time and never alias the sim', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  run(room, 60, () => a.move(1));
+  const xs = b.all('snapshot').map((m) => m.snapshot.players.find((p) => p.id === a.id)?.x ?? 0);
+  assert.equal(xs.length, 30);
+  for (let i = 12; i < 20; i += 1) assert.ok(xs[i] > xs[i - 1] + 5, `frame ${i} did not move`);
+  assert.notEqual(a.snap.stage, room.world?.stage);
+  assert.equal(a.snap.players.find((p) => p.id === a.id)?.ack, a.seq);
+});
+
+test('every event reaches every client exactly once, even one that skips snapshots', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  let n = 0;
+  run(room, 90, () => {
+    b.slow = n > 20 && n < 60;
+    n += 1;
+    room.world?.emit({ type: 'boss-phase', phase: n });
+  });
+  for (const c of [a, b]) {
+    const seen = c.all('snapshot').flatMap((m) => m.snapshot.events).flatMap((e) => (e.type === 'boss-phase' ? [e.phase] : []));
+    assert.deepEqual(seen, Array.from({ length: 90 }, (_, i) => i + 1), c.name);
+  }
+  assert.ok(b.all('snapshot').length < a.all('snapshot').length);
+});
+
+test('a stalled client keeps a bounded backlog and all important events', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  b.slow = true;
+  run(room, 200, () => {
+    for (let i = 0; i < 20; i += 1) room.world?.fx('slam', 0, 0);
+    room.world?.emit({ type: 'shard-done', index: 1 });
+  });
+  b.slow = false;
+  run(room, 2);
+  const { events } = b.snap;
+  assert.ok(events.length < 1800, String(events.length));
+  assert.ok(events.filter((e) => e.type === 'shard-done').length >= 200);
+  assert.ok(a);
+});
+
+test('level is resent when it changes', () => {
+  const { room, crew: [a] } = party(['A']);
+  run(room, 4);
+  room.world?.loadStage(1);
+  run(room, 4);
+  assert.deepEqual(a.all('level').map((m) => m.level.stage), [0, 1]);
+});
+
+test('drafts: sent when they appear, cleared when picked; pause works in solo only', () => {
+  const room = makeRoom(true);
+  const a = new FakeClient(room, 'A', { ranks: { headstart: 1, reroll: 1 } });
+  a.say({ type: 'start' });
+  run(room, 3);
+  const { draft } = a.last('draft');
+  assert.ok(draft);
+  assert.equal(a.snap.paused, true);
+  a.say({ type: 'draft-pick', draftId: draft.id + 1, index: 0 });
+  a.say({ type: 'draft-pick', draftId: draft.id, index: 77 });
+  assert.ok(a.last('draft').draft);
+  a.say({ type: 'draft-pick', draftId: draft.id, index: 1 });
+  assert.equal(a.last('draft').draft, null);
+  run(room, 2);
+  assert.equal(a.snap.paused, false);
+  assert.equal(a.state.players[0].build[0], draft.cards[1].id);
+  a.say({ type: 'pause', paused: true });
+  run(room, 1);
+  assert.equal(a.snap.paused, true);
+  const online = party(['B']);
+  online.crew[0].say({ type: 'pause', paused: true });
+  run(online.room, 2);
+  assert.equal(online.crew[0].snap.paused, false);
+});
+
+test('reconnect by token within 60 s keeps the hero; after that the seat is gone', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  run(room, 40, () => b.move(1));
+  const x = room.world?.player(b.id)?.x;
+  room.disconnect(b.id, b, false, clock);
+  assert.equal(a.state.players.find((p) => p.id === b.id)?.connected, false);
+  run(room, 30);
+  const back = new FakeClient(room, 'B', {}, b.token);
+  assert.equal(back.id, b.id);
+  assert.equal(back.state.phase, 'playing');
+  back.move(1); // sequence numbers restart at 1 and must still be accepted
+  run(room, 2);
+  assert.ok(back.last('level'));
+  assert.ok(Math.abs((back.snap.players.find((p) => p.id === b.id)?.x ?? 0) - (x ?? 0)) < 20);
+  assert.equal(back.snap.players.find((p) => p.id === b.id)?.ack, 1);
+  room.disconnect(back.id, back, false, clock);
+  room.sweep(clock + 59_000);
+  assert.ok(room.world?.player(b.id));
+  room.sweep(clock + 61_000);
+  assert.equal(room.world?.player(b.id), undefined);
+  assert.equal(new FakeClient(room, 'B', {}, b.token).state.phase, 'lobby');
+});
+
+test('a second connection with the same token replaces the first', () => {
+  const { room, crew: [a] } = party(['A']);
+  const again = new FakeClient(room, 'A', {}, a.token);
+  assert.equal(again.id, a.id);
+  assert.ok(a.wasReplaced);
+  room.disconnect(a.id, a, true, clock); // the old socket closing must not cost the seat
+  assert.equal(room.connected, 1);
+});
+
+test('host migrates, the run freezes with nobody watching, and empty rooms report empty', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  room.disconnect(a.id, a, true, clock);
+  assert.equal(b.state.players.length, 1);
+  assert.ok(b.state.players[0].isHost);
+  run(room, 4);
+  room.disconnect(b.id, b, false, clock);
+  assert.equal(room.active, false);
+  const { tick } = room.world ?? { tick: -1 };
+  run(room, 10);
+  assert.equal(room.world?.tick, tick);
+  assert.equal(room.empty, false);
+  room.sweep(clock + 61_000);
+  assert.ok(room.empty);
+  assert.equal(room.world, null);
+});
+
+test('drop-in: a newcomer picks a class in their own lobby, then lands beside a team mate at a fair level', () => {
+  const { room, crew: [a] } = party(['A']);
+  run(room, 90, () => a.move(1, 0.3));
+  const host = room.world?.player(a.id);
+  assert.ok(host);
+  host.level = 7;
+  const c = new FakeClient(room, 'C');
+  assert.equal(c.state.phase, 'lobby');
+  assert.equal(a.state.phase, 'playing');
+  c.say({ type: 'pick-class', classId: 'snake' });
+  run(room, 4);
+  assert.equal(c.all('snapshot').length, 0);
+  c.say({ type: 'ready', ready: true });
+  assert.equal(c.state.phase, 'playing');
+  run(room, 4);
+  const p = room.world?.player(c.id);
+  assert.ok(p && p.classId === 'snake');
+  assert.equal(p.level, 7);
+  assert.ok(Math.hypot(p.x - host.x, p.y - host.y) < 40);
+  assert.ok(c.last('draft').draft);
+  assert.ok(c.last('level'));
+});
+
+test('victory pays out, unlocks the next night, and each player leaves the summary alone', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  run(room, 4);
+  const { world } = room;
+  assert.ok(world);
+  for (const p of world.players) p.totals.stardust = 100;
+  world.outcome = 'victory';
+  run(room, 100);
+  assert.equal(a.state.phase, 'summary');
+  assert.equal(a.state.summary?.victory, true);
+  const { profile } = a.last('profile');
+  assert.deepEqual([profile.stardust, profile.nightUnlocked, profile.runs, profile.wins], [100, 2, 1, 1]);
+  a.say({ type: 'buy-meta', id: 'grain' });
+  assert.equal(a.last('profile').profile.stardust, 60);
+  assert.equal(a.last('profile').profile.ranks.grain, 1);
+  a.say({ type: 'buy-meta', id: 'wind' });
+  assert.equal(a.last('profile').profile.ranks.wind, undefined);
+  a.say({ type: 'back-to-lobby' });
+  assert.equal(a.state.phase, 'lobby');
+  assert.equal(b.state.phase, 'summary');
+  b.say({ type: 'ready', ready: true });
+  a.say({ type: 'start' });
+  assert.equal(b.state.phase, 'playing');
+});
+
+test('abandon: a guest leaves alone, the host ends it for all, solo gets a summary', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  run(room, 4);
+  b.say({ type: 'abandon' });
+  assert.equal(b.state.phase, 'lobby');
+  assert.equal(a.state.phase, 'playing');
+  a.say({ type: 'abandon' });
+  assert.equal(a.state.phase, 'summary');
+  assert.equal(a.state.summary?.victory, false);
+  assert.equal(room.world, null);
+});
+
+test('hostile input: a fuzzed client cannot crash the room, poison the sim or flood it', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  const r = new Rng(8);
+  const types = ['hello', 'input', 'pick-class', 'ready', 'set-night', 'start', 'draft-pick', 'draft-reroll',
+    'ping-world', 'buy-meta', 'back-to-lobby', 'pause', 'latency', 'nope', '__proto__'];
+  const values: unknown[] = [NaN, Infinity, -1, 1e300, 0.5, null, undefined, '', 'x'.repeat(5000), '__proto__',
+    'constructor', {}, [], [[]], true, { seq: NaN }, { seq: 5, mx: NaN, my: Infinity, ax: 'a', ay: -1e308, dash: 'yes' },
+    { seq: 1e9, mx: 1e9, my: -1e9 }, { ranks: { grain: 1e9, constructor: 5 } }];
+  for (let i = 0; i < 6000; i += 1) {
+    const m: Record<string, unknown> = { type: r.pick(types) };
+    for (const k of ['input', 'classId', 'ready', 'night', 'draftId', 'index', 'x', 'y', 'id', 'paused', 'time',
+      'profile', 'name', 'token', 'room']) if (r.chance(0.5)) m[k] = r.pick(values);
+    room.receive(b.id, r.chance(0.05) ? r.pick(values) : m, clock);
+    if (i % 5 === 0) run(room, 1, () => room.world?.players.forEach((p) => (p.hp = p.stats.maxHp)));
+  }
+  assert.ok(room.world);
+  for (const p of room.world.players) assert.ok(Number.isFinite(p.x + p.y + p.vx + p.vy + p.aim + p.hp), p.name);
+  assert.equal(a.state.phase, 'playing');
+  const before = b.all('latency').length;
+  for (let i = 0; i < 5000; i += 1) b.say({ type: 'latency', time: i });
+  assert.ok(b.all('latency').length - before < 60);
+});
+
+test('names and profiles are sanitised', () => {
+  assert.equal(cleanName('  a\u0000\u202eb \n c  '), 'ab c');
+  assert.equal(cleanName('\u{1F414}'.repeat(40)), '\u{1F414}'.repeat(16));
+  assert.equal(cleanName({}), 'Critter');
+  const p = cleanProfile(JSON.parse(
+    '{"stardust":1e99,"nightUnlocked":40,"runs":-3,"wins":9,"ranks":{"grain":99,"__proto__":{"x":1},"zzz":2},"bestByClass":{"hen":1e99}}'
+  ));
+  assert.deepEqual(p, {
+    version: 1, stardust: 1000000, ranks: { grain: 5 }, nightUnlocked: 5, runs: 0, wins: 0, bestByClass: { hen: 1000000 }
+  });
+});
+
+test('input queue: jitter is absorbed, taps survive trimming, silence stops the feet', () => {
+  const q = new InputQueue();
+  const at = (seq: number, dash = false) => ({ ...emptyInput(), seq, mx: 1, dash });
+  q.push(at(1));
+  q.push(at(2));
+  q.push(at(2));
+  q.push(at(3));
+  assert.deepEqual([q.next().seq, q.next().seq, q.next().seq, q.next().seq], [1, 2, 3, 3]);
+  let taps = 0;
+  let seq = 3;
+  q.push(at((seq += 1)));
+  q.push(at((seq += 1)));
+  q.push(at((seq += 1)));
+  for (let i = 0; i < 200; i += 1) {
+    q.push(at((seq += 1), i % 10 === 0));
+    if (q.next().dash) taps += 1;
+  }
+  assert.equal(taps, 20);
+  assert.ok(seq - q.next().seq <= 1);
+  for (let i = 0; i < 20; i += 1) q.next();
+  assert.equal(q.next().mx, 0);
+});
+
+test('when the last runner abandons, the run is gone and the host starts a fresh one', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  const c = new FakeClient(room, 'C');
+  run(room, 30);
+  // A hosts and leaves for good, then B leaves the run: only C, still in the lobby, may be host by then.
+  room.disconnect(b.id, b, false, clock);
+  room.disconnect(a.id, a, true, clock);
+  const back = new FakeClient(room, 'B', {}, b.token);
+  if (back.state.players.find((p) => p.id === back.id)?.isHost) {
+    room.disconnect(back.id, back, false, clock);
+    const again = new FakeClient(room, 'B', {}, b.token);
+    again.say({ type: 'abandon' });
+  } else back.say({ type: 'abandon' });
+  assert.equal(room.world, null);
+  const host = [back, c].find((x) => room['hostId'] === x.id);
+  assert.ok(host);
+});
+
+test('a replaced tab can no longer act for the seat', () => {
+  const { room, crew: [a] } = party(['A']);
+  const fresh = new FakeClient(room, 'A', {}, a.token);
+  room.receive(a.id, { type: 'abandon' }, clock, a);
+  assert.ok(room.world, 'the old tab ended the run');
+  room.receive(fresh.id, { type: 'abandon' }, clock, fresh);
+  assert.equal(room.world, null);
+});
+
+test('a player whose line dropped does not hold the others at the rift', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  const w = room.world;
+  assert.ok(w);
+  w.stage.phase = 'cleared';
+  w.stage.rift = { x: w.level.bossArena.x, y: w.level.bossArena.y, progress: 0 };
+  room.disconnect(b.id, b, false, clock);
+  const hero = w.player(a.id);
+  assert.ok(hero);
+  Object.assign(hero, w.stage.rift);
+  run(room, 90);
+  assert.equal(room.world?.stage.index, 1);
+});

@@ -1,0 +1,425 @@
+import { PROTOCOL_VERSION, emptyInput } from '@starbuds/shared';
+import type {
+  ClientMessage, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
+} from '@starbuds/shared';
+
+import type { ConnectionStatus, NetClient, RenderFrame } from '../contracts';
+import { ServerClock, TICK_MS } from './clock';
+import { openSocket, openWorker, type Link, type LinkEvents } from './links';
+import { Predictor } from './predictor';
+import { Timeline } from './timeline';
+
+type Control = Exclude<ServerMessage, { type: 'snapshot' }>;
+type Target = { solo: true } | { solo: false; room: string | null };
+
+const CONNECT_TIMEOUT_MS = 9_000;
+/** Matches the server, which keeps a seat for 60 s. */
+const GIVE_UP_MS = 58_000;
+/** The server sends something at least every latency echo; this much silence means the line is dead. */
+const SILENCE_MS = 7_000;
+const LATENCY_EVERY_MS = 1_000;
+const MAX_STEPS_PER_UPDATE = 5;
+const SEAT_KEY = 'starbuds.seat';
+
+/** Survives a page reload but not the tab, so F5 mid-run puts you back in your own shoes. */
+const seatStore = {
+  load(): { room: string; token: string } | null {
+    try {
+      return JSON.parse(sessionStorage.getItem(SEAT_KEY) ?? 'null') as { room: string; token: string } | null;
+    } catch {
+      return null;
+    }
+  },
+  save(seat: { room: string; token: string } | null): void {
+    try {
+      if (seat) sessionStorage.setItem(SEAT_KEY, JSON.stringify(seat));
+      else sessionStorage.removeItem(SEAT_KEY);
+    } catch {
+      // Private browsing: reconnects within the page still work.
+    }
+  }
+};
+
+export class GameClient implements NetClient {
+  status: ConnectionStatus = 'idle';
+  readonly stats = { pingMs: 0, kbps: 0, snapshotHz: 0 };
+  readonly predictor = new Predictor();
+  private readonly clock = new ServerClock();
+  private readonly timeline = new Timeline();
+  private readonly messageListeners = new Set<(message: Control) => void>();
+  private readonly statusListeners = new Set<(status: ConnectionStatus) => void>();
+
+  private link: Link | null = null;
+  private target: Target | null = null;
+  private name = '';
+  private profile: Profile | null = null;
+  private token: string | null = null;
+  private localId = 0;
+  private room: RoomState | null = null;
+  private level: LevelData | null = null;
+  private settleJoin: { resolve(): void; reject(error: Error): void } | null = null;
+  private timers: Array<ReturnType<typeof setTimeout>> = [];
+  private lostAt = 0;
+  private attempts = 0;
+
+  private seq = 0;
+  private acc = 0;
+  private lastUpdate = 0;
+  private lastHeard = 0;
+  private lastLatency = 0;
+  /** Smoothed frame time in ticks; how much solo rendering trails so the worker's answer is always in time. */
+  private frameTicks = 0.5;
+  /** Solo: world tick minus input seq. */
+  private tickOffset = 0;
+  private latched: PlayerInput = emptyInput();
+  private readonly out: RenderFrame & { ready: boolean } = { snapshot: null as unknown as Snapshot, localId: 0, ready: false };
+  private ownEvents: GameEvent[] = [];
+  private meter = { since: 0, bytes: 0, snapshots: 0 };
+
+  constructor(private readonly serverUrl: () => string) {}
+
+  /* ----- Joining and leaving ----- */
+
+  startSolo(name: string, profile: Profile): Promise<void> {
+    return this.begin({ solo: true }, name, profile, null);
+  }
+
+  joinOnline(name: string, room: string | null, profile: Profile): Promise<void> {
+    const seat = seatStore.load();
+    const token = room && seat?.room === room ? seat.token : null;
+    return this.begin({ solo: false, room }, name, profile, token);
+  }
+
+  private begin(target: Target, name: string, profile: Profile, token: string | null): Promise<void> {
+    this.leave();
+    this.target = target;
+    this.name = name;
+    this.profile = profile;
+    this.token = token;
+    this.setStatus('connecting');
+    return new Promise((resolve, reject) => {
+      this.settleJoin = { resolve, reject };
+      this.after(CONNECT_TIMEOUT_MS, () => {
+        if (this.settleJoin) this.fail('The server did not answer. Solo play still works.');
+      });
+      this.connect();
+    });
+  }
+
+  leave(): void {
+    const wasUp = this.status !== 'idle' && this.status !== 'closed';
+    this.shut(true);
+    this.settleJoin?.reject(new Error('Cancelled.'));
+    this.settleJoin = null;
+    if (wasUp) seatStore.save(null);
+    this.setStatus('idle');
+  }
+
+  private shut(leave: boolean): void {
+    for (const t of this.timers) clearTimeout(t);
+    this.timers = [];
+    this.link?.close(leave);
+    this.link = null;
+    this.target = null;
+    this.token = null;
+    this.room = null;
+    this.localId = 0;
+    this.resetRun();
+  }
+
+  private connect(): void {
+    const { target } = this;
+    if (!target) return;
+    const events: LinkEvents = {
+      open: () => this.link?.send({
+        type: 'hello', protocol: PROTOCOL_VERSION, name: this.name, room: target.solo ? null : target.room,
+        profile: this.profile as Profile, token: this.token
+      }),
+      message: (message) => this.receive(message),
+      traffic: (bytes) => (this.meter.bytes += bytes),
+      lost: () => this.lost()
+    };
+    this.lastHeard = performance.now();
+    try {
+      this.link = target.solo ? openWorker(events) : openSocket(this.serverUrl(), events);
+    } catch {
+      this.link = null;
+      this.lost();
+    }
+  }
+
+  private lost(): void {
+    this.link = null;
+    const now = performance.now();
+    if (this.settleJoin) {
+      this.fail('Could not reach the server. Solo play still works.');
+      return;
+    }
+    if (!this.token || !this.target || this.target.solo) {
+      this.end();
+      return;
+    }
+    if (this.status !== 'reconnecting') {
+      this.lostAt = now;
+      this.attempts = 0;
+      this.setStatus('reconnecting');
+    }
+    if (now - this.lostAt > GIVE_UP_MS) {
+      this.end();
+      return;
+    }
+    const wait = Math.min(4000, 300 * 2 ** this.attempts) * (0.8 + Math.random() * 0.4);
+    this.attempts += 1;
+    this.after(wait, () => {
+      this.connect();
+      const attempt = this.link;
+      // A socket can hang half-open for minutes; do not wait for the browser to notice.
+      this.after(6000, () => {
+        if (this.status !== 'reconnecting' || this.link !== attempt || !attempt) return;
+        attempt.close(false);
+        this.lost();
+      });
+    });
+  }
+
+  private fail(message: string): void {
+    const join = this.settleJoin;
+    this.settleJoin = null;
+    this.shut(false);
+    this.setStatus('closed');
+    join?.reject(new Error(message));
+  }
+
+  private end(): void {
+    this.shut(false);
+    seatStore.save(null);
+    this.setStatus('closed');
+  }
+
+  private after(ms: number, run: () => void): void {
+    const timer = setTimeout(() => {
+      this.timers = this.timers.filter((t) => t !== timer);
+      run();
+    }, ms);
+    this.timers.push(timer);
+  }
+
+  /* ----- Receiving ----- */
+
+  private receive(message: ServerMessage): void {
+    this.lastHeard = performance.now();
+    switch (message.type) {
+      case 'snapshot':
+        this.onSnapshot(message.snapshot);
+        return;
+      case 'latency': {
+        const ping = Math.max(0, performance.now() - message.time);
+        this.stats.pingMs = this.stats.pingMs ? this.stats.pingMs + (ping - this.stats.pingMs) * 0.25 : ping;
+        break;
+      }
+      case 'welcome':
+        this.token = message.token;
+        this.localId = message.playerId;
+        this.profile = message.profile;
+        if (this.target && !this.target.solo) {
+          this.target.room = message.room.code;
+          seatStore.save({ room: message.room.code, token: message.token });
+        }
+        this.resetRun();
+        this.applyRoom(message.room);
+        this.setStatus('online');
+        break;
+      case 'room':
+        this.applyRoom(message.room);
+        break;
+      case 'profile':
+        this.profile = message.profile;
+        break;
+      case 'level':
+        this.level = message.level;
+        this.timeline.clear(true);
+        this.clock.reset();
+        this.predictor.reset();
+        break;
+      case 'error':
+        if (message.code === 'invalid') break;
+        if (this.settleJoin) {
+          this.fail(message.message);
+          return;
+        }
+        this.emit(message);
+        this.end();
+        return;
+      case 'draft':
+        break;
+    }
+    this.emit(message);
+    if (message.type === 'welcome') {
+      this.settleJoin?.resolve();
+      this.settleJoin = null;
+    }
+  }
+
+  private applyRoom(room: RoomState): void {
+    const wasPlaying = this.room?.phase === 'playing';
+    this.room = room;
+    const me = room.players.find((p) => p.id === this.localId);
+    if (me) this.predictor.setClass(me.classId);
+    if ((room.phase === 'playing') !== wasPlaying) this.resetRun();
+  }
+
+  private resetRun(): void {
+    this.timeline.clear(false);
+    this.clock.reset();
+    this.predictor.reset();
+    this.ownEvents = [];
+    this.level = null;
+    this.seq = 0;
+    this.acc = 0;
+    this.latched = emptyInput();
+    this.out.ready = false;
+  }
+
+  private onSnapshot(s: Snapshot): void {
+    if (!this.level) return;
+    const now = performance.now();
+    this.meter.snapshots += 1;
+    this.clock.arrived(s.tick, now);
+    const me = s.players.find((p) => p.id === this.localId);
+    if (me) {
+      this.tickOffset = s.tick - me.ack;
+      this.predictor.correct(this.level, me, s.paused);
+    }
+    this.timeline.push(
+      s, this.localId, (e) => e.type === 'cast' && e.player === this.localId && this.predictor.confirms(e.ability)
+    );
+  }
+
+  /* ----- Every animation frame ----- */
+
+  update(input: PlayerInput, nowMs: number): void {
+    const dt = Math.max(0, Math.min(250, nowMs - this.lastUpdate));
+    this.lastUpdate = nowMs;
+    this.frameTicks += (Math.min(1, dt / TICK_MS) - this.frameTicks) * 0.1;
+    this.predictor.settle(dt);
+    this.keepAlive();
+    this.measure(nowMs);
+    if (this.room?.phase !== 'playing' || !this.link || this.status !== 'online') return;
+
+    // Taps shorter than a tick still count; sticks and aim use the latest value.
+    const l = this.latched;
+    l.mx = input.mx;
+    l.my = input.my;
+    l.ax = input.ax;
+    l.ay = input.ay;
+    l.primary ||= input.primary;
+    l.secondary ||= input.secondary;
+    l.dash ||= input.dash;
+    l.ultimate ||= input.ultimate;
+
+    this.acc += dt;
+    for (let steps = 0; this.acc >= TICK_MS; steps += 1) {
+      if (steps === MAX_STEPS_PER_UPDATE) {
+        this.acc %= TICK_MS;
+        break;
+      }
+      this.acc -= TICK_MS;
+      this.seq += 1;
+      const sent: PlayerInput = { ...l, seq: this.seq };
+      this.link.send({ type: 'input', input: sent });
+      for (const c of this.predictor.step(this.level, sent)) {
+        this.ownEvents.push({ type: 'cast', player: this.localId, ability: c.ability, combo: c.combo });
+      }
+      l.primary = input.primary;
+      l.secondary = input.secondary;
+      l.dash = input.dash;
+      l.ultimate = input.ultimate;
+    }
+  }
+
+  frame(nowMs: number): RenderFrame | null {
+    if (this.room?.phase !== 'playing') return null;
+    const { out } = this;
+    if (!this.level || !this.timeline.latest) return out.ready ? out : null;
+    const alpha = Math.min(1, this.acc / TICK_MS);
+    let render: number;
+    let present: number;
+    let impact: number;
+    if (this.target?.solo) {
+      present = Math.min(this.tickOffset + this.seq - 1 + alpha, this.timeline.latest.tick + 1);
+      render = Math.max(this.clock.renderTick, present - this.frameTicks);
+      impact = present;
+      this.clock.renderTick = render;
+    } else {
+      render = this.clock.advance(nowMs);
+      present = this.clock.present(nowMs);
+      impact = present + Math.min(6, this.stats.pingMs / TICK_MS);
+    }
+    const { ax, ay } = this.latched;
+    const snapshot = this.timeline.build({ render, present, impact }, this.localId, (me: PlayerSnap) =>
+      this.predictor.apply(me, alpha, this.seq, ax, ay));
+    if (!snapshot) return null;
+    out.snapshot = snapshot;
+    out.localId = this.localId;
+    out.ready = true;
+    return out;
+  }
+
+  takeEvents(): GameEvent[] {
+    const events = this.timeline.takeEvents(this.clock.renderTick);
+    if (this.ownEvents.length === 0) return events;
+    const all = [...this.ownEvents, ...events];
+    this.ownEvents = [];
+    return all;
+  }
+
+  /* ----- Plumbing ----- */
+
+  send(message: ClientMessage): void {
+    this.link?.send(message);
+  }
+
+  onMessage(listener: (message: Control) => void): () => void {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
+  }
+
+  onStatus(listener: (status: ConnectionStatus) => void): () => void {
+    this.statusListeners.add(listener);
+    return () => this.statusListeners.delete(listener);
+  }
+
+  private emit(message: Control): void {
+    for (const listener of this.messageListeners) listener(message);
+  }
+
+  private setStatus(status: ConnectionStatus): void {
+    if (status === this.status) return;
+    this.status = status;
+    for (const listener of this.statusListeners) listener(status);
+  }
+
+  private keepAlive(): void {
+    if (!this.link || this.target?.solo !== false || this.status !== 'online') return;
+    const now = performance.now();
+    if (now - this.lastLatency > LATENCY_EVERY_MS) {
+      // Coming back from a hidden tab: ask first, judge the silence later.
+      if (now - this.lastLatency > SILENCE_MS / 2) this.lastHeard = now;
+      this.lastLatency = now;
+      this.link.send({ type: 'latency', time: now });
+    }
+    if (now - this.lastHeard > SILENCE_MS) {
+      this.link.close(false);
+      this.lost();
+    }
+  }
+
+  private measure(nowMs: number): void {
+    const { meter } = this;
+    const seconds = (nowMs - meter.since) / 1000;
+    if (seconds < 1) return;
+    this.stats.kbps = meter.bytes / 1000 / seconds;
+    this.stats.snapshotHz = meter.snapshots / seconds;
+    this.meter = { since: nowMs, bytes: 0, snapshots: 0 };
+  }
+}

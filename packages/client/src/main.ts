@@ -1,4 +1,3 @@
-import './style.css';
-import { bootstrapGame } from './game/bootstrap';
+import { startApp } from './app';
 
-bootstrapGame();
+void startApp();

@@ -8,9 +8,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint \"src/**/*.{ts,tsx}\""
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@starbuds/shared": "*",
+    "@starbuds/sim": "*",
     "three": "^0.180.0"
   },
   "devDependencies": {

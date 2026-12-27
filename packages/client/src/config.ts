@@ -39,16 +39,13 @@ function resolveOrigin(): string {
 
 function resolvePort(): string | null {
   const envPortValue = import.meta.env.VITE_SERVER_PORT as unknown;
-  if (typeof envPortValue === 'string') {
-    const trimmed = envPortValue.trim();
-    if (trimmed.length > 0) {
-      return trimmed;
-    }
-    // An explicitly-empty VITE_SERVER_PORT means "same origin as the page":
-    // use the page's own port, which is blank on default 80/443.
-    return typeof window !== 'undefined' && window.location.port ? window.location.port : null;
+  if (typeof envPortValue === 'string' && envPortValue.trim().length > 0) {
+    return envPortValue.trim();
   }
-  return DEFAULT_PORT;
+  // Only the Vite dev server lives apart from the game server. A built client, or an explicitly empty
+  // VITE_SERVER_PORT, talks to whoever served the page (the port is blank on default 80/443).
+  if (import.meta.env.DEV && envPortValue === undefined) return DEFAULT_PORT;
+  return typeof window !== 'undefined' && window.location.port ? window.location.port : null;
 }
 
 function normaliseOrigin(origin: string): string {

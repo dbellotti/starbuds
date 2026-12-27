@@ -1,7 +1,9 @@
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import { brotliCompress, constants, gzip } from 'node:zlib';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
@@ -27,6 +29,28 @@ const CONTENT_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8'
 };
 
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.txt', '.wasm', '.ttf', '.map']);
+const MIN_COMPRESS_BYTES = 1024;
+type Encoding = 'br' | 'gzip';
+
+const brotli = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+
+/** Runs on the zlib thread pool, once per file and encoding, so the game loop never waits for it. */
+async function compress(filePath: string, encoding: Encoding): Promise<Buffer> {
+  const raw = await readFile(filePath);
+  if (encoding === 'gzip') return gzipAsync(raw, { level: 9 });
+  return brotli(raw, {
+    params: { [constants.BROTLI_PARAM_QUALITY]: 10, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length }
+  });
+}
+
+function pickEncoding(accept: string | string[] | undefined): Encoding | null {
+  const offered = String(accept ?? '').split(',').map((part) => part.trim().split(';'))
+    .filter(([, q]) => !/^\s*q=0(\.0*)?$/.test(q ?? '')).map(([name]) => name);
+  return offered.includes('br') ? 'br' : offered.includes('gzip') ? 'gzip' : null;
+}
+
 export type StaticFileHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
 
 /**
@@ -36,6 +60,7 @@ export type StaticFileHandler = (req: IncomingMessage, res: ServerResponse) => P
  */
 export function createStaticFileHandler(rootDir: string): StaticFileHandler {
   const root = path.resolve(rootDir);
+  const compressed = new Map<string, Promise<Buffer>>();
 
   return async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -63,17 +88,41 @@ export function createStaticFileHandler(rootDir: string): StaticFileHandler {
     }
 
     const extension = path.extname(filePath).toLowerCase();
+    const version = `${fileStat.size.toString(36)}-${Math.floor(fileStat.mtimeMs).toString(36)}`;
+    const etag = `W/"${version}"`;
     const headers: Record<string, string | number> = {
       'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream',
-      'Content-Length': fileStat.size,
+      ETag: etag,
       // Vite emits content-hashed filenames under assets/; everything else
       // (index.html, manifest JSON) must revalidate so new deploys show up.
       'Cache-Control': relativePath.startsWith('assets/')
         ? 'public, max-age=31536000, immutable'
         : 'no-cache'
     };
+    const canCompress = COMPRESSIBLE.has(extension) && fileStat.size >= MIN_COMPRESS_BYTES;
+    if (canCompress) headers.Vary = 'Accept-Encoding';
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return true;
+    }
 
-    res.writeHead(200, headers);
+    const encoding = canCompress ? pickEncoding(req.headers['accept-encoding']) : null;
+    if (encoding) {
+      const key = `${encoding}:${version}:${filePath}`;
+      let body = compressed.get(key);
+      if (!body) {
+        body = compress(filePath, encoding);
+        compressed.set(key, body);
+        body.catch(() => compressed.delete(key));
+      }
+      const bytes = await body;
+      res.writeHead(200, { ...headers, 'Content-Encoding': encoding, 'Content-Length': bytes.length });
+      res.end(req.method === 'HEAD' ? undefined : bytes);
+      return true;
+    }
+
+    res.writeHead(200, { ...headers, 'Content-Length': fileStat.size });
     if (req.method === 'HEAD') {
       res.end();
       return true;

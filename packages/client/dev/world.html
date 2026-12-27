@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>World harness (dev only)</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+      canvas { width: 100vw; height: 100vh; display: block; }
+      #hud { position: fixed; left: 8px; bottom: 6px; font: 12px monospace; color: #f2e3c2; }
+      .tag { position: fixed; font: 11px monospace; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; transform: translate(-50%, 0); }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <div id="hud"></div>
+    <script type="module" src="./world.ts"></script>
+  </body>
+</html>
