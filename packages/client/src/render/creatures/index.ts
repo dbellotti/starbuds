@@ -494,7 +494,8 @@ export class Creatures {
     this.stats.drawn++;
     const d = cast.batch.data;
     const affix = e.elite && e.affixes.length > 0 ? AFFIX_COLORS[e.affixes[0]] : HOSTILE;
-    d[o + 1] = m.flash;
+    // A boss fills much of the screen and is hit constantly; a full flash would strobe.
+    d[o + 1] = boss ? m.flash * 0.25 : m.flash;
     d[o + 2] = smooth(m.dissolve);
     d[o + 3] = e.awakened || e.elite || boss ? 1 : 0;
     if (e.action === 'windup' && !boss) {
