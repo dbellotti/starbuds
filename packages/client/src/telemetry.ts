@@ -1,4 +1,6 @@
-import type { ClassId, RoomState } from '@starbuds/shared';
+import type { ClassId, Draft, PlayerSummary, Profile, RoomState, StagePhase } from '@starbuds/shared';
+
+import type { Verdict } from './contracts';
 
 /**
  * Anonymous play statistics, sent to PostHog's capture API. No library: these events and these fields are all that
@@ -13,11 +15,14 @@ const ID_KEY = 'starbuds.stats-id';
 /** Frames slower than this count as slow: under 30 a second. */
 const SLOW_FRAME = 1 / 29;
 
-type Fields = Record<string, string | number | boolean | null>;
+type Value = string | number | boolean | null | string[] | Record<string, number>;
+type Fields = Record<string, Value>;
 export type Send = (event: string, fields: Fields) => void;
 export type RunResult = 'won' | 'died' | 'left' | 'disconnected' | 'closed';
 
 interface Run {
+  /** Ties the events of one run together. Random; says nothing about the room or the player. */
+  id: string;
   hero: ClassId;
   solo: boolean;
   players: number;
@@ -25,7 +30,11 @@ interface Run {
   night: number;
   seconds: number;
   stage: number;
+  phase: StagePhase;
   level: number;
+  /** Sum of every Silo rank bought: how much stronger than new this hero started. */
+  silo: number;
+  build: string[];
   frames: number;
   slow: number;
 }
@@ -35,8 +44,12 @@ export class Telemetry {
   private run: Run | null = null;
   private runs = 0;
   private quitting = false;
+  private draft: Draft | null = null;
+  private draftAt = 0;
+  /** The finished run a verdict belongs to. */
+  private last: Run | null = null;
 
-  constructor(private readonly send: Send, private readonly context: () => Fields) {}
+  constructor(private readonly send: Send, private readonly context: () => Fields, private readonly now = (): number => performance.now() / 1000) {}
 
   opened(returning: boolean): void {
     this.send('game_opened', { ...this.context(), returning });
@@ -47,12 +60,41 @@ export class Telemetry {
     this.quitting = true;
   }
 
-  room(room: RoomState, localId: number): void {
+  /** Cards appeared, or (null) went away. */
+  offered(draft: Draft | null): void {
+    this.draft = draft;
+    this.draftAt = this.now();
+  }
+
+  /** `index` null: rerolled. */
+  chose(draftId: number, index: number | null): void {
+    const { run, draft } = this;
+    if (!run || !draft || draft.id !== draftId) return;
+    this.draft = null;
+    this.send('card_chosen', {
+      ...this.context(), ...this.about(run), kind: draft.kind, picked: index === null ? null : draft.cards[index]?.id ?? null,
+      offered: draft.cards.map((c) => c.id), rerolled: index === null, stage: run.stage + 1, level: run.level,
+      seconds: Math.round(run.seconds), thought_seconds: Math.round((this.now() - this.draftAt) * 10) / 10
+    });
+  }
+
+  rated(verdict: Verdict): void {
+    if (this.last) this.send('run_rated', { ...this.context(), ...this.about(this.last), verdict, stage: this.last.stage + 1 });
+    this.last = null;
+  }
+
+  room(room: RoomState, localId: number, profile: Profile): void {
     const me = room.players.find((p) => p.id === localId);
     if (room.phase === 'playing') {
-      if (this.run || !me) return;
+      if (!me) return;
+      if (this.run) {
+        this.run.build = me.build;
+        return;
+      }
       this.quitting = false;
+      this.last = null;
       this.run = {
+        id: randomId(), phase: 'intro', build: me.build, silo: Object.values(profile.ranks).reduce((a, b) => a + b, 0),
         hero: me.classId, solo: room.solo, players: room.players.length, host: me.isHost, night: room.night,
         seconds: 0, stage: 0, level: 1, frames: 0, slow: 0
       };
@@ -65,17 +107,36 @@ export class Telemetry {
     if (!summary) return this.ended('left');
     const mine = summary.players.find((p) => p.id === localId);
     this.run.stage = summary.stage;
-    if (mine) this.run.level = mine.level;
+    if (mine) {
+      this.run.level = mine.level;
+      this.run.build = mine.build;
+      this.stages(this.run, mine);
+    }
     const result = summary.victory ? 'won' : this.quitting ? 'left' : 'died';
-    this.ended(result, { killed_by: result === 'died' ? summary.killedBy : null, kills: mine?.kills ?? 0 });
+    this.last = this.run;
+    this.ended(result, {
+      killed_by: result === 'died' ? summary.killedBy : null, kills: mine?.kills ?? 0, damage: mine?.damage ?? 0,
+      damage_taken: mine?.damageTaken ?? 0, revives: mine?.revives ?? 0
+    });
+  }
+
+  private stages(run: Run, mine: PlayerSummary): void {
+    for (const s of mine.stages) {
+      this.send('stage_ended', {
+        ...this.context(), ...this.about(run), stage: s.stage + 1, cleared: s.cleared, hunt_seconds: s.huntSeconds, boss_seconds: s.bossSeconds,
+        level: s.level, damage: s.damage, damage_taken: s.taken, downs: s.downs, hurt_by: s.hurtBy,
+        worst: Object.entries(s.hurtBy).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+      });
+    }
   }
 
   /** Once per drawn frame of an unpaused run. */
-  frame(dt: number, stage: number, level: number): void {
+  frame(dt: number, stage: number, phase: StagePhase, level: number): void {
     const run = this.run;
     if (!run) return;
     run.seconds += dt;
     run.stage = stage;
+    run.phase = phase;
     run.level = level;
     run.frames += 1;
     if (dt > SLOW_FRAME) run.slow += 1;
@@ -86,7 +147,7 @@ export class Telemetry {
     if (!run) return;
     this.run = null;
     this.send('run_ended', {
-      ...this.context(), ...this.about(run), result, stage: run.stage + 1, level: run.level, seconds: Math.round(run.seconds),
+      ...this.context(), ...this.about(run), result, stage: run.stage + 1, phase: run.phase, build: run.build, level: run.level, seconds: Math.round(run.seconds),
       fps: run.seconds > 0 ? Math.round(run.frames / run.seconds) : 0,
       slow_frames_percent: run.frames > 0 ? Math.round((run.slow / run.frames) * 100) : 0, ...more
     });
@@ -94,24 +155,25 @@ export class Telemetry {
 
   private about(run: Run): Fields {
     return {
-      hero: run.hero, mode: run.solo ? 'solo' : 'co-op', players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
+      run_id: run.id, silo: run.silo, hero: run.hero, mode: run.solo ? 'solo' : 'co-op', players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
     };
   }
 }
 
 let id = '';
 
+const randomId = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 /** A random number for this browser, so that coming back tomorrow counts as coming back. */
 function browserId(): string {
-  const fresh = (): string => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
   try {
     const known = localStorage.getItem(ID_KEY);
     if (known) return known;
-    const made = fresh();
+    const made = randomId();
     localStorage.setItem(ID_KEY, made);
     return made;
   } catch {
-    return fresh();
+    return randomId();
   }
 }
 

@@ -21,8 +21,9 @@ Done: integration, bot-driven balance, visual critique, solo and two-player brow
 Bot win rates, Night 1: solo 43% (hen 38, frog 40, bat 36, snake 58; 50 runs each), four players 54% (80 runs).
 Rerun with `npm run simulate`; per-class figures move by 14 points or more between batches.
 
-Play statistics go to PostHog as `game_opened`, `run_started` and `run_ended` (see `client/src/telemetry.ts`). Every player
-in a co-op run reports it, so filter on `host = true` to count runs.
+Play statistics go to PostHog: `game_opened`, `run_started`, `card_chosen`, `stage_ended`, `run_ended`, `run_rated`
+(see `client/src/telemetry.ts`). `npm run insights` turns them into a balance report. Every player in a co-op run reports
+it, so filter on `host = true` to count runs. Bots cannot say what is fun: where they and people disagree, believe people.
 
 Open, most valuable first:
 - People playing it. Balance has only been tuned against bots, and nobody has listened to the music critically.

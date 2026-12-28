@@ -33,6 +33,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoFire: false, showStats: false, shareStats: true
 };
 
+export type Verdict = 'too easy' | 'just right' | 'too hard';
+
 /* ---------- Net ---------- */
 
 /** What to draw this frame: interpolated remotes, predicted local player. Reused between frames; do not retain. */
@@ -142,6 +144,8 @@ export interface UiActions {
   send(message: ClientMessage): void;
   changeSettings(settings: Settings): void;
   sound(sound: UiSound): void;
+  /** The player's own verdict on the run they just finished. */
+  rate(verdict: Verdict): void;
 }
 
 export interface GameUi {

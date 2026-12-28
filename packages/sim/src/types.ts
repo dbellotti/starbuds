@@ -1,6 +1,6 @@
 import type {
   AffixId, ClassId, EnemyAction, EnemyKind, MoveState, OrbitalKind, PickupKind, PlayerAction, PlayerInput,
-  PlayerStatus, ProjectileKind, StatId, ZoneKind
+  PlayerStatus, ProjectileKind, StageRecord, StatId, ZoneKind
 } from '@starbuds/shared';
 
 import type { World } from './world';
@@ -67,6 +67,8 @@ export interface Player extends MoveState {
   /** Scratch counters and timers for upgrades, keyed by upgrade id. Missing = 0. */
   mem: Record<string, number>;
   totals: { kills: number; damage: number; taken: number; revives: number; stardust: number };
+  /** One per stage played, the current one last. Written, never read, by the sim. */
+  records: StageRecord[];
 }
 
 export interface Enemy {

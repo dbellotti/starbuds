@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 
 import { CLASS_IDS, META_UPGRADES, TICK_RATE, type ClassId } from '../packages/shared/src/index.ts';
 import { BOT_SKILL, botInput } from '../packages/sim/src/bot.ts';
-import { damageLedger } from '../packages/sim/src/enemies/kit.ts';
 import { World } from '../packages/sim/src/world.ts';
 
 type Skill = keyof typeof BOT_SKILL;
@@ -21,6 +20,12 @@ interface Result {
   levels: number[]; dps: number[]; hurt: number[]; taken: number; hurtBy: Record<string, number>; killedBy: string; kills: number;
   stardust: number; build: string[]; fights: Fight[]; msAvg: number; msP99: number; msMax: number; peakEnemies: number;
 }
+
+const hurtBy = (hero: World['players'][number]): Record<string, number> => {
+  const all: Record<string, number> = {};
+  for (const r of hero.records) for (const [k, v] of Object.entries(r.hurtBy)) all[k] = (all[k] ?? 0) + v;
+  return all;
+};
 
 const MAX_SECONDS = 1500;
 
@@ -91,7 +96,7 @@ function play(job: Job): Result {
   samples.sort((a, b) => a - b);
   return {
     classId: job.classId, seed: job.seed, outcome: w.outcome ?? 'timeout', stage: w.stage.index, seconds: w.time,
-    stageSeconds, bossSeconds, levels, dps, hurt, taken: hero.totals.taken, hurtBy: damageLedger(w),
+    stageSeconds, bossSeconds, levels, dps, hurt, taken: hero.totals.taken, hurtBy: hurtBy(hero),
     killedBy: w.outcome === 'defeat' ? `s${w.stage.index + 1} ${w.killedBy ?? 'hazard'}${w.stage.phase === 'boss' ? ' (boss)' : ''}` : '',
     kills: hero.totals.kills, stardust: hero.totals.stardust, build: hero.buildOrder, fights,
     msAvg: samples.reduce((a, b) => a + b, 0) / samples.length, msP99: samples[Math.floor(samples.length * 0.99)],

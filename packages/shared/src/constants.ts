@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 /** Fixed simulation rate, identical on server, in the solo worker and in client prediction. */
 export const TICK_RATE = 30;
 export const TICK_DT = 1 / TICK_RATE;
