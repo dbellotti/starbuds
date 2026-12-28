@@ -10,6 +10,7 @@ Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `d
 
 ## Commands
 - `npm run dev:all`: server on 7777 and client with hot reload on 5173.
+- `npm run play`: builds the client and serves the whole game on 7777, as in production.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run smoke`: what CI runs.
 - `npm run simulate`: bots play full runs headlessly and print balance numbers.
 
