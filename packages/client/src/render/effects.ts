@@ -1,9 +1,10 @@
 import { SHARD_RADIUS, type FxKind, type GameEvent } from '@starbuds/shared';
 
+import { Calm, overHero } from './calm';
 import { Shape } from './decals';
 import { GOLD, HEAL, HOSTILE, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
 import { Mote, type Numbers } from './particles';
-import { lightning, rand, type Brush } from './stage';
+import { lightning, rand, veil, type Brush } from './stage';
 
 const WHITE: Rgb = [1, 1, 1];
 const ICE = rgb(METEOR);
@@ -92,6 +93,7 @@ export class Effects {
   private localId = 0;
   private numberBudget = NUMBER_BURST;
   private sparkBudget = SPARKS_PER_FRAME;
+  private readonly calm = new Calm();
 
   constructor(
     private readonly b: Brush,
@@ -104,6 +106,8 @@ export class Effects {
   clear(): void {
     for (const f of this.live) f.life = 0;
     this.tallies.clear();
+    this.calm.reset();
+    this.b.calm = 1;
   }
 
   handle(events: GameEvent[], localId: number): void {
@@ -154,9 +158,9 @@ export class Effects {
         const h = this.hits[i];
         if (pass !== (h.mine ? (h.crit ? 0 : 1) : 2)) continue;
         const c = this.colorOf(h.source);
-        this.burst(Mote.spark, h.x, 14, h.y, h.crit ? 7 : 3, h.crit ? 170 : 110, c, h.crit ? 3 : 2.2, 0.28);
+        this.burst(Mote.spark, h.x, 14, h.y, (h.crit ? 7 : 3) * this.b.calm, h.crit ? 170 : 110, c, h.crit ? 3 : 2.2, 0.28);
         if (h.crit && h.mine && !punched) {
-          this.kick.punch(0.012);
+          this.kick.punch(0.012 * this.b.calm);
           punched = true;
         }
         if (this.showNumbers) this.tally(h);
@@ -194,7 +198,7 @@ export class Effects {
       );
       t.amount = 0;
       t.crit = t.mine = false;
-      t.wait = TALLY_SECONDS;
+      t.wait = TALLY_SECONDS / this.b.calm;
     }
   }
 
@@ -226,7 +230,8 @@ export class Effects {
 
   private fx(kind: FxKind, x: number, y: number, x2: number, y2: number, radius: number, c: Rgb, mine: boolean): void {
     const { kick } = this;
-    const shake = mine || c === HOSTILE ? 1 : 0.4;
+    // A build that hits twenty times a second must not shake the screen twenty times as hard.
+    const shake = c === HOSTILE ? 1 : (mine ? 1 : 0.4) * this.b.calm;
     const r = radius || 30;
     this.spawn(kind, x, y, r, c, x2, y2);
     switch (kind) {
@@ -420,7 +425,7 @@ export class Effects {
   }
 
   update(dt: number): void {
-    this.numberBudget = Math.min(NUMBER_BURST, this.numberBudget + dt * NUMBERS_PER_SECOND);
+    this.numberBudget = Math.min(NUMBER_BURST, this.numberBudget + dt * NUMBERS_PER_SECOND * this.b.calm);
     this.showTallies(dt);
     this.healWait -= dt;
     if (this.healed >= 1 && this.healWait <= 0) {
@@ -429,11 +434,23 @@ export class Effects {
       this.healed = 0;
       this.healWait = 0.7;
     }
+    const hero = this.whereIs(this.localId);
     for (const f of this.live) {
       if (f.t >= f.life) continue;
       f.t += dt;
-      if (f.t < f.life) this.draw(f, f.t / f.life);
+      if (f.t >= f.life) continue;
+      const k = f.t / f.life;
+      // Enemy effects and the big moments (a level, a chest, a ping) are news. The rest is applause.
+      if (f.c === HOSTILE || f.style === 'pillar' || f.style === 'ping') veil(this.b, 1);
+      else {
+        this.calm.weigh(f.r, k);
+        veil(this.b, this.b.calm, this.b.calm * (hero ? overHero(Math.hypot(f.x - hero.x, f.y - hero.y), f.r) : 1));
+      }
+      this.draw(f, k);
     }
+    veil(this.b, 1);
+    this.calm.settle(dt);
+    this.b.calm = this.calm.level;
   }
 
   private wave(f: Live, k: number, reach: number, weight: number, c: Rgb = f.c, alpha = 1): void {

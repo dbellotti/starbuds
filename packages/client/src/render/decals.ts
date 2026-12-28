@@ -30,6 +30,9 @@ const quad = (): THREE.BufferGeometry => {
 };
 
 export class Decals extends Instances {
+  /** Multiplies the alpha of what is added next. */
+  fade = 1;
+
   constructor(capacity = 320) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'decals', uniforms: shared, transparent: true, depthWrite: false, ...PREMULTIPLIED,
@@ -70,7 +73,8 @@ void main() {
   float a = 0.0;
   float glow = add;
   if (shape <= 3) {
-    // Telegraph: dark outline, crisp hot edge, faint body, brighter fill that reaches the edge as the hit lands.
+    // Telegraph: dark outline, crisp hot edge, a front that reaches the edge as the hit lands.
+    // The body stays thin until the last moment: several overlapping must still read as several, not as one red mass.
     float d, fill;
     if (shape == 0) { float r = ngon(vP, 28.0); d = r - R; fill = r - R * t; }
     else if (shape == 1) {
@@ -94,7 +98,7 @@ void main() {
     float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside;
     float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 : 0.0;
     float late = smoothstep(0.82, 1.0, t);
-    float body = inside * (0.17 + filled * (0.25 + chevron + late * 0.22));
+    float body = inside * (0.07 + filled * (0.09 + chevron + late * 0.36));
     c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late), front * 0.7));
     a = max(body, max(edge, front * 0.8));
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
@@ -179,7 +183,7 @@ void main() {
     d[o + 8] = c[0];
     d[o + 9] = c[1];
     d[o + 10] = c[2];
-    d[o + 11] = alpha;
+    d[o + 11] = alpha * this.fade;
     d[o + 12] = inner;
     d[o + 13] = seed;
     d[o + 14] = r;
@@ -199,6 +203,9 @@ void main() {
 
 /** Pools of light. Screen blending saturates instead of stacking, so forty effects in one spot never burn out to white. */
 export class Lights extends Instances {
+  /** Multiplies the power of what is added next. */
+  fade = 1;
+
   constructor(capacity = 220) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'lights', uniforms: shared, transparent: true, depthWrite: false,
@@ -224,15 +231,16 @@ void main() {
 
   add(x: number, z: number, r: number, c: Rgb, power: number): void {
     if (this.count >= this.capacity || power <= 0) return;
+    const k = power * this.fade;
     const d = this.data;
     const o = this.count * 8;
     this.count += 1;
     d[o] = x;
     d[o + 1] = z;
     d[o + 2] = r;
-    d[o + 4] = c[0] * power;
-    d[o + 5] = c[1] * power;
-    d[o + 6] = c[2] * power;
+    d[o + 4] = c[0] * k;
+    d[o + 5] = c[1] * k;
+    d[o + 6] = c[2] * k;
   }
 
   override dispose(): void {

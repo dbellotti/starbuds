@@ -1,7 +1,7 @@
 import { BLEEDOUT_SECONDS, CLASSES, ENEMIES, STAGES } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerSnap, RoomPlayer, Snapshot } from '@starbuds/shared';
 
-import type { RenderFrame } from '../contracts';
+import { watched, type RenderFrame } from '../contracts';
 import { Arrows } from './arrows';
 import { key } from './controls';
 import type { Ctx } from './ctx';
@@ -9,6 +9,7 @@ import { bind, bindClass, bindFill, bindShow, bindText, gem, h } from './dom';
 import { stacksOf } from './stats';
 import { Tips } from './tips';
 import type { TipState } from './tips';
+import { stageCount } from './words';
 
 const BOSS_TICKS: Record<string, number[]> = { howler: [0.5], harvester: [0.5], heart: [0.66, 0.33] };
 const CALLOUT_SECONDS = 2.4;
@@ -139,15 +140,18 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const showDanger = bindShow(danger);
 
   /* Stage title card, downed and dead */
+  const cardCount = h('strong', 'stage-count', '');
   const cardTitle = h('h2', '', '');
   const cardLine = h('p', '', '');
-  const stageCard = h('div', 'stage-card', cardTitle, cardLine);
+  const stageCard = h('div', 'stage-card', cardCount, cardTitle, cardLine);
   const showCard = bindShow(stageCard);
   const fallenTitle = h('h2', '', '');
   const fallenLine = h('p', '', '');
   const fallenFill = h('i', 'fill');
   const fallenBar = h('div', 'trough', fallenFill);
-  const fallen = h('div', 'fallen', fallenTitle, fallenBar, fallenLine);
+  const watching = h('strong', '', '');
+  const setWatching = bindText(watching);
+  const fallen = h('div', 'fallen', fallenTitle, fallenBar, watching, fallenLine);
   const showFallen = bindShow(fallen);
   const setFallenFill = bindFill(fallenFill);
   const setFallenMode = bind((mode: 'downed' | 'reviving' | 'dead') => {
@@ -155,9 +159,11 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
     const solo = ctx.room?.solo === true;
     fallenBar.hidden = mode === 'dead';
     fallen.classList.toggle('is-reviving', mode === 'reviving');
+    // Out of the way of the friend you are watching.
+    fallen.classList.toggle('is-watching', mode === 'dead' && !solo);
     fallenTitle.textContent = mode === 'dead' ? solo ? 'Dead' : 'Dead, for now' : mode === 'reviving' ? 'Getting up' : 'You are down';
     fallenLine.textContent = mode === 'dead'
-      ? solo ? 'That was the last of your wind.' : 'You come back at the next stage, if somebody gets there.'
+      ? solo ? 'That was the last of your wind.' : 'Back at the next stage, if they make it.'
       : mode === 'reviving' ? 'Somebody likes you.' : solo ? 'Get up. Get up get up get up.' : 'Hold on. A friend standing next to you fixes this.';
   });
 
@@ -283,9 +289,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       if (stage.index !== stageIndex) {
         stageIndex = stage.index;
         cardLeft = CARD_SECONDS;
+        cardCount.textContent = stageCount(stage.index);
         cardTitle.textContent = def.name;
         cardLine.textContent = def.subtitle;
-        setStage(def.name);
+        setStage(`${stage.index + 1} of ${STAGES.length}: ${def.name}`);
       }
       // A draft can open the moment a run starts; the title waits its turn.
       if (!s.paused) cardLeft -= dt;
@@ -350,9 +357,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       showFallen(me.status !== 'alive');
       if (me.status === 'downed') {
         setFallenMode(me.revive > 0 ? 'reviving' : 'downed');
+        setWatching('');
         setFallenFill(me.revive > 0 ? me.revive : me.bleedout / BLEEDOUT_SECONDS);
       } else if (me.status === 'dead') {
         setFallenMode('dead');
+        const friend = watched(s.players, frame.localId);
+        setWatching(friend && friend.id !== me.id ? `Watching ${names.get(friend.id)?.name ?? 'a friend'}` : '');
       }
 
       /* Party */
@@ -362,7 +372,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
         mate.update(snap);
       }
 
-      arrows.update(s, me, classOf);
+      // Arrows start from the middle of the screen, which is a friend once you are dead.
+      arrows.update(s, watched(s.players, frame.localId) ?? me, classOf);
 
       if (now > calloutUntil) {
         const next = calloutQueue.shift();

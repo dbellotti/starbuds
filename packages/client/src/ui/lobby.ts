@@ -30,9 +30,11 @@ export function createLobby(ctx: Ctx): LobbyScreen {
 
   /* Classes */
   const cards = CLASS_IDS.map((id) => classCard(id));
-  const detail = h('div', 'class-detail panel');
+  // All four sit in the same cell and one shows, so the panel is always as tall as the longest and nothing jumps.
+  const pages = CLASS_IDS.map((id) => ({ id, el: h('div', 'detail-page', ...detailOf(id)) }));
+  const detail = h('div', 'class-detail panel', ...pages.map((p) => p.el));
   const showDetail = bind((id: ClassId) => {
-    detail.replaceChildren(...detailOf(id));
+    for (const p of pages) p.el.classList.toggle('is-shown', p.id === id);
     detail.dataset.gem = id;
   });
 
@@ -164,7 +166,7 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   }
 
   function partyRow(p: RoomPlayer): HTMLElement {
-    const state = !p.connected ? 'Lost' : p.build.length > 0 || (p.isHost && p.ready && p.id !== ctx.localId) ? 'Out there' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Choosing';
+    const state = !p.connected ? p.isHost ? 'Host, away' : 'Away' : p.build.length > 0 || (p.isHost && p.ready && p.id !== ctx.localId) ? 'Out there' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Choosing';
     const row = h(
       'li', p.ready || p.isHost ? 'is-ready' : '', ctx.portrait(p.classId, 2.6),
       h('div', '', h('strong', 'who', p.name), h('span', 'dim', CLASSES[p.classId].hero)), h('span', 'state', state)

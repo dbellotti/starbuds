@@ -237,6 +237,47 @@ test('host migrates, the run freezes with nobody watching, and empty rooms repor
   assert.equal(room.world, null);
 });
 
+const hostOf = (c: FakeClient): string | undefined => c.state.players.find((p) => p.isHost)?.name;
+
+test('the host sends the invite from their phone, drops out, and is still the host', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  room.disconnect(a.id, a, false, clock);
+  room.sweep(clock + 120_000);
+  assert.equal(room.empty, false, 'the invite must outlast a chat about it');
+  room.sweep(clock + 11 * 60_000);
+  assert.ok(room.empty);
+});
+
+test('a friend who arrives while the host is away does not become host', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  room.disconnect(a.id, a, false, clock);
+  room.sweep(clock + 5_000);
+  const b = new FakeClient(room, 'B');
+  assert.equal(hostOf(b), 'A');
+  // Gone too long: somebody present has to be able to start.
+  room.sweep(clock + 61_000);
+  assert.equal(hostOf(b), 'B');
+  // And it is theirs again the moment they are back.
+  const back = new FakeClient(room, 'A', {}, a.token);
+  assert.equal(hostOf(back), 'A');
+  assert.equal(hostOf(b), 'A');
+  // Leaving on purpose hands it over for good, whatever token turns up later.
+  room.disconnect(back.id, back, true, clock);
+  assert.equal(hostOf(b), 'B');
+  new FakeClient(room, 'A', {}, a.token);
+  assert.equal(hostOf(b), 'B');
+});
+
+test('mid-run a present friend is host at once, and gives it back', () => {
+  const { room, crew: [a, b] } = party(['A', 'B']);
+  room.disconnect(a.id, a, false, clock);
+  assert.equal(hostOf(b), 'B');
+  new FakeClient(room, 'A', {}, a.token);
+  assert.equal(hostOf(b), 'A');
+});
+
 test('drop-in: a newcomer picks a class in their own lobby, then lands beside a team mate at a fair level', () => {
   const { room, crew: [a] } = party(['A']);
   run(room, 90, () => a.move(1, 0.3));

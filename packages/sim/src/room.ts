@@ -42,6 +42,8 @@ interface Seat {
   profile: Profile;
   link: RoomLink | null;
   lostAt: number;
+  /** Gone long enough that somebody present should be host instead. */
+  lapsed: boolean;
   input: InputQueue;
   /** In the current run (as opposed to picking a class while friends play). */
   inRun: boolean;
@@ -57,6 +59,8 @@ interface Seat {
 }
 
 const RECLAIM_MS = 60_000;
+/** Sending the invite from a phone puts the browser to sleep. The room has to outlast a chat about it. */
+const FOUNDER_RECLAIM_MS = 10 * 60_000;
 /** Someone whose wifi blinked is not worth killing. */
 const LOST_SHIELD_MS = 10_000;
 /** Let the last blow, or the last stand, play out before the summary. */
@@ -73,6 +77,9 @@ export class Room {
   world: World | null = null;
   private seats: Seat[] = [];
   private hostId = 0;
+  /** Whoever opened the room. They are host whenever they are here, until they leave on purpose. */
+  private founder: string | null = null;
+  private opened = false;
   private night = 1;
   private outcomeTicks = 0;
 
@@ -99,6 +106,8 @@ export class Room {
 
   join(link: RoomLink, hello: Hello): JoinResult {
     const known = hello.token ? this.seats.find((s) => s.token === hello.token) : undefined;
+    const founding = !this.opened || (this.founder !== null && hello.token === this.founder);
+    this.opened = true;
     let seat = known;
     if (!seat) {
       if (this.seats.length >= this.capacity) this.evictLost();
@@ -108,13 +117,17 @@ export class Room {
     }
     const old = seat.link;
     seat.link = link;
+    seat.lapsed = false;
     if (old && old !== link) old.replaced?.();
     if (!seat.inRun) seat.ready = false;
     seat.input.reset();
     seat.levelVersion = 0;
     seat.draft = null;
     seat.events = [];
-    if (!this.seats.some((s) => s.link && s.id === this.hostId)) this.setHost(seat);
+    if (founding) {
+      this.founder = seat.token;
+      this.setHost(seat);
+    } else this.migrateHost();
     this.toSeat(seat, {
       type: 'welcome', playerId: seat.id, token: seat.token, room: this.stateFor(seat), profile: seat.profile
     });
@@ -130,18 +143,22 @@ export class Room {
     seat.link = null;
     seat.lostAt = now;
     seat.input.reset();
-    if (left) this.dropSeat(seat);
+    if (left) {
+      if (seat.token === this.founder) this.founder = null;
+      this.dropSeat(seat);
+    }
     this.migrateHost();
     this.broadcast();
   }
 
   /** Call about once a second. Gives up seats nobody came back for. */
   sweep(now: number): void {
-    const gone = this.seats.filter((s) => !s.link && now - s.lostAt > RECLAIM_MS);
-    if (gone.length === 0) return;
+    const before = this.hostId;
+    for (const s of this.seats) if (!s.link && now - s.lostAt > RECLAIM_MS) s.lapsed = true;
+    const gone = this.seats.filter((s) => s.lapsed && (s.inRun || s.token !== this.founder || now - s.lostAt > FOUNDER_RECLAIM_MS));
     for (const seat of gone) this.dropSeat(seat);
     this.migrateHost();
-    this.broadcast();
+    if (gone.length > 0 || this.hostId !== before) this.broadcast();
   }
 
   /* ----- Messages ----- */
@@ -414,7 +431,7 @@ export class Room {
     const taken = new Set(this.seats.map((s) => s.classId));
     return {
       id, name: cleanName(hello.name), classId: CLASS_IDS.find((c) => !taken.has(c)) ?? CLASS_IDS[0], ready: false,
-      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, lostAt: 0,
+      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, lostAt: 0, lapsed: false,
       input: new InputQueue(), inRun: false, summary: null, events: [], levelVersion: 0, draft: null,
       inputLimit: new RateLimit(90, 120), commandLimit: new RateLimit(15, 40), pingLimit: new RateLimit(2, 4)
     };
@@ -422,7 +439,7 @@ export class Room {
 
   /** In the lobby a seat held for someone who dropped gives way to someone who is here. Never mid-run. */
   private evictLost(): void {
-    const lost = this.seats.filter((s) => !s.link && !s.inRun).sort((a, b) => a.lostAt - b.lostAt)[0];
+    const lost = this.seats.filter((s) => !s.link && !s.inRun && (s.lapsed || s.token !== this.founder)).sort((a, b) => a.lostAt - b.lostAt)[0];
     if (lost) this.dropSeat(lost);
   }
 
@@ -438,8 +455,9 @@ export class Room {
     if (!this.world) this.night = Math.min(this.night, seat.profile.nightUnlocked);
   }
 
+  /** A host who drops out of the lobby for a moment is still the host. Mid-run somebody present has to be. */
   private migrateHost(): void {
-    if (this.seats.some((s) => s.link && s.id === this.hostId)) return;
+    if (this.seats.some((s) => s.id === this.hostId && (s.link || (!this.world && !s.lapsed)))) return;
     const next = this.seats.find((s) => s.link && s.inRun) ?? this.seats.find((s) => s.link);
     if (next) this.setHost(next);
   }

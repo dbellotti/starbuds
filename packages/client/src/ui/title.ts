@@ -1,3 +1,4 @@
+import { needsHomeScreen } from '../phone';
 import type { Ctx } from './ctx';
 import { bindFill, gem, h } from './dom';
 import { focusable, move } from './nav';
@@ -71,6 +72,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
     'div', 'title-small',
     ctx.button('Settings', () => ctx.open('settings'), 'quiet'),
     ctx.button('How to play', () => ctx.open('howto'), 'quiet'),
+    needsHomeScreen() && ctx.button('Full screen', () => ctx.open('homescreen'), 'quiet'),
     ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
   const busy = h('p', 'title-busy', 'Knocking on the barn door...');

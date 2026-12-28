@@ -95,6 +95,8 @@ function drawRift(b: Brush, x: number, y: number, progress: number): void {
 
 export function drawPickups(b: Brush, list: PickupSnap[]): void {
   const { shapes: s, decals, lights } = b;
+  // A field of motes is one bright thing, not eighty.
+  const glow = Math.min(b.calm, Math.max(0.35, 20 / Math.max(20, list.length)));
   for (const p of list) {
     const phase = b.time * 2.6 + p.id * 1.7;
     const bob = Math.sin(phase) * 2;
@@ -102,7 +104,7 @@ export function drawPickups(b: Brush, list: PickupSnap[]): void {
       case 'xp':
         // The only small bright thing on the ground, so it can be read at a glance from across the screen.
         s.gem.add(p.x, 11 + bob * 1.6, p.y, phase, 7, 8.5, 7, MOTE[p.id % 3], 1);
-        lights.add(p.x, p.y, 24, SPARK, 1.15);
+        lights.add(p.x, p.y, 24, SPARK, 1.15 * glow);
         break;
       case 'xp-big':
         s.gem.add(p.x, 15 + bob * 1.6, p.y, phase, 12, 14, 12, MOTE[p.id % 3], 1);

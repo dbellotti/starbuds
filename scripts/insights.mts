@@ -21,12 +21,13 @@ function option(name: string): string | null {
 
 type Raw = [uuid: string, event: string, at: string, who: string, properties: string | Record<string, unknown>];
 
-/** curl, because it follows the proxy settings of wherever this runs. The key travels on stdin, out of the process list. */
+/** Always a fresh answer: PostHog otherwise repeats a recent one, without the runs since.
+ * curl, because it follows the proxy settings of wherever this runs. The key travels on stdin, out of the process list. */
 function query(sql: string): Raw[] {
   const key = process.env.POSTHOG_API_KEY;
   const config = [
     `url = "https://us.posthog.com/api/projects/${PROJECT}/query/"`, 'header = "Content-Type: application/json"',
-    ...(key ? [`header = "Authorization: Bearer ${key}"`] : []), `data = ${JSON.stringify(JSON.stringify({ query: { kind: 'HogQLQuery', query: sql } }))}`
+    ...(key ? [`header = "Authorization: Bearer ${key}"`] : []), `data = ${JSON.stringify(JSON.stringify({ query: { kind: 'HogQLQuery', query: sql }, refresh: 'force_blocking' }))}`
   ].join('\n');
   const text = execFileSync('curl', ['-sS', '--max-time', '50', '--config', '-'], { input: config, encoding: 'utf8', maxBuffer: 1 << 28 });
   let body: { results?: Raw[]; detail?: string };

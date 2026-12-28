@@ -15,6 +15,15 @@ export interface Brush {
   density: number;
   /** 1, or less when the player asked for reduced flashing. */
   flash: number;
+  /** How much of themselves friendly effects may show right now; see `Calm`. */
+  calm: number;
+}
+
+/** Turns everything drawn from here on down to `ground`, and see-through shapes to `air`. Reset with `veil(b, 1)`. */
+export function veil(b: Brush, ground: number, air = ground): void {
+  b.shapes.veil(air);
+  b.decals.fade = ground;
+  b.lights.fade = ground;
 }
 
 /** Steady trickle: how many times something at `rate` per second happens this frame. */
