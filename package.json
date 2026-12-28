@@ -9,6 +9,7 @@
     "build": "npm run build --workspaces --if-present",
     "dev": "npm run dev --workspaces --if-present",
     "dev:all": "node scripts/dev-all.js",
+    "play": "tsx scripts/play.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "lint:fix": "npm run lint --workspaces --if-present -- --fix",
     "test": "tsx --test \"packages/*/tests/**/*.test.ts\"",
