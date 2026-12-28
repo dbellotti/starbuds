@@ -7,9 +7,10 @@ import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
-import { goFullscreen } from './phone';
+import { goFullscreen, isPhone } from './phone';
 import { createRenderer } from './render';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
+import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
 
 export async function startApp(): Promise<void> {
@@ -26,6 +27,12 @@ export async function startApp(): Promise<void> {
   const renderer = createRenderer();
   const input = createInput(canvas);
   const ui = createUi();
+
+  const telemetry = new Telemetry(
+    createSender(() => settings.shareStats),
+    () => ({ phone: isPhone(), controls: input.device, detail: settings.quality })
+  );
+  window.addEventListener('pagehide', () => telemetry.ended('closed'));
 
   let room: RoomState | null = null;
   let localId = 0;
@@ -64,11 +71,16 @@ export async function startApp(): Promise<void> {
     createRoom: (name) => connect(net.joinOnline(name, null, profile)),
     joinRoom: (name, code) => connect(net.joinOnline(name, code.toUpperCase(), profile)),
     leave: () => {
+      telemetry.ended('left');
       net.leave();
       backToTitle();
     },
-    send: (message) => net.send(message),
+    send: (message) => {
+      if (message.type === 'abandon') telemetry.quit();
+      net.send(message);
+    },
     changeSettings: (next) => {
+      if (settings.shareStats && !next.shareStats) forgetBrowser();
       settings = next;
       saveSettings(next);
       renderer.applySettings(next);
@@ -84,6 +96,7 @@ export async function startApp(): Promise<void> {
   audio.applySettings(settings);
   await renderer.init(canvas, settings, (p) => ui.setLoading(p));
   ui.showTitle(joinCode);
+  telemetry.opened(profile.runs > 0);
 
   const unlock = (): void => void audio.unlock();
   window.addEventListener('pointerdown', unlock);
@@ -103,6 +116,7 @@ export async function startApp(): Promise<void> {
   net.onStatus((status) => {
     ui.setStatus(status);
     if (status === 'closed' && room) {
+      telemetry.ended('disconnected');
       if (!explained) ui.showError('The connection dropped and could not be recovered.');
       backToTitle();
     }
@@ -143,6 +157,7 @@ export async function startApp(): Promise<void> {
 
   function applyRoom(next: RoomState): void {
     room = next;
+    telemetry.room(next, localId);
     if (!next.solo) setUrlRoom(next.code);
     renderer.setPlayers(next.players);
     audio.setPlayers(next.players);
@@ -183,6 +198,7 @@ export async function startApp(): Promise<void> {
       if (me) {
         origin.x = me.x;
         origin.y = me.y;
+        if (!frame.snapshot.paused) telemetry.frame(dt, frame.snapshot.stage.index, me.level);
       }
       if (events.length > 0) {
         renderer.handleEvents(events, localId);
