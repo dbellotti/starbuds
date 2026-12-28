@@ -79,6 +79,7 @@
   .draft-solo .card-foot { padding-top: 0.5rem; }
 
   .stage-card { padding: 1rem 0 0.8rem; }
+  .stage-count { margin-bottom: 0.3rem; font-size: 1rem; }
   .stage-card h2 { font-size: 2.4rem; }
   .stage-card p { font-size: 1.05rem; margin-top: 0.3rem; }
   .fallen h2 { font-size: 2.2rem; }
@@ -130,6 +131,10 @@
   .summary-head h1 { font-size: 1.9rem; }
   .summary-line { margin-top: 0; }
   .summary-facts { margin-top: 0; font-size: 0.85rem; }
+  .route { margin-top: 0.25rem; }
+  .route li { padding-top: 0.15rem; border-top-width: 0.2rem; }
+  .route strong { font-size: 0.82rem; }
+  .route span { font-size: 0.78rem; line-height: 1.1; }
   .summary-players { width: 100%; gap: 0.5rem; }
   .summary-player { flex: 1 1 0; min-width: 0; max-width: 25rem; padding: 0.4rem 0.7rem; }
   .summary-who { margin-bottom: 0.1rem; }
@@ -138,6 +143,8 @@
   .summary-player .stat-list { font-size: 0.82rem; gap: 0 0.5rem; }
   .summary-build { gap: 0.15rem; max-height: 3.2rem; overflow: hidden; }
   .summary-build .art { zoom: 0.8; }
+  .summary:has([data-count='3'], [data-count='4']) .route span { display: none; }
+  .summary:has([data-count='3'], [data-count='4']) .summary-build { max-height: 1.5rem; }
   .summary-rate { min-height: 1.8rem; gap: 0.3rem; font-size: 0.85rem; }
   .summary-rate .btn { min-height: 0; }
   .summary-foot { grid-auto-flow: column; align-items: center; gap: 1.2rem; }

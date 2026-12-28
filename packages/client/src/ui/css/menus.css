@@ -188,13 +188,20 @@
 .stat-list dd { font-family: var(--display); text-align: right; }
 
 /* ---------- Summary ---------- */
-.summary { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5rem; padding: 1.5rem; background: linear-gradient(98deg, rgb(48 16 30 / 0.9) 0 24%, rgb(34 14 32 / 0.88) 24% 66%, rgb(24 12 28 / 0.92) 66%); }
+.summary { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.9rem; padding: 1rem; background: linear-gradient(98deg, rgb(48 16 30 / 0.9) 0 24%, rgb(34 14 32 / 0.88) 24% 66%, rgb(24 12 28 / 0.92) 66%); }
 .summary.is-victory { background: linear-gradient(98deg, rgb(22 48 62 / 0.88) 0 24%, rgb(26 34 60 / 0.86) 24% 66%, rgb(24 20 46 / 0.92) 66%); }
 .summary-head { text-align: center; }
 .summary-head h1 { font-size: 4.6rem; color: #f0866a; text-shadow: 0 0.28rem 0 #4a1722; }
 .is-victory .summary-head h1 { color: #ffe3a1; text-shadow: 0 0.28rem 0 #7a4a24; }
 .summary-line { font-size: 1.25rem; margin-top: 0.7rem; }
 .summary-facts { color: var(--dim); margin-top: 0.2rem; }
+.route { display: flex; justify-content: center; gap: 0.4rem; margin: 0.45rem 0 0; padding: 0; list-style: none; }
+.route li { width: 11.5rem; padding-top: 0.45rem; border-top: 0.3rem solid rgb(242 227 194 / 0.18); color: var(--dim); }
+.route strong, .route span { display: block; }
+.route strong { font-size: 0.95rem; }
+.route span { font-size: 0.85rem; }
+.route .is-cleared { border-color: #e3ab68; }
+.route .is-here { border-color: #f0866a; color: var(--cream); }
 .summary-players { display: flex; gap: 0.9rem; justify-content: center; }
 .summary-player { width: 18.2rem; padding: 0.9rem 1.2rem 1.1rem; animation: rise 0.35s ease-out backwards; }
 .summary-player:nth-child(2) { animation-delay: 0.08s; }

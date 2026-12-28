@@ -92,6 +92,7 @@
 
 /* ---------- Moments ---------- */
 .stage-card { position: absolute; left: 0; right: 0; top: 24%; padding: 1.9rem 0 1.5rem; text-align: center; background: linear-gradient(96deg, transparent 0 12%, rgb(20 16 31 / 0.55) 12% 20%, rgb(20 16 31 / 0.82) 20% 81%, rgb(20 16 31 / 0.55) 81% 88%, transparent 88%); clip-path: polygon(0 0, 100% 9%, 100% 100%, 0 90%); animation: stage 4.2s ease-out both; }
+.stage-count { display: block; margin-bottom: 0.5rem; font-size: 1.15rem; color: var(--bronze, #e3ab68); }
 .stage-card h2 { font-size: 4rem; color: #ffe3a1; text-shadow: 0 0.25rem 0 #6b3a24; }
 .stage-card p { font-size: 1.3rem; margin-top: 0.6rem; }
 @keyframes stage { 0% { opacity: 0; transform: translateX(-2.5rem); } 9%, 84% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(2rem); } }

@@ -85,7 +85,12 @@ export function createSummary(ctx: Ctx, playAgain: () => void): SummaryScreen {
         h('h1', '', summary.victory ? 'Lights out' : 'You are compost'),
         h('p', 'summary-line', summary.victory ? VICTORY_LINE : killer ? KILLED_BY[killer] : KILLED_BY_NOTHING),
         h('p', 'summary-facts', `Night ${summary.night}. ${clock(summary.seconds)} on the clock. `,
-          summary.victory ? 'All three stages cleared.' : `Fell at ${stage.name}${killer ? ` to ${ENEMIES[killer].name}` : ''}.`)
+          summary.victory ? 'All three stages cleared.' : `Fell at ${stage.name}${killer ? ` to ${ENEMIES[killer].name}` : ''}.`),
+        h('ol', 'route', ...STAGES.map((s, i) => {
+          const state = summary.victory || i < summary.stage ? 'is-cleared' : i === summary.stage ? 'is-here' : 'is-ahead';
+          const said = { 'is-cleared': 'Cleared', 'is-here': 'You got here', 'is-ahead': 'Not reached' }[state];
+          return h('li', state, h('strong', '', s.name), h('span', '', said));
+        }))
       );
       list.replaceChildren(...summary.players.map((p) => player(p, summary.players.length > 1)));
       list.dataset.count = String(summary.players.length);

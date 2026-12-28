@@ -2,6 +2,7 @@
  * Dev-only page: drives the renderer with a scripted fake snapshot stream.
  *   ?stage=0..2  &seed=n  &mode=calm|fight|zones|shots|fx|stage|title|lobby|sim  &quality=low|medium|high
  *   mode=sim runs the real World with the bot: &class=hen|frog|bat|snake &from=hunt|boss|cleared &mortal
+ *   &build=id,id*3,...&level=n gives every hero those cards; &skip=n runs n ticks unseen; &until=n freezes on tick n.
  *   &at=spawn|boss|shard0|shard1|shard2|edge|x,y  &heroes=n
  */
 import {
@@ -12,6 +13,7 @@ import {
 import { World } from '@starbuds/sim';
 
 import { botInput } from '../../sim/src/bot';
+import { takeCard } from '../../sim/src/drafts';
 import { DEFAULT_SETTINGS, type Settings } from '../src/contracts';
 import { createRenderer } from '../src/render';
 
@@ -241,6 +243,13 @@ function openSim(): World {
     players: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'bot', classId: CLASS_IDS[(first + i) % 4], ranks: {} }))
   });
   world = w;
+  for (const p of w.players) {
+    p.level = Number(q.get('level') ?? p.level);
+    for (const card of q.get('build')?.split(',') ?? []) {
+      const [id, times] = card.split('*');
+      for (let i = 0; i < Number(times ?? 1); i += 1) takeCard(w, p, id);
+    }
+  }
   if (from !== 'hunt') {
     while (w.stage.phase === 'intro') simTick();
     for (const s of w.stage.shards) s.done = true;
@@ -255,6 +264,7 @@ function openSim(): World {
     }
     for (const p of w.players) p.x = (w.stage.rift?.x ?? p.x) - 60 - p.id * 40;
   }
+  for (let i = 0; i < Number(q.get('skip') ?? 0); i += 1) simTick();
   w.takeEvents();
   return w;
 }
@@ -283,6 +293,10 @@ async function main(): Promise<void> {
   const step = (dt: number): void => {
     if (mode === 'title' || mode === 'lobby') renderer.renderMenu(dt, mode);
     else if (world) {
+      if (world.tick >= Number(q.get('until') ?? Infinity)) {
+        report.__frozen = true;
+        return;
+      }
       const version = world.levelVersion;
       simTick();
       if (world.levelVersion !== version) renderer.loadLevel(world.level);

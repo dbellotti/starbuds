@@ -58,6 +58,9 @@ export class Instances {
 
 /** Instanced faceted mesh. See POOL_VERTEX for the layout. */
 export class Pool extends Instances {
+  /** Multiplies the alpha of what is added next. See-through pools only: solid ones would just go dark. */
+  fade = 1;
+
   add(
     x: number, y: number, z: number, yaw: number, sx: number, sy: number, sz: number, c: Rgb, glow = 0, alpha = 1,
     pitch = 0, roll = 0, additive = 0, own = 0
@@ -77,7 +80,7 @@ export class Pool extends Instances {
     d[o + 8] = c[0];
     d[o + 9] = c[1];
     d[o + 10] = c[2];
-    d[o + 11] = alpha;
+    d[o + 11] = alpha * this.fade;
     d[o + 12] = glow;
     d[o + 13] = roll;
     d[o + 14] = additive;

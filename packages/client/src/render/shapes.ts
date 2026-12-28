@@ -133,6 +133,11 @@ export class Shapes {
     for (const p of this.all) this.group.add(p.mesh);
   }
 
+  /** Turns see-through shapes added from here on down (or, with 1, back up). */
+  veil(k: number): void {
+    this.puff.fade = this.flame.fade = this.beam.fade = this.streak.fade = this.ring.fade = this.dome.fade = k;
+  }
+
   begin(): void {
     for (const p of this.all) p.begin();
   }

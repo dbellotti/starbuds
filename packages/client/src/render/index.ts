@@ -78,7 +78,7 @@ class WorldRenderer implements GameRenderer {
     const lights = new Lights();
     const particles = new Particles(PARTICLES);
     this.numbers = new Numbers();
-    this.brush = { shapes, decals, lights, particles, time: 0, dt: 0, density: 1, flash: 1 };
+    this.brush = { shapes, decals, lights, particles, time: 0, dt: 0, density: 1, flash: 1, calm: 1 };
     this.effects = new Effects(
       this.brush, this.numbers,
       { trauma: (n) => this.rig.addTrauma(n), punch: (n) => this.rig.addPunch(n) },

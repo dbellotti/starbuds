@@ -1,6 +1,11 @@
-import type { EnemyKind } from '@starbuds/shared';
+import { STAGES, type EnemyKind } from '@starbuds/shared';
 
 /** Every line that is voice rather than data. Dry, short, and never at the cost of being clear. */
+
+/** `index` counts from 0. Says plainly when there is nothing after this one. */
+export function stageCount(index: number): string {
+  return index >= STAGES.length - 1 ? `Stage ${index + 1} of ${STAGES.length}, the last one` : `Stage ${index + 1} of ${STAGES.length}`;
+}
 
 export const NIGHT_LINES = [
   'The woods are still working it out.',

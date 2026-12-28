@@ -3,7 +3,7 @@ import type { ZoneSnap } from '@starbuds/shared';
 import { Shape } from './decals';
 import { HOSTILE, HOSTILE_HOT, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
-import { lightning, rand, trickle, type Brush } from './stage';
+import { lightning, rand, trickle, veil, type Brush } from './stage';
 
 const WHITE: Rgb = [1, 1, 1];
 const VOID: Rgb = [0.03, 0.01, 0.06];
@@ -15,7 +15,9 @@ const STINK: Rgb = rgb(0xb84a86);
 
 export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb): void {
   // Friendly first, so a telegraph is never buried under our own fireworks.
+  veil(b, b.calm);
   for (const z of zones) if (!z.hostile) drawZone(b, z, colorOf(z.owner));
+  veil(b, 1);
   for (const z of zones) if (z.hostile) drawZone(b, z, HOSTILE);
 }
 

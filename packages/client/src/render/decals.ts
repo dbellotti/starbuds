@@ -30,6 +30,9 @@ const quad = (): THREE.BufferGeometry => {
 };
 
 export class Decals extends Instances {
+  /** Multiplies the alpha of what is added next. */
+  fade = 1;
+
   constructor(capacity = 320) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'decals', uniforms: shared, transparent: true, depthWrite: false, ...PREMULTIPLIED,
@@ -179,7 +182,7 @@ void main() {
     d[o + 8] = c[0];
     d[o + 9] = c[1];
     d[o + 10] = c[2];
-    d[o + 11] = alpha;
+    d[o + 11] = alpha * this.fade;
     d[o + 12] = inner;
     d[o + 13] = seed;
     d[o + 14] = r;
@@ -199,6 +202,9 @@ void main() {
 
 /** Pools of light. Screen blending saturates instead of stacking, so forty effects in one spot never burn out to white. */
 export class Lights extends Instances {
+  /** Multiplies the power of what is added next. */
+  fade = 1;
+
   constructor(capacity = 220) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'lights', uniforms: shared, transparent: true, depthWrite: false,
@@ -224,15 +230,16 @@ void main() {
 
   add(x: number, z: number, r: number, c: Rgb, power: number): void {
     if (this.count >= this.capacity || power <= 0) return;
+    const k = power * this.fade;
     const d = this.data;
     const o = this.count * 8;
     this.count += 1;
     d[o] = x;
     d[o + 1] = z;
     d[o + 2] = r;
-    d[o + 4] = c[0] * power;
-    d[o + 5] = c[1] * power;
-    d[o + 6] = c[2] * power;
+    d[o + 4] = c[0] * k;
+    d[o + 5] = c[1] * k;
+    d[o + 6] = c[2] * k;
   }
 
   override dispose(): void {

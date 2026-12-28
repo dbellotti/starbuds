@@ -3,7 +3,7 @@ import type { ProjectileSnap } from '@starbuds/shared';
 import { Shape } from './decals';
 import { GOLD, HOSTILE, HOSTILE_HOT, WARM, type Rgb } from './palette';
 import { Mote } from './particles';
-import { rand, trickle, type Brush } from './stage';
+import { rand, trickle, veil, type Brush } from './stage';
 
 const SLOTS = 1024;
 const SHELL: Rgb = [1, 0.93, 0.8];
@@ -32,7 +32,10 @@ export class ProjectileArt {
   private readonly births = new Births();
 
   draw(b: Brush, list: ProjectileSnap[], colorOf: (owner: number) => Rgb): void {
-    for (const p of list) this.one(b, p, p.hostile ? HOSTILE : colorOf(p.owner));
+    veil(b, b.calm);
+    for (const p of list) if (!p.hostile) this.one(b, p, colorOf(p.owner));
+    veil(b, 1);
+    for (const p of list) if (p.hostile) this.one(b, p, HOSTILE);
   }
 
   private trail(b: Brush, p: ProjectileSnap, c: Rgb, yaw: number, speed: number, length: number, width: number, alpha: number): void {

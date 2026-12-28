@@ -9,6 +9,7 @@ import { bind, bindClass, bindFill, bindShow, bindText, gem, h } from './dom';
 import { stacksOf } from './stats';
 import { Tips } from './tips';
 import type { TipState } from './tips';
+import { stageCount } from './words';
 
 const BOSS_TICKS: Record<string, number[]> = { howler: [0.5], harvester: [0.5], heart: [0.66, 0.33] };
 const CALLOUT_SECONDS = 2.4;
@@ -139,9 +140,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const showDanger = bindShow(danger);
 
   /* Stage title card, downed and dead */
+  const cardCount = h('strong', 'stage-count', '');
   const cardTitle = h('h2', '', '');
   const cardLine = h('p', '', '');
-  const stageCard = h('div', 'stage-card', cardTitle, cardLine);
+  const stageCard = h('div', 'stage-card', cardCount, cardTitle, cardLine);
   const showCard = bindShow(stageCard);
   const fallenTitle = h('h2', '', '');
   const fallenLine = h('p', '', '');
@@ -283,9 +285,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       if (stage.index !== stageIndex) {
         stageIndex = stage.index;
         cardLeft = CARD_SECONDS;
+        cardCount.textContent = stageCount(stage.index);
         cardTitle.textContent = def.name;
         cardLine.textContent = def.subtitle;
-        setStage(def.name);
+        setStage(`${stage.index + 1} of ${STAGES.length}: ${def.name}`);
       }
       // A draft can open the moment a run starts; the title waits its turn.
       if (!s.paused) cardLeft -= dt;
