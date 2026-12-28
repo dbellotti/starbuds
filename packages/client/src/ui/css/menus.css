@@ -207,6 +207,7 @@
 .summary-who .who { font-size: 1.25rem; }
 .summary-who .class-role { font-size: 0.85rem; }
 .summary-build { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.9rem; min-height: 1.9rem; }
+.summary-rate { display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 2.4rem; color: var(--dim); }
 .summary-foot { display: grid; gap: 1.2rem; justify-items: center; }
 .summary-dust { display: flex; align-items: center; gap: 0.6rem; font-size: 1.1rem; --gem: var(--stardust); }
 .summary-dust .gem, .summary-dust strong { font-size: 2.4rem; }

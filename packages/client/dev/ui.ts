@@ -175,7 +175,8 @@ const actions: UiActions = {
   },
   send: reply,
   changeSettings: (next) => ui.setSettings((settings = next)),
-  sound: () => {}
+  sound: () => {},
+  rate: () => {}
 };
 
 function show(name: string): void {

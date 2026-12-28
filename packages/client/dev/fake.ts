@@ -69,7 +69,7 @@ export const drafts: Record<'skill' | 'mutation' | 'epic', Draft> = {
 
 export function summary(victory: boolean, solo: boolean): RunSummary {
   const one = (id: number, name: string, classId: ClassId, build: string[], stardust: number): RunSummary['players'][number] => ({
-    id, name, classId, level: 14 + id, kills: 412 - id * 61, damage: 48211 - id * 6130, damageTaken: 611 + id * 97, revives: id % 3, stardust, build
+    id, name, classId, level: 14 + id, kills: 412 - id * 61, damage: 48211 - id * 6130, damageTaken: 611 + id * 97, revives: id % 3, stardust, build, stages: []
   });
   const nodes = (id: ClassId): string[] => CLASSES[id].branches.flatMap((b) => b.nodes.slice(0, 2).map((n) => n.id));
   const players = [one(1, 'Turnip', 'hen', BUILD, 148)];

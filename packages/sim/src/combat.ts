@@ -32,6 +32,7 @@ export function damageEnemy(w: World, e: Enemy, amount: number, o: HitOptions): 
   w.emit({ type: 'hit', target: e.id, x: e.x, y: e.y, amount: Math.round(dealt), crit, source: o.source });
   if (source) {
     source.totals.damage += dealt;
+    source.records[source.records.length - 1].damage += dealt;
     onPlayerHit(w, source, e, dealt, crit, o);
   }
   if (e.hp <= 0 && !e.dead) killEnemy(w, e, source, o);
@@ -58,7 +59,7 @@ export const capBlow = (w: World, p: Player, amount: number): number =>
   Math.min(amount, p.stats.maxHp * (WORST_BLOW + PARTY_BLOW * (w.players.length - 1)));
 
 /** The ONLY way to hurt a player. `attacker` is null for hazards with no living owner. */
-export function damagePlayer(w: World, p: Player, amount: number, attacker: Enemy | null, x: number, y: number): number {
+export function damagePlayer(w: World, p: Player, amount: number, attacker: Enemy | null, x: number, y: number, via = ''): number {
   if (p.status !== 'alive' || amount <= 0) return 0;
   if (p.iframes > 0 || p.dashT > 0) {
     beforePlayerHurt(w, p, 0, attacker, true);
@@ -71,12 +72,17 @@ export function damagePlayer(w: World, p: Player, amount: number, attacker: Enem
   dealt -= absorbed;
   p.hp -= dealt;
   p.totals.taken += dealt;
+  const record = p.records[p.records.length - 1];
+  const culprit = `${attacker?.kind ?? 'world'}${via && `:${via}`}`;
+  record.taken += dealt;
+  record.hurtBy[culprit] = (record.hurtBy[culprit] ?? 0) + dealt;
   p.iframes = HURT_IFRAMES;
   w.emit({ type: 'hurt', player: p.id, amount: Math.round(dealt + absorbed), x, y });
   if (p.hp <= 0 && !beforePlayerDeath(w, p)) {
     if (attacker) w.killedBy = attacker.kind;
     p.hp = 0;
     p.status = 'downed';
+    record.downs += 1;
     p.revive = 0;
     p.vx = 0;
     p.vy = 0;

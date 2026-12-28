@@ -21,6 +21,8 @@ function bundleBudget(maxKb: number): Plugin {
 
 export default defineConfig({
   plugins: [bundleBudget(300)],
+  // Balance changes between deploys; play statistics must say which one they are about.
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   worker: { format: 'es' },
   server: { host: true, port: 5173 },
   build: { target: 'es2022', chunkSizeWarningLimit: 900 }

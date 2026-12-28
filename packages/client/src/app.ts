@@ -30,7 +30,7 @@ export async function startApp(): Promise<void> {
 
   const telemetry = new Telemetry(
     createSender(() => settings.shareStats),
-    () => ({ phone: isPhone(), controls: input.device, detail: settings.quality })
+    () => ({ phone: isPhone(), build_date: __BUILD_DATE__, controls: input.device, detail: settings.quality })
   );
   window.addEventListener('pagehide', () => telemetry.ended('closed'));
 
@@ -77,6 +77,8 @@ export async function startApp(): Promise<void> {
     },
     send: (message) => {
       if (message.type === 'abandon') telemetry.quit();
+      if (message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
+      if (message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
       net.send(message);
     },
     changeSettings: (next) => {
@@ -87,7 +89,8 @@ export async function startApp(): Promise<void> {
       audio.applySettings(next);
       ui.setSettings(next);
     },
-    sound: (sound) => audio.ui(sound)
+    sound: (sound) => audio.ui(sound),
+    rate: (verdict) => telemetry.rated(verdict)
   };
 
   ui.mount(root, actions, renderer);
@@ -139,6 +142,7 @@ export async function startApp(): Promise<void> {
         break;
       case 'draft':
         ui.setDraft(message.draft);
+        telemetry.offered(message.draft);
         break;
       case 'profile':
         profile = message.profile;
@@ -157,7 +161,7 @@ export async function startApp(): Promise<void> {
 
   function applyRoom(next: RoomState): void {
     room = next;
-    telemetry.room(next, localId);
+    telemetry.room(next, localId, profile);
     if (!next.solo) setUrlRoom(next.code);
     renderer.setPlayers(next.players);
     audio.setPlayers(next.players);
@@ -198,7 +202,7 @@ export async function startApp(): Promise<void> {
       if (me) {
         origin.x = me.x;
         origin.y = me.y;
-        if (!frame.snapshot.paused) telemetry.frame(dt, frame.snapshot.stage.index, me.level);
+        if (!frame.snapshot.paused) telemetry.frame(dt, frame.snapshot.stage.index, frame.snapshot.stage.phase, me.level);
       }
       if (events.length > 0) {
         renderer.handleEvents(events, localId);

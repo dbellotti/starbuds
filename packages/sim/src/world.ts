@@ -81,6 +81,7 @@ export class World {
 
   addPlayer(setup: PlayerSetup): Player {
     const player = createPlayer(this, setup);
+    this.openRecord(player);
     this.players.push(player);
     return player;
   }
@@ -120,6 +121,7 @@ export class World {
     stepProjectiles(this);
     stepZones(this);
     stepPickups(this);
+    this.keepRecords();
     stepDirector(this);
     this.enemies = compact(this.enemies);
     this.projectiles = compact(this.projectiles);
@@ -157,6 +159,24 @@ export class World {
       rift: null, bossId: 0
     };
     startStage(this);
+    for (const p of this.players) this.openRecord(p);
+  }
+
+  private openRecord(p: Player): void {
+    p.records.push({
+      stage: this.stage.index, cleared: false, huntSeconds: 0, bossSeconds: 0, level: p.level, damage: 0, taken: 0, downs: 0, hurtBy: {}
+    });
+  }
+
+  private keepRecords(): void {
+    const { phase } = this.stage;
+    for (const p of this.players) {
+      const r = p.records[p.records.length - 1];
+      r.level = p.level;
+      if (phase === 'hunt') r.huntSeconds += TICK_DT;
+      else if (phase === 'boss') r.bossSeconds += TICK_DT;
+      else if (phase === 'cleared') r.cleared = true;
+    }
   }
 
   player(id: number): Player | undefined {
@@ -287,7 +307,12 @@ export class World {
       players: this.players.map((p) => ({
         id: p.id, name: p.name, classId: p.classId, level: p.level, kills: p.totals.kills,
         damage: Math.round(p.totals.damage), damageTaken: Math.round(p.totals.taken), revives: p.totals.revives,
-        stardust: Math.round(p.totals.stardust), build: [...p.buildOrder]
+        stardust: Math.round(p.totals.stardust), build: [...p.buildOrder],
+        stages: p.records.map((r) => ({
+          ...r, cleared: r.cleared || (this.outcome === 'victory' && r.stage === this.stage.index),
+          huntSeconds: Math.round(r.huntSeconds), bossSeconds: Math.round(r.bossSeconds), damage: Math.round(r.damage),
+          taken: Math.round(r.taken), hurtBy: Object.fromEntries(Object.entries(r.hurtBy).map(([k, v]) => [k, Math.round(v)]))
+        }))
       }))
     };
   }

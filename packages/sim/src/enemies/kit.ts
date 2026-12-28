@@ -217,25 +217,9 @@ export function blinkTo(w: World, e: Enemy, spot: { x: number; y: number } | nul
 
 /* ----- Damage ----- */
 
-const ledgers = new WeakMap<World, Record<string, number>>();
-
-/** Damage dealt to players so far by `kind` or `kind:source`. For balance tools; the sim never reads it. */
-export function damageLedger(w: World): Record<string, number> {
-  let l = ledgers.get(w);
-  if (!l) ledgers.set(w, (l = {}));
-  return l;
-}
-
-function blame(w: World, key: string, dealt: number): void {
-  if (dealt <= 0) return;
-  const l = damageLedger(w);
-  l[key] = (l[key] ?? 0) + dealt;
-}
-
 export function hurt(w: World, e: Enemy, p: Player, scale: number, x = e.x, y = e.y): number {
   const dealt = damagePlayer(w, p, capBlow(w, p, e.damage * scale), e, x, y);
   if (dealt > 0) leech(w, e, dealt);
-  blame(w, e.kind, dealt);
   return dealt;
 }
 
@@ -276,7 +260,7 @@ export function scorch(w: World, z: Zone, damage: number, attacker: Enemy | null
     if (w.time < (w.mem[key] ?? 0)) continue;
     w.mem[key] = w.time + HAZARD_TICK;
     const before = p.iframes;
-    blame(w, `${attacker?.kind ?? 'world'}:${z.kind}`, damagePlayer(w, p, damage, attacker, z.x, z.y));
+    damagePlayer(w, p, damage, attacker, z.x, z.y, z.kind);
     // A mutation or save may have granted real i-frames; only undo the ordinary ones.
     if (p.status === 'alive' && p.iframes <= 0.5) p.iframes = before;
   }
@@ -332,7 +316,6 @@ export function shoot(
     onHit: (_, __, hit) => {
       // Fresh i-frames mean it landed rather than being dodged.
       if (!('iframes' in hit) || hit.iframes < HURT_IFRAMES - 0.001) return;
-      blame(w, `${e.kind}:${kind}`, damage);
       leech(w, e, damage);
     }
   });

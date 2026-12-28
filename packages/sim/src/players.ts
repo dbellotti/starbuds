@@ -34,7 +34,8 @@ export function createPlayer(w: World, setup: PlayerSetup): Player {
       maxHp: 0, moveSpeed: 1, regen: 0, armor: 0, critChance: 0, critDamage: 1, projectiles: 0, pierce: 0,
       dashCharges: 0, lifesteal: 0
     },
-    totals: { kills: 0, damage: 0, taken: 0, revives: 0, stardust: 0 }
+    totals: { kills: 0, damage: 0, taken: 0, revives: 0, stardust: 0 },
+    records: []
   };
   recomputeStats(p);
   for (let level = 2; level <= p.level; level += 1) queueDraft(w, p, level % 2 === 0 ? 'skill' : 'mutation');

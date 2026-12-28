@@ -22,7 +22,19 @@ export function createSummary(ctx: Ctx, playAgain: () => void): SummaryScreen {
   again.dataset.first = '';
   const lobby = ctx.button('Back to the lobby', () => ctx.actions.send({ type: 'back-to-lobby' }), 'big', 'back');
   const leave = ctx.button('Leave', () => ctx.actions.leave(), 'quiet', 'back');
-  const el = h('section', 'screen summary', head, list, h('footer', 'summary-foot', dust, h('div', 'pair', lobby, again, leave)));
+  const thanks = h('span', '', 'Noted. The crows thank you.');
+  const verdicts = (['too easy', 'just right', 'too hard'] as const).map((verdict) => ctx.button(
+    `${verdict[0].toUpperCase()}${verdict.slice(1)}`, () => {
+      ctx.actions.rate(verdict);
+      again.focus();
+      for (const b of verdicts) b.hidden = true;
+      question.hidden = true;
+      thanks.hidden = false;
+    }, 'quiet'
+  ));
+  const question = h('span', '', 'How was that?');
+  const rating = h('div', 'summary-rate', question, ...verdicts, thanks);
+  const el = h('section', 'screen summary', head, list, rating, h('footer', 'summary-foot', dust, h('div', 'pair', lobby, again, leave)));
   let counting = 0;
 
   function countTo(target: number): void {
@@ -62,6 +74,10 @@ export function createSummary(ctx: Ctx, playAgain: () => void): SummaryScreen {
   return {
     el,
     show(summary) {
+      rating.hidden = !ctx.settings.shareStats;
+      question.hidden = false;
+      thanks.hidden = true;
+      for (const b of verdicts) b.hidden = false;
       const stage = STAGES[Math.min(summary.stage, STAGES.length - 1)];
       const killer = summary.killedBy;
       el.classList.toggle('is-victory', summary.victory);

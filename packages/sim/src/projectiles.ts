@@ -45,7 +45,7 @@ export function stepProjectiles(w: World): void {
         const r = p.radius + PLAYER_RADIUS * 0.8; // a little mercy
         if ((player.x - p.x) ** 2 + (player.y - p.y) ** 2 > r * r) continue;
         p.hitIds.push(player.id);
-        damagePlayer(w, player, capBlow(w, player, p.damage), owner, p.x, p.y);
+        damagePlayer(w, player, capBlow(w, player, p.damage), owner, p.x, p.y, p.kind);
         p.onHit?.(w, p, player);
         if (p.pierce-- <= 0) {
           end(w, p);

@@ -138,10 +138,13 @@
   .summary-player .stat-list { font-size: 0.82rem; gap: 0 0.5rem; }
   .summary-build { gap: 0.15rem; max-height: 3.2rem; overflow: hidden; }
   .summary-build .art { zoom: 0.8; }
+  .summary-rate { min-height: 1.8rem; gap: 0.3rem; font-size: 0.85rem; }
+  .summary-rate .btn { min-height: 0; }
   .summary-foot { grid-auto-flow: column; align-items: center; gap: 1.2rem; }
   .summary-dust { font-size: 0.9rem; }
   .summary-dust .gem, .summary-dust strong { font-size: 1.6rem; }
 }
 @media (max-width: 700px) {
+  .summary-players:not([data-count='1']) .stat-list dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .summary-dust > span:last-child { display: none; }
 }

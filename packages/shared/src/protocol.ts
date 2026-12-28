@@ -249,6 +249,23 @@ export interface RoomPlayer {
   build: string[];
 }
 
+/** How one stage went for one player. For balance: play statistics and the simulator read it, the game does not. */
+export interface StageRecord {
+  stage: number;
+  /** The boss died. */
+  cleared: boolean;
+  huntSeconds: number;
+  /** 0 if the boss never woke. */
+  bossSeconds: number;
+  /** On leaving the stage, or at the end. */
+  level: number;
+  damage: number;
+  taken: number;
+  downs: number;
+  /** Health lost, by enemy kind, or `kind:zone` and `kind:projectile`. `world` when nobody living is to blame. */
+  hurtBy: Record<string, number>;
+}
+
 export interface PlayerSummary {
   id: number;
   name: string;
@@ -260,6 +277,7 @@ export interface PlayerSummary {
   revives: number;
   stardust: number;
   build: string[];
+  stages: StageRecord[];
 }
 
 export interface RunSummary {
