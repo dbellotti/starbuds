@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 import type { ClassId, GameEvent, LevelData, PlayerSnap, Snapshot } from '@starbuds/shared';
 
-import { DEFAULT_SETTINGS, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
+import { DEFAULT_SETTINGS, watched, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
 import { CameraRig } from './cameraRig';
 import { Creatures } from './creatures';
 import { Decals, Lights } from './decals';
@@ -210,7 +210,7 @@ class WorldRenderer implements GameRenderer {
     const step = Math.min(dt, 0.1);
     this.begin(snapshot.paused ? 0 : step);
 
-    const hero = this.subject(snapshot.players, localId);
+    const hero = watched(snapshot.players, localId);
     if (hero) {
       if (this.needsSnap) this.rig.snap(hero.x, hero.y);
       this.needsSnap = false;
@@ -247,13 +247,6 @@ class WorldRenderer implements GameRenderer {
     if (hero && hero.status !== 'dead') this.rig.reveal(uHero.value, hero.x, hero.y, 62, width, height);
     if (snapshot.stage.bossId === 0) return;
     for (const e of snapshot.enemies) if (e.id === snapshot.stage.bossId) this.rig.reveal(uBoss.value, e.x, e.y - 14, 105, width, height);
-  }
-
-  /** The local hero, or whoever is still standing once they are gone. */
-  private subject(players: PlayerSnap[], localId: number): PlayerSnap | undefined {
-    const mine = players.find((p) => p.id === localId);
-    if (mine && mine.status !== 'dead') return mine;
-    return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
   }
 
   renderMenu(dt: number, scene: MenuScene): void {

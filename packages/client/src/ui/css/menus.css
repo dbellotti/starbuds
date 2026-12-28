@@ -37,8 +37,8 @@
 .room-code > div { display: flex; align-items: center; gap: 0.8rem; }
 .code { font-size: 2.3rem; letter-spacing: 0.12em; line-height: 0.9; user-select: text; -webkit-user-select: text; padding-top: 0.12em; }
 .lobby-classes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; min-height: 0; }
-.class-card { --c: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0.6rem 0.6rem 0.9rem; text-align: center; min-height: 17.5rem; pointer-events: auto; transition: transform 0.12s; }
-.class-stage { position: relative; display: grid; place-items: center; flex: 1; width: 100%; }
+.class-card { --c: 1.5rem; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0.6rem 0.6rem 0.9rem; text-align: center; min-height: 17.5rem; pointer-events: auto; }
+.class-stage { position: relative; display: grid; place-items: center; flex: 1; width: 100%; transition: transform 0.12s; }
 .class-stage::before { content: ''; position: absolute; left: 50%; bottom: 6%; width: 9.6rem; height: 9.6rem; transform: translateX(-50%); background: color-mix(in srgb, var(--gem) 22%, #1b1630); clip-path: polygon(50% 0, 93% 25%, 100% 72%, 62% 100%, 18% 92%, 0 48%, 12% 16%); opacity: 0.6; }
 .class-stage .art { position: relative; }
 .class-name { font: 400 1.55rem/1 var(--display); }
@@ -46,12 +46,14 @@
 .class-skills { display: flex; gap: 0.5rem; margin-top: 0.55rem; }
 .pickers { position: absolute; top: 0.7rem; right: 0.6rem; display: grid; gap: 0.2rem; justify-items: end; }
 .pickers .who { background: var(--gem); color: #1b1020; font-weight: 700; font-size: 0.82rem; padding: 0.08rem 0.5rem; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; clip-path: polygon(0.3rem 0, 100% 0, 100% 100%, 0 100%, 0 0.3rem); }
-.class-card:hover { transform: translateY(-0.2rem); }
+.class-card:hover .class-stage { transform: translateY(-0.2rem); }
 .class-card.is-mine { --edge: 0.24rem; }
 .class-card.is-mine::before { background: linear-gradient(118deg, #fff 0 14%, var(--gem) 14% 55%, color-mix(in srgb, var(--gem) 65%, #14101f) 55% 78%, var(--gem) 78%); }
 .class-card.is-mine::after { background: linear-gradient(112deg, color-mix(in srgb, var(--gem) 26%, #2a2346) 0 30%, color-mix(in srgb, var(--gem) 16%, #251f3e) 30% 64%, #211b38 64%); }
 .class-card.is-mine .class-stage::before { opacity: 1; }
-.class-detail { display: grid; grid-template-columns: 20.5rem minmax(0, 1fr); gap: 1.6rem; padding: 1.1rem 1.5rem 1rem; min-height: 15.6rem; }
+.class-detail { display: grid; padding: 1.1rem 1.5rem 1rem; min-height: 15.6rem; }
+.detail-page { grid-area: 1 / 1; display: grid; grid-template-columns: 20.5rem minmax(0, 1fr); gap: 1.6rem; visibility: hidden; }
+.detail-page.is-shown { visibility: visible; }
 .detail-blurb { font-style: italic; color: var(--dim); margin-bottom: 0.7rem; min-height: 2.7em; }
 .abilities { display: grid; gap: 0.55rem; }
 .abilities li { display: flex; gap: 0.7rem; align-items: flex-start; }
@@ -232,7 +234,8 @@
   .class-stage .art { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
   .class-name { font-size: 1.2rem; }
   .class-skills, .detail-right, .detail-blurb { display: none; }
-  .class-detail { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 0.7rem 1rem; }
+  .class-detail { min-height: 0; padding: 0.7rem 1rem; }
+  .detail-page { grid-template-columns: minmax(0, 1fr); }
   .lobby-side { gap: 0.5rem; overflow-y: auto; }
   .side-box { padding: 0.6rem 0.9rem; }
   .btn.go { font-size: 1.25rem; min-height: 3rem; flex: none; }

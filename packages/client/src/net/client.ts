@@ -15,6 +15,8 @@ type Target = { solo: true } | { solo: false; room: string | null };
 const CONNECT_TIMEOUT_MS = 9_000;
 /** Matches the server, which keeps a seat for 60 s. */
 const GIVE_UP_MS = 58_000;
+/** Longer than any wait between two attempts, so the page must have been suspended. */
+const ASLEEP_MS = 15_000;
 /** The server sends something at least every latency echo; this much silence means the line is dead. */
 const SILENCE_MS = 7_000;
 const LATENCY_EVERY_MS = 1_000;
@@ -60,6 +62,7 @@ export class GameClient implements NetClient {
   private settleJoin: { resolve(): void; reject(error: Error): void } | null = null;
   private timers: Array<ReturnType<typeof setTimeout>> = [];
   private lostAt = 0;
+  private lastTry = 0;
   private attempts = 0;
 
   private seq = 0;
@@ -164,6 +167,9 @@ export class GameClient implements NetClient {
       this.attempts = 0;
       this.setStatus('reconnecting');
     }
+    // A phone in a pocket stops the clock on our side. Only time spent trying counts as trying.
+    if (now - this.lastTry > ASLEEP_MS) this.lostAt = now;
+    this.lastTry = now;
     if (now - this.lostAt > GIVE_UP_MS) {
       this.end();
       return;

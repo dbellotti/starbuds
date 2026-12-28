@@ -8,6 +8,7 @@
  *   ui/     -> GameUi         DOM: title, lobby, HUD, drafts, menus, summary
  */
 import type {
+  PlayerSnap,
   ClassId, ClientMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
@@ -34,6 +35,13 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 export type Verdict = 'too easy' | 'just right' | 'too hard';
+
+/** Whose surroundings the screen shows: the local hero, or whoever is still standing once they are gone. */
+export function watched(players: PlayerSnap[], localId: number): PlayerSnap | undefined {
+  const mine = players.find((p) => p.id === localId);
+  if (mine && mine.status !== 'dead') return mine;
+  return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
+}
 
 /* ---------- Net ---------- */
 
