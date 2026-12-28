@@ -231,7 +231,7 @@ class WorldRenderer implements GameRenderer {
     drawPickups(b, snapshot.pickups);
     drawOrbitals(b, snapshot.orbitals, snapshot.players, this.colorOf);
     this.effects.update(b.dt);
-    drawZones(b, snapshot.zones, this.colorOf);
+    drawZones(b, snapshot.zones, this.colorOf, hero);
     drawLocalRing(b, snapshot.players, this.colorOf, localId);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;

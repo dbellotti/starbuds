@@ -1,5 +1,6 @@
 import type { ZoneSnap } from '@starbuds/shared';
 
+import { concern, reach } from './calm';
 import { Shape } from './decals';
 import { HOSTILE, HOSTILE_HOT, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
@@ -11,14 +12,26 @@ const ICE: Rgb = rgb(0xbfe6ff);
 const EMBER: Rgb = rgb(0xff8a3d);
 const FLAME_TIP: Rgb = rgb(0xffd36b);
 const CLOUD: Rgb = rgb(0x5c6a94);
-const STINK: Rgb = rgb(0xb84a86);
+const STINK: Rgb = rgb(0x8c3d6b);
+/** Areas that only linger are a dark bruise of the hostile colour. The bright one means something is about to land. */
+const BRUISE: Rgb = rgb(0xa32c62);
 
-export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb): void {
+const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'gravity', 'cracked']);
+
+export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, hero?: { x: number; y: number }): void {
   // Friendly first, so a telegraph is never buried under our own fireworks.
   veil(b, b.calm);
   for (const z of zones) if (!z.hostile) drawZone(b, z, colorOf(z.owner));
   veil(b, 1);
-  for (const z of zones) if (z.hostile) drawZone(b, z, HOSTILE);
+  // What lingers goes under what is about to land.
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const z of zones) {
+      if (!z.hostile || LINGERS.has(z.kind) !== (pass === 0)) continue;
+      veil(b, hero ? concern(reach(z, hero.x, hero.y)) : 1);
+      drawZone(b, z, HOSTILE);
+    }
+  }
+  veil(b, 1);
 }
 
 /** `c` is magenta only for hostile zones; every kind can also belong to a player. */
@@ -61,11 +74,11 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
         break;
       }
       decals.round(Shape.blob, z.x, z.y, r * 0.95, VOID, 0.4 * alive);
-      decals.round(Shape.swirl, z.x, z.y, r * alive, c, 0.62 * alive, 0, 0, z.id * 0.37, 0.3);
+      decals.round(Shape.swirl, z.x, z.y, r * alive, z.hostile ? BRUISE : c, (z.hostile ? 0.4 : 0.62) * alive, 0, 0, z.id * 0.37, z.hostile ? 0 : 0.3);
       s.orb.add(z.x, 15, z.y, b.time * 4, 7, 7, 7, hot, 1);
       s.ring.add(z.x, 15, z.y, b.time * 5, 14, 14, 14, c, 1, 0.9, 0.4, 0.9, 0.5);
       inward(b, z, r, c, 34);
-      lights.add(z.x, z.y, r * 1.7, c, 0.8 * alive);
+      lights.add(z.x, z.y, r * 1.7, c, (z.hostile ? 0.2 : 0.8) * alive);
       break;
     case 'black-hole': {
       const core = Math.max(9, r * 0.17) * (0.6 + 0.4 * alive) * (t > 0.88 ? 1 - (t - 0.88) * 5 : 1);
@@ -133,20 +146,20 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
     case 'poison':
     case 'spores': {
       if (z.length > 0) decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.6 * alive, 1);
-      else decals.round(Shape.patch, z.x, z.y, r, c, (z.hostile ? 0.62 : 0.4) * alive);
+      else decals.round(Shape.patch, z.x, z.y, r, z.hostile ? BRUISE : c, (z.hostile ? 0.5 : 0.4) * alive);
       const puffs = Math.max(1, Math.min(5, Math.round(r / 14)));
       for (let i = 0; i < puffs; i += 1) {
         const a = i * 2.4 + z.id;
         const d = r * 0.55 * Math.sqrt((i + 0.5) / puffs);
         const beat = 0.75 + 0.25 * Math.sin(b.time * 1.8 + i * 2 + z.id);
         const k = Math.min(15, r * 0.36) * beat;
-        s.puff.add(z.x + Math.cos(a) * d, 6 + beat * 6, z.y + Math.sin(a) * d, a, k, k * 0.8, k, z.hostile ? STINK : c, 0.75, 0.42 * alive);
+        s.puff.add(z.x + Math.cos(a) * d, 6 + beat * 6, z.y + Math.sin(a) * d, a, k, k * 0.8, k, z.hostile ? STINK : c, 0.75, (z.hostile ? 0.26 : 0.42) * alive);
       }
       for (let i = trickle(b, 5); i > 0; i -= 1) {
         const a = rand(0, 6.28);
         b.particles.emit(Mote.spark, z.x + Math.cos(a) * r * 0.7, 4, z.y + Math.sin(a) * r * 0.7, 0, rand(18, 34), 0, c, 2, 0.9, 0, 0.6);
       }
-      lights.add(z.x, z.y, r * 1.5, c, 0.45 * alive);
+      if (!z.hostile) lights.add(z.x, z.y, r * 1.5, c, 0.45 * alive);
       break;
     }
 

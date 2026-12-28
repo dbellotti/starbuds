@@ -73,7 +73,8 @@ void main() {
   float a = 0.0;
   float glow = add;
   if (shape <= 3) {
-    // Telegraph: dark outline, crisp hot edge, faint body, brighter fill that reaches the edge as the hit lands.
+    // Telegraph: dark outline, crisp hot edge, a front that reaches the edge as the hit lands.
+    // The body stays thin until the last moment: several overlapping must still read as several, not as one red mass.
     float d, fill;
     if (shape == 0) { float r = ngon(vP, 28.0); d = r - R; fill = r - R * t; }
     else if (shape == 1) {
@@ -97,7 +98,7 @@ void main() {
     float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside;
     float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 : 0.0;
     float late = smoothstep(0.82, 1.0, t);
-    float body = inside * (0.17 + filled * (0.25 + chevron + late * 0.22));
+    float body = inside * (0.07 + filled * (0.09 + chevron + late * 0.36));
     c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late), front * 0.7));
     a = max(body, max(edge, front * 0.8));
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));

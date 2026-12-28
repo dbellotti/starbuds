@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Calm, overHero } from '../src/render/calm';
+import { Calm, concern, overHero, reach } from '../src/render/calm';
 
 const run = (effects: number, seconds: number, calm = new Calm()): Calm => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -33,4 +33,27 @@ test('it calms down fast and comes back slowly', () => {
 test('effects on top of the hero thin out, distant ones do not', () => {
   assert.equal(overHero(0, 60), 0.25);
   assert.equal(overHero(300, 60), 1);
+});
+
+const zone = { kind: 'warn-circle' as const, x: 0, y: 0, radius: 50, angle: 0, length: 0, width: 0 };
+
+test('reach is zero wherever a zone would hurt, and grows outside it', () => {
+  assert.equal(reach(zone, 30, 0), 0);
+  assert.equal(reach(zone, 150, 0), 100);
+  const line = { ...zone, kind: 'warn-line' as const, length: 200, width: 20 };
+  assert.equal(reach(line, 190, 5), 0);
+  assert.equal(reach(line, 100, 40), 30);
+  assert.equal(reach(line, -60, 0), 50);
+  const ring = { ...zone, kind: 'warn-ring' as const, radius: 200, width: 60 };
+  assert.equal(reach(ring, 170, 0), 0);
+  assert.equal(reach(ring, 0, 0), 140);
+  const cone = { ...zone, kind: 'warn-cone' as const, length: 100, width: 1 };
+  assert.equal(reach(cone, 80, 10), 0);
+  assert.ok(reach(cone, -80, 0) > 70);
+});
+
+test('danger in dodging distance is drawn in full, and distant danger never disappears', () => {
+  assert.equal(concern(0), 1);
+  assert.equal(concern(100), 1);
+  assert.ok(concern(5000) >= 0.4 - 1e-9);
 });
