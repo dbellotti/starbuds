@@ -5,6 +5,7 @@
  *   anim&kind=hen&act=primary  animation strip
  *   crowd                    160 enemies + 4 heroes, live, with timings in window.result
  *   portraits | icons
+ *   appicon&size=512         the home screen icon; saved as public/icon-512.png and icon-192.png
  */
 import {
   CLASS_IDS, CLASSES, ENEMIES, META_IDS, MUTATION_IDS, SKILL_NODES,
@@ -183,6 +184,27 @@ function strip(): void {
   });
 }
 
+/** Clementine in front of a meteor facet, with room for launchers that crop to a circle. */
+function appIcon(c: Creatures, size: number): HTMLCanvasElement {
+  const el = document.createElement('canvas');
+  el.width = el.height = size;
+  const g = el.getContext('2d') as CanvasRenderingContext2D;
+  const shape = (color: string, points: number[]): void => {
+    g.fillStyle = color;
+    g.beginPath();
+    for (let i = 0; i < points.length; i += 2) g.lineTo(points[i] * size, points[i + 1] * size);
+    g.fill();
+  };
+  shape('#14101f', [0, 0, 1, 0, 1, 1, 0, 1]);
+  shape('#251f3e', [0, 0, 0.62, 0, 0.3, 1, 0, 1]);
+  shape('#1c6f78', [0.5, 0.06, 0.9, 0.28, 0.9, 0.72, 0.5, 0.94, 0.1, 0.72, 0.1, 0.28]);
+  shape('#2ba6a4', [0.5, 0.06, 0.5, 0.94, 0.1, 0.72, 0.1, 0.28]);
+  shape('#4ff2e0', [0.5, 0.06, 0.32, 0.4, 0.1, 0.28]);
+  const hero = size * 0.88;
+  g.drawImage(c.portrait('hen', Math.round(hero)), (size - hero) / 2, size - hero, hero, hero);
+  return el;
+}
+
 /** Longest single block of the thread while everything is built and the portraits are drawn. */
 async function warm(): Promise<void> {
   const c = new Creatures('low');
@@ -279,7 +301,8 @@ else {
   const c = new Creatures('high');
   const size = Number(q.get('size') ?? (view === 'icons' ? 96 : 380));
   const t0 = performance.now();
-  if (view === 'portraits') sheet(CLASS_IDS.flatMap((id) => [[id, c.portrait(id, size)], [`${id} small`, c.portrait(id, 72)]] as Array<[string, HTMLCanvasElement]>));
+  if (view === 'appicon') document.body.replaceChildren(appIcon(c, size));
+  else if (view === 'portraits') sheet(CLASS_IDS.flatMap((id) => [[id, c.portrait(id, size)], [`${id} small`, c.portrait(id, 72)]] as Array<[string, HTMLCanvasElement]>));
   else {
     const all = [
       ...CLASS_IDS.flatMap((id) => ['primary', 'secondary', 'dash', 'ultimate'].map((a) => `${id}.${a}`)),

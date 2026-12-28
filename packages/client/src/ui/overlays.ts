@@ -136,6 +136,22 @@ export function createHowto(ctx: Ctx): Overlay {
   return { el, refresh: () => {} };
 }
 
+/* ---------- Full screen on phones whose browser will not give it up ---------- */
+
+export function createHomescreen(ctx: Ctx): Overlay {
+  const step = (title: string, text: string): HTMLElement => h('li', '', gem(), h('div', '', h('strong', '', title), h('p', '', text)));
+  const el = modal(
+    'Full screen', 'homescreen',
+    h('p', 'dim', 'This browser keeps its bars on screen. An icon on your home screen opens the game without them.'),
+    h('ol', 'steps',
+      step('Open this page in Safari', 'Links tapped inside a chat app open in a smaller browser.'),
+      step('Tap Share, then Add to Home Screen', 'Share may be hiding behind the three dots.'),
+      step('Play from the new icon', 'It starts with its own name and stardust. Join friends with their room code.')),
+    closeRow(ctx, 'Got it')
+  );
+  return { el, refresh: () => {} };
+}
+
 /* ---------- Pause and leave ---------- */
 
 export function createPause(ctx: Ctx): Overlay {

@@ -7,7 +7,7 @@ import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
-import { goFullscreen, isPhone } from './phone';
+import { holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
@@ -58,7 +58,6 @@ export async function startApp(): Promise<void> {
 
   const connect = (attempt: Promise<void>): void => {
     void audio.unlock();
-    goFullscreen();
     attempt.catch((error: unknown) => {
       ui.showError(error instanceof Error ? error.message : 'Could not connect.');
       net.leave();
@@ -106,7 +105,10 @@ export async function startApp(): Promise<void> {
   // For touch only the end of a tap counts as permission to make noise.
   window.addEventListener('pointerup', unlock);
   window.addEventListener('keydown', unlock);
+  // The window reports a rotation or a vanishing address bar before the page has settled; the canvas knows its real size.
+  new ResizeObserver(() => renderer.resize()).observe(canvas);
   window.addEventListener('resize', () => renderer.resize());
+  holdScreen();
   input.onAction((action) => {
     if (action === 'ping' && !ui.capturesInput) {
       const at = lastAim;

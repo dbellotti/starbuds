@@ -52,8 +52,6 @@ export class TouchInput {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.release();
     }, { signal });
-    // Safari zooms on pinch whatever the viewport tag says.
-    document.addEventListener('gesturestart', (e) => e.preventDefault(), { signal });
   }
 
   get aiming(): boolean {
