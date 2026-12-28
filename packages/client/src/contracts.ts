@@ -2,7 +2,7 @@
  * Seams between client workstreams. `app.ts` wires them together; nothing else imports across folders.
  *
  *   net/    -> NetClient      connection, prediction, interpolation, solo worker
- *   input/  -> InputSource    keyboard+mouse, gamepad
+ *   input/  -> InputSource    keyboard+mouse, gamepad, touch
  *   render/ -> GameRenderer   world, creatures, VFX, camera
  *   audio/  -> AudioEngine    music + SFX
  *   ui/     -> GameUi         DOM: title, lobby, HUD, drafts, menus, summary
@@ -62,13 +62,19 @@ export interface NetClient {
 
 /* ---------- Input ---------- */
 
+/** Between CSS pixels and world units on the ground. The returned object may be reused by the next call. */
+export type ToWorld = (sx: number, sy: number) => { x: number; y: number };
+export type ToScreen = (x: number, y: number) => { x: number; y: number };
+export type InputDevice = 'kbm' | 'gamepad' | 'touch';
+
+/** Touch buttons belong to the HUD: any element with `data-touch="dash|secondary|ultimate|ping"` works as one. */
 export interface InputSource {
-  /** `toWorld` converts a screen point to world units; `origin` is the local player, for gamepad aim. */
-  sample(toWorld: (sx: number, sy: number) => { x: number; y: number }, origin: { x: number; y: number }): PlayerInput;
+  /** `origin` is the local player, whom gamepad and touch aim around. */
+  sample(toWorld: ToWorld, origin: { x: number; y: number }, toScreen: ToScreen): PlayerInput;
   /** False while a menu is open: returns neutral input. */
   enabled: boolean;
-  readonly device: 'kbm' | 'gamepad';
-  /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick. */
+  readonly device: InputDevice;
+  /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick, a dragged thumb. */
   readonly aiming: boolean;
   /** Non-gameplay buttons: 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll' | menu navigation. */
   onAction(listener: (action: InputAction) => void): () => void;
@@ -92,6 +98,7 @@ export interface GameRenderer {
   /** Animated backdrop for title and lobby screens. */
   renderMenu(dt: number, scene: 'title' | 'lobby'): void;
   toWorld(sx: number, sy: number): { x: number; y: number };
+  toScreen(x: number, y: number): { x: number; y: number };
   applySettings(settings: Settings): void;
   resize(): void;
   /** Portrait for the UI, rendered from the in-game model. */

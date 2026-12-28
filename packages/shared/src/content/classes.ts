@@ -76,7 +76,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     primary: { name: 'Psi Bolt', description: 'Fast bolts of thought. Hold to keep firing.', cooldown: 0.28, damage: 16 },
     secondary: { name: 'Gravity Egg', description: 'Lob an egg that drags enemies in for 1 s, then bursts.', cooldown: 5, damage: 60 },
     dash: { name: 'Flutter', description: 'A panicked hop through danger.', cooldown: 1.3 },
-    ultimate: { name: 'Skyfall', description: 'Twelve meteor fragments hammer the area around your cursor over 2.5 s.', cooldown: 0, damage: 70 },
+    ultimate: { name: 'Skyfall', description: 'Twelve meteor fragments hammer the area you aim at over 2.5 s.', cooldown: 0, damage: 70 },
     ultCharge: 900,
     branches: [
       branch('hen', 'storm', 'Storm', 'Lightning finds friends.', [
@@ -112,7 +112,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     primary: { name: 'Skullcrack', description: 'A three-hit spear combo. The third hit slams an area for double damage.', cooldown: 0.36, damage: 17 },
     secondary: { name: 'Bullrush', description: 'An unstoppable charge that carries enemies along. Hitting a wall stuns them.', cooldown: 6.5, damage: 45 },
     dash: { name: 'Hop', description: 'A short, rude hop through anything.', cooldown: 1.5 },
-    ultimate: { name: 'Plague', description: 'A phantom army of frogs tramples a wide lane toward your cursor.', cooldown: 0, damage: 160 },
+    ultimate: { name: 'Plague', description: 'A phantom army of frogs tramples a wide lane where you aim.', cooldown: 0, damage: 160 },
     ultCharge: 1000,
     branches: [
       branch('frog', 'quake', 'Quake', 'The ground takes your side.', [
@@ -146,7 +146,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     maxHp: 96,
     moveSpeed: 168,
     primary: { name: 'Mind Knives', description: 'A tight fan of three short-range blades that pierce once.', cooldown: 0.34, damage: 10 },
-    secondary: { name: 'Phase Dive', description: 'Teleport to your cursor and slash everything there. Always crits.', cooldown: 4.5, damage: 48 },
+    secondary: { name: 'Phase Dive', description: 'Teleport to where you aim and slash everything there. Always crits.', cooldown: 4.5, damage: 48 },
     dash: { name: 'Flit', description: 'Two charges. Bats do not walk.', cooldown: 1.7 },
     ultimate: { name: 'Colony', description: 'Nine shadow bats strike the enemies near you, spreading out first. Repeat strikes deal half.', cooldown: 0, damage: 85 },
     ultCharge: 850,
@@ -181,7 +181,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     blurb: 'Cold blood, warm heart. Can taste gravity now. Says it tastes like pennies.',
     maxHp: 120,
     moveSpeed: 142,
-    primary: { name: 'Mind Slam', description: 'Rip up debris and drop it on your cursor.', cooldown: 0.62, damage: 22 },
+    primary: { name: 'Mind Slam', description: 'Rip up debris and drop it where you aim.', cooldown: 0.62, damage: 22 },
     secondary: { name: 'Bulwark Dome', description: 'A 4 s dome that stops projectiles and heals allies 5 HP/s.', cooldown: 10, damage: 0 },
     dash: { name: 'Sidewind', description: 'Slides through a crowd and knocks small enemies over.', cooldown: 1.7 },
     ultimate: { name: 'Event Horizon', description: 'A black hole swallows a huge area for 3.5 s, then collapses.', cooldown: 0, damage: 220 },

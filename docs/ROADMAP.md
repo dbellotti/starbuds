@@ -27,7 +27,7 @@ Open, most valuable first:
 - Snake is a little strong; hen loses every fully ranked Night 5 run.
 - Weak or unproven cards: Pickpocket, Compost, Static Feathers, Time Debt and `hen.brood.3`.
 - One client that holds 150 connections open can still fill the server. Needs a per-address limit.
-- Docker image has not been built since `packages/sim` was added to it.
+- Touch controls and phone layouts have only met emulated phones: real thumbs, iPhone Safari, notches, heat and battery are unchecked.
 
 ## M3 - Launch shape (next)
-Steam wrapper (solo sim already runs without a server), achievements, more stages/bosses/classes, touch controls, localisation.
+Steam wrapper (solo sim already runs without a server), achievements, more stages/bosses/classes, localisation, wrapped phone apps.

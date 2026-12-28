@@ -64,7 +64,7 @@ export function createSettings(ctx: Ctx): Overlay {
 
   type FlagKey = 'damageNumbers' | 'reducedFlashing' | 'autoFire' | 'showStats';
   const toggle = (id: FlagKey, label: string, hint?: string): HTMLElement => {
-    const row = focusable(h('div', 'setting toggle', h('span', 'label', label, hint && h('small', '', hint)), h('span', 'switch', h('i'))));
+    const row = focusable(h('div', `setting toggle${id === 'autoFire' ? ' not-touch' : ''}`, h('span', 'label', label, hint && h('small', '', hint)), h('span', 'switch', h('i'))));
     row.setAttribute('role', 'switch');
     const flip = (): void => save({ [id]: !ctx.settings[id] });
     ctx.wire(row, flip);
@@ -98,7 +98,7 @@ export function createSettings(ctx: Ctx): Overlay {
     h(
       'div', 'settings-columns',
       h('div', '', h('h3', '', 'Sound'), slider('master', 'Everything'), slider('music', 'Music'), slider('sfx', 'Effects'),
-        h('h3', '', 'Play'), toggle('autoFire', 'Auto attack', SETTING_HINTS.autoFire)),
+        h('h3', 'not-touch', 'Play'), toggle('autoFire', 'Auto attack', SETTING_HINTS.autoFire)),
       h('div', '', h('h3', '', 'Picture'), quality, slider('screenShake', 'Screen shake'), toggle('damageNumbers', 'Damage numbers'),
         toggle('reducedFlashing', 'Reduced flashing', SETTING_HINTS.reducedFlashing), toggle('showStats', 'Performance readout', SETTING_HINTS.showStats))
     ),
@@ -110,14 +110,17 @@ export function createSettings(ctx: Ctx): Overlay {
 /* ---------- How to play ---------- */
 
 export function createHowto(ctx: Ctx): Overlay {
-  const row = (control: Control, what: string): HTMLElement => h('li', '', key(control), h('span', '', what));
+  const row = (control: Control, what: string, [other, touch] = ['', '']): HTMLElement => h('li', '', key(control), h(
+    'span', '', what, other && h('span', 'not-touch', `. ${other}`), touch && h('span', 'on-touch', `, ${touch}`)
+  ));
   const step = (title: string, text: string): HTMLElement => h('li', '', gem(), h('div', '', h('strong', '', title), h('p', '', text)));
   const el = modal(
     'How to play', 'howto',
     h(
       'div', 'howto-columns',
-      h('ul', 'keys', row('move', 'Move'), row('aim', 'Aim'), row('primary', 'Attack. Hold it down'), row('secondary', 'Class ability'),
-        row('dash', 'Dash through attacks'), row('ultimate', 'Ultimate, once charged'), row('ping', 'Point at something'),
+      h('ul', 'keys', row('move', 'Move'), row('aim', 'Aim'),
+        row('primary', 'Attack', ['Hold it down', 'at whatever is near']), row('secondary', 'Class ability', ['', 'drag to aim']),
+        row('dash', 'Dash through attacks'), row('ultimate', 'Ultimate, once charged', ['', 'drag to aim']), row('ping', 'Point at something'),
         row('build', 'Your build'), row('pause', 'Pause')),
       h('ol', 'steps',
         step('Absorb three shards', 'Follow the arrows and stand in the ring until the shard is empty. Enemies in the ring slow it down.'),
@@ -126,7 +129,7 @@ export function createHowto(ctx: Ctx): Overlay {
         step('Leave through the rift', 'It waits a while for everyone still standing. Three stages, then home.'),
         step('Do not leave friends lying about', 'Stand next to a downed friend to get them up. Alone, you get one second wind.'))
     ),
-    h('p', 'dim', 'No mouse? J, K and L attack, and your aim finds the nearest enemy.'),
+    h('p', 'dim not-touch', 'No mouse? J, K and L attack, and your aim finds the nearest enemy.'),
     closeRow(ctx, 'Got it')
   );
   return { el, refresh: () => {} };

@@ -1,7 +1,7 @@
 import type { ClassId, EnemySnap, PlayerInput } from '@starbuds/shared';
 import { ENEMIES } from '@starbuds/shared';
 
-import type { RenderFrame } from '../contracts';
+import type { InputDevice, RenderFrame } from '../contracts';
 
 /** How far each hero's basic attack is worth throwing, from body to body. */
 const REACH: Record<ClassId, number> = { hen: 270, frog: 66, bat: 135, snake: 215 };
@@ -12,12 +12,12 @@ const LOYALTY = 30;
 
 /**
  * Aims and attacks for players who asked for it (Auto attack) or have nothing to aim with: keyboard alone, or a
- * pad with the right stick at rest. Never overrides a hand that is aiming.
+ * pad with the right stick at rest, or thumbs on glass. Never overrides a hand that is aiming.
  */
 export class Assist {
   private target = 0;
 
-  apply(input: PlayerInput, view: RenderFrame, device: 'kbm' | 'gamepad', aiming: boolean, autoFire: boolean, classId: ClassId): void {
+  apply(input: PlayerInput, view: RenderFrame, device: InputDevice, aiming: boolean, autoFire: boolean, classId: ClassId): void {
     const attacking = input.primary || input.secondary || input.ultimate;
     if (!autoFire && (aiming || !attacking)) return;
     const { snapshot, localId } = view;

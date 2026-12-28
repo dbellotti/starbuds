@@ -30,6 +30,8 @@ export interface Hud {
   handleEvents(events: GameEvent[], localId: number): void;
   /** Rare: window size or scale changed. */
   resize(rem: number): void;
+  /** Moves the skills under the right thumb, or back beside the health bar. */
+  setTouch(on: boolean): void;
 }
 
 export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
@@ -78,7 +80,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const secondaryIcon = h('span', 'slot-art');
   const secondaryCover = h('i', 'slot-cover');
   const secondaryText = h('b', 'slot-count', '');
-  const secondary = h('div', 'slot', secondaryIcon, secondaryCover, secondaryText, key('secondary', true));
+  const secondary = h('div', 'slot slot-skill', secondaryIcon, secondaryCover, secondaryText, key('secondary', true));
   const hpFill = h('i', 'fill');
   const hpTrail = h('i', 'trail');
   const shieldFill = h('i', 'shield');
@@ -90,6 +92,20 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const ultIcon = h('span', 'ult-art');
   const ult = h('div', 'ult', gem('ult-empty'), ultFill, ultIcon, key('ultimate', true));
   const vitals = h('div', 'vitals', secondary, health, ult);
+  const dashIcon = h('span', 'slot-art');
+  const dashCover = h('i', 'slot-cover');
+  const dash = h('div', 'slot slot-dash', dashIcon, dashCover, key('dash', true));
+  /* `data-touch` is what packages/client/src/input/touch.ts looks for. */
+  secondary.dataset.touch = 'secondary';
+  ult.dataset.touch = 'ultimate';
+  dash.dataset.touch = 'dash';
+  const pad = h('div', 'pad', dash);
+  const ping = h('div', 'corner-button', 'Ping');
+  ping.dataset.touch = 'ping';
+  const menu = h('button', 'corner-button', 'Menu');
+  menu.type = 'button';
+  ctx.wire(menu, () => ctx.open('pause'));
+  const corner = h('div', 'corner', ping, menu);
 
   const setSecondaryCover = bindFill(secondaryCover, 'Y', 60);
   const setSecondaryText = bindText(secondaryText);
@@ -102,6 +118,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const setLow = bindClass(health, 'is-low');
   const setUlt = bind((step: number) => (ultFill.style.clipPath = `inset(${100 - step * 2}% 0 0 0)`));
   const setUltReady = bindClass(ult, 'is-ready');
+  const setDashCover = bindFill(dashCover, 'Y', 60);
+  const setDashReady = bindClass(dash, 'is-ready');
   let dashPips: Array<(value: number) => void> = [];
   const setDashMax = bind((count: number) => {
     const fills = Array.from({ length: count }, () => h('i', 'fill'));
@@ -147,7 +165,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const tips = new Tips();
   const el = h(
     'section', 'hud', ouch, danger, arrows.el, top, partyBox, perfText, strip,
-    h('div', 'hud-bottom', tips.el, draftRow, vitals), h('div', 'xp', xpFill), stageCard, fallen
+    h('div', 'hud-bottom', tips.el, draftRow, vitals), h('div', 'xp', xpFill), stageCard, fallen, pad, corner
   );
 
   /* ---------- State ---------- */
@@ -223,6 +241,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
         artKey = nextArt;
         el.dataset.gem = me.classId;
         secondaryIcon.replaceChildren(ctx.icon(`${me.classId}.secondary`, 2.9));
+        dashIcon.replaceChildren(ctx.icon(`${me.classId}.dash`, 2.9));
+        ping.hidden = mates.length === 0;
         ultIcon.replaceChildren(ctx.icon(`${me.classId}.ultimate`, 2.5));
         frames = mates.map((p) => ({ id: p.id, frame: partyFrame(p) }));
         partyBox.replaceChildren(...frames.map((f) => f.frame.el));
@@ -322,6 +342,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       for (let i = 0; i < dashPips.length; i += 1) {
         dashPips[i](i < me.dashCharges ? 1 : i === me.dashCharges ? 0.92 * (1 - Math.min(1, me.dashCd / dashFull)) : 0);
       }
+      setDashCover(me.dashCharges > 0 ? 0 : Math.min(1, me.dashCd / dashFull));
+      setDashReady(me.dashCharges > 0);
       setUlt(Math.floor(Math.min(1, me.ult) * 50));
       setUltReady(me.ult >= 1);
 
@@ -404,6 +426,19 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       }
     },
 
-    resize: (rem) => arrows.resize(rem)
+    resize: (rem) => arrows.resize(rem),
+
+    setTouch(on) {
+      arrows.pad = on;
+      // Thumbs live at the bottom, so cards there would be picked by accident. They go up top.
+      if (on) {
+        pad.append(secondary, ult);
+        el.append(draftRow);
+      } else {
+        vitals.before(draftRow);
+        vitals.prepend(secondary);
+        vitals.append(ult);
+      }
+    }
   };
 }

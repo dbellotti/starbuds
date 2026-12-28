@@ -22,10 +22,10 @@
   --trim: linear-gradient(118deg, #d9a05c 0 18%, #99632f 18% 41%, #c08345 41% 63%, #7a4c29 63% 86%, #a86f3a 86%);
   --facets: linear-gradient(112deg, #2a2346 0 27%, #251f3e 27% 58%, #211b38 58% 83%, #1c1730 83%);
 }
-html { font-size: var(--s); height: 100%; }
+html { font-size: var(--s); height: 100%; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); }
 #app { position: fixed; inset: 0; }
-.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 [data-gem='hen'] { --gem: #4ff2e0; }
 [data-gem='frog'] { --gem: #ff7a3d; }
@@ -95,7 +95,7 @@ body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color:
   background: linear-gradient(170deg, #fbeecb 0 45%, #dfcba0 45% 80%, #a98f67 80%);
   clip-path: polygon(0.3em 0, 100% 0, 100% calc(100% - 0.3em), calc(100% - 0.3em) 100%, 0 100%, 0 0.3em);
 }
-[data-device='kbm'] .on-pad, [data-device='pad'] .on-kbm { display: none; }
+[data-device='kbm'] :is(.on-pad, .on-touch), [data-device='pad'] :is(.on-kbm, .on-touch), [data-device='touch'] :is(.on-kbm, .on-pad, .not-touch) { display: none; }
 
 .trough { position: relative; overflow: hidden; background: #0f0b19; clip-path: polygon(0.3rem 0, 100% 0, 100% calc(100% - 0.3rem), calc(100% - 0.3rem) 100%, 0 100%, 0 0.3rem); }
 .trough > i { position: absolute; inset: 0; transform-origin: left; }

@@ -7,6 +7,7 @@ import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
+import { goFullscreen } from './phone';
 import { createRenderer } from './render';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
 import { createUi } from './ui';
@@ -50,6 +51,7 @@ export async function startApp(): Promise<void> {
 
   const connect = (attempt: Promise<void>): void => {
     void audio.unlock();
+    goFullscreen();
     attempt.catch((error: unknown) => {
       ui.showError(error instanceof Error ? error.message : 'Could not connect.');
       net.leave();
@@ -85,6 +87,8 @@ export async function startApp(): Promise<void> {
 
   const unlock = (): void => void audio.unlock();
   window.addEventListener('pointerdown', unlock);
+  // For touch only the end of a tap counts as permission to make noise.
+  window.addEventListener('pointerup', unlock);
   window.addEventListener('keydown', unlock);
   window.addEventListener('resize', () => renderer.resize());
   input.onAction((action) => {
@@ -149,6 +153,7 @@ export async function startApp(): Promise<void> {
   let last = performance.now();
   const origin = { x: 0, y: 0 };
   const toWorld = (x: number, y: number): { x: number; y: number } => renderer.toWorld(x, y);
+  const toScreen = (x: number, y: number): { x: number; y: number } => renderer.toScreen(x, y);
   const idle = emptyInput();
   const assist = new Assist();
   let view: RenderFrame | null = null;
@@ -161,8 +166,11 @@ export async function startApp(): Promise<void> {
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
     if (room) {
-      const sample = playing ? input.sample(toWorld, origin) : idle;
-      if (playing && view && input.enabled) assist.apply(sample, view, input.device, input.aiming, settings.autoFire, classIdOf(localId));
+      const sample = playing ? input.sample(toWorld, origin, toScreen) : idle;
+      if (playing && view && input.enabled) {
+        const autoFire = settings.autoFire || input.device === 'touch';
+        assist.apply(sample, view, input.device, input.aiming, autoFire, classIdOf(localId));
+      }
       if (playing) lastAim = { x: sample.ax, y: sample.ay };
       net.update(sample, now);
     }

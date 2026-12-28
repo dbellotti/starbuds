@@ -1,0 +1,147 @@
+/* Phones and tablets. The skills leave the health bar for the right thumb; see hud.ts and input/touch.ts. */
+:root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
+.pad, .corner, .turn-phone { display: none; }
+[data-device='touch'] .playing { touch-action: none; }
+[data-device='touch'] .pad { display: block; position: absolute; right: calc(0.6rem + var(--safe-r)); bottom: calc(1rem + var(--safe-b)); width: 172px; height: 150px; }
+.pad > * { pointer-events: auto; touch-action: none; transition: scale 0.08s; }
+/* A bigger target than the picture: thumbs are not cursors. */
+.pad > *::after { content: ''; position: absolute; inset: -9px; }
+.pad .is-pressed { scale: 0.9; filter: brightness(1.35); }
+.pad .slot { position: absolute; zoom: calc(var(--pad-zoom, 1.45)); }
+.pad .slot-dash { right: 0; bottom: 0; }
+.pad .slot-skill { left: 0; bottom: 0.2rem; }
+.pad .ult { position: absolute; zoom: 1.35; right: 1.4rem; top: 0; margin: 0; }
+.pad .key { font-size: 0.6rem; }
+[data-device='touch'] .corner { display: flex; gap: 0.5rem; position: absolute; right: calc(0.8rem + var(--safe-r)); top: 0.7rem; }
+.corner-button { pointer-events: auto; touch-action: none; min-width: 48px; min-height: 40px; display: grid; place-items: center; padding: 0 0.8rem; font: 400 1rem/1 var(--display);
+  background: rgb(27 22 48 / 0.85); clip-path: polygon(0.5rem 0, 100% 0, 100% calc(100% - 0.5rem), calc(100% - 0.5rem) 100%, 0 100%, 0 0.5rem); }
+:where(.ui) button.corner-button { padding: 0 0.8rem; background: rgb(27 22 48 / 0.85); font: 400 1rem/1 var(--display); }
+[data-device='touch'] .build-strip { display: none; }
+[data-device='touch'] .perf { top: 4.4rem; }
+[data-device='touch'] .hud-party { left: calc(1rem + var(--safe-l)); }
+[data-device='touch'] .card-key, [data-device='touch'] .reroll .key { display: none; }
+[data-device='touch'] .tip { max-width: 30rem; }
+[data-device='touch'] .hud-bottom { bottom: calc(0.9rem + var(--safe-b) / 2); }
+[data-device='touch'] .draft-coop { position: absolute; top: 0.6rem; left: calc(16.2rem + var(--safe-l)); right: calc(11rem + var(--safe-r)); flex-direction: column; gap: 0.4rem; z-index: 1; }
+[data-device='touch'] .draft-coop .cards { width: 100%; justify-content: center; }
+[data-device='touch'] .draft-coop .card { flex: 1 1 0; width: auto; min-width: 0; max-width: 18rem; }
+[data-device='touch'] .draft-coop .reroll .btn-face { flex-direction: row; min-height: 36px; }
+/* The cards borrow the clock's place while they are up. */
+[data-device='touch'] .hud:has(.draft-coop:not([hidden])) :is(.hud-top, .stage-card) { visibility: hidden; }
+.title-column { margin-left: var(--safe-l); }
+.ui .lobby { padding-left: max(1.2rem, var(--safe-l)); padding-right: max(1.2rem, var(--safe-r)); }
+
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 600px) {
+  .turn-phone { position: absolute; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 0.8rem; background: var(--ink); pointer-events: auto; font-size: 1.2rem; text-align: center; }
+  .turn-phone .gem { font-size: 4rem; animation: turn 6s linear infinite; }
+  .turn-phone strong { font-size: 1.6rem; }
+  .turn-phone p { color: var(--dim); }
+}
+
+/* Phone-sized screens, touched or not: panels use the width there is and scroll the rest. */
+.ui-overlays { overflow: hidden auto; place-items: safe center; padding: 1.4rem max(0.8rem, var(--safe-r)) 0.8rem max(0.8rem, var(--safe-l)); touch-action: pan-y; }
+@media (max-width: 980px), (max-height: 560px) {
+  .modal { padding: 2.2rem 1.3rem 1rem; }
+  .modal-foot { margin-top: 0.8rem; }
+  .silo, .build { width: 100%; }
+  .settings, .howto { width: min(100%, 58rem); }
+  .settings-columns { grid-template-columns: 1fr 1.15fr; gap: 0 1.6rem; }
+  .settings .setting { min-height: 2.6rem; padding-inline: 0.4rem 0; }
+  .settings .trough { width: 8rem; }
+  .howto-columns { grid-template-columns: 2fr 3fr; gap: 0 1.4rem; }
+  .steps { gap: 0.5rem; }
+  .steps p { font-size: 0.92rem; }
+  .pause { grid-template-columns: 1fr 1fr; width: 34rem; }
+  .pause > p, .pause > .primary { grid-column: 1 / -1; margin: 0; }
+  .silo-item { padding: 0.45rem 0.8rem; }
+  .build-body { grid-template-columns: 1fr 12.5rem; gap: 1rem; }
+  .trees { gap: 0.6rem; }
+  .tree li { min-height: 0; padding: 0.35rem 0.5rem; gap: 0.45rem; }
+
+  .title-shade { width: 48rem; }
+  .title-column { left: 2rem; width: 26rem; transform: translateY(-50%); }
+  .logo { width: 22rem; margin-left: -0.6rem; }
+  .title-line { margin: 0.1rem 0 0.6rem; font-size: 1rem; }
+  .title-menu { width: 25rem; }
+  .title-main { grid-template-columns: 1fr 1fr; margin: 0.7rem 0; }
+  .title-main > .primary, .title-main > .code-row { grid-column: 1 / -1; }
+
+  .draft-solo { gap: 0.7rem; }
+  .draft-solo h2 { font-size: 1.7rem; }
+  .draft-solo header p { font-size: 0.95rem; margin-top: 0.1rem; }
+  .draft-solo .cards { gap: 0.8rem; }
+  .draft-solo .card { width: min(16rem, 30vw); min-height: 0; padding: 0.8rem 0.9rem 0.7rem; --c: 1.2rem; }
+  .draft-solo .card-art { margin: 0.1rem 0 0.3rem; }
+  .draft-solo .card-art .art { zoom: 0.62; }
+  .draft-solo .card-rays { zoom: 0.62; }
+  .draft-solo .card-name { font-size: 1.25rem; margin: 0.15rem 0 0.3rem; }
+  .draft-solo .card-text { font-size: 0.95rem; line-height: 1.25; }
+  .draft-solo .card-foot { padding-top: 0.5rem; }
+
+  .stage-card { padding: 1rem 0 0.8rem; }
+  .stage-card h2 { font-size: 2.4rem; }
+  .stage-card p { font-size: 1.05rem; margin-top: 0.3rem; }
+  .fallen h2 { font-size: 2.2rem; }
+  .boss { width: 24rem; }
+  .summary { gap: 0.6rem; padding: 0.7rem; }
+  .summary-head h1 { font-size: 2.4rem; }
+  .summary-line { font-size: 1rem; margin-top: 0.2rem; }
+  .summary-player { padding: 0.5rem 0.9rem; }
+  .summary-foot { gap: 0.5rem; }
+  .summary-who { margin-bottom: 0.3rem; }
+  .summary-build { margin-top: 0.4rem; min-height: 0; }
+}
+@media (max-width: 700px) {
+  .tree li > div { min-width: 0; }
+  .tree .node { display: none; }
+  .build-body { grid-template-columns: 1fr 10.5rem; }
+  .ui .lobby { grid-template-columns: minmax(0, 1fr) 14rem; padding-block: 0.6rem; }
+  .lobby-classes { gap: 0.4rem; }
+  .class-card { padding: 0.4rem 0.3rem 0.5rem; }
+  .class-name { font-size: 0.98rem; }
+  .class-role { font-size: 0.8rem; }
+  .class-detail { padding: 0.5rem 0.8rem; }
+  .abilities { gap: 0.25rem; }
+  .abilities p { font-size: 0.82rem; line-height: 1.2; }
+  .lobby .record ul, .night p { display: none; }
+  [data-device='touch'] .health { width: 13.5rem; }
+  [data-device='touch'] .tip { max-width: 21rem; font-size: 0.92rem; }
+  [data-device='touch'] .draft-coop { left: 0.6rem; }
+  .hud:has(.draft-coop:not([hidden])) .hud-party { visibility: hidden; }
+  .lobby-top:has(.room-code:not([hidden])) h1 { display: none; }
+}
+@media (max-width: 980px) {
+  .draft-coop .card-art { display: none; }
+  .ui .draft-coop .card { grid-template: auto auto 1fr / 1fr; }
+  .room-code .dim { display: none; }
+  .lobby-links { gap: 0; }
+}
+@media (max-height: 420px) {
+  .party-box h2 { display: none; }
+  .party { gap: 0.2rem; }
+  .party .art { zoom: 0.72; }
+  .party li .dim { display: none; }
+  .party + .dim { display: none; }
+  .ui .night { padding-block: 0.4rem; }
+  .night p { display: none; }
+  .pickers .who { max-width: 100%; }
+
+  .summary { gap: 0.4rem; overflow: hidden auto; justify-content: safe center; }
+  .summary-head h1 { font-size: 1.9rem; }
+  .summary-line { margin-top: 0; }
+  .summary-facts { margin-top: 0; font-size: 0.85rem; }
+  .summary-players { width: 100%; gap: 0.5rem; }
+  .summary-player { flex: 1 1 0; min-width: 0; max-width: 25rem; padding: 0.4rem 0.7rem; }
+  .summary-who { margin-bottom: 0.1rem; }
+  .summary-who .art { zoom: 0.45; }
+  .summary-who .who { font-size: 1.05rem; }
+  .summary-player .stat-list { font-size: 0.82rem; gap: 0 0.5rem; }
+  .summary-build { gap: 0.15rem; max-height: 3.2rem; overflow: hidden; }
+  .summary-build .art { zoom: 0.8; }
+  .summary-foot { grid-auto-flow: column; align-items: center; gap: 1.2rem; }
+  .summary-dust { font-size: 0.9rem; }
+  .summary-dust .gem, .summary-dust strong { font-size: 1.6rem; }
+}
+@media (max-width: 700px) {
+  .summary-dust > span:last-child { display: none; }
+}

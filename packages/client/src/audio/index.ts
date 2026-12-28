@@ -1,6 +1,7 @@
 import type { ClassId, GameEvent } from '@starbuds/shared';
 
 import type { AudioEngine, MusicScene, Settings, UiSound } from '../contracts';
+import { isPhone } from '../phone';
 import { EventMixer } from './events';
 import { AudioLibrary } from './library';
 import type { TrackId } from './music/tracks';
@@ -92,6 +93,8 @@ class Engine implements AudioEngine {
     setInterval(() => this.tick(), 90);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && ctx.state !== 'running') void ctx.resume();
+      // On a computer, music may play on behind other tabs. A phone in a pocket should be quiet.
+      else if (document.hidden && isPhone()) void ctx.suspend();
     });
     await ctx.resume();
     this.tick();

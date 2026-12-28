@@ -1,9 +1,10 @@
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
 import type { ConnectionStatus, GameRenderer, GameUi, InputAction, RenderFrame, Settings, UiActions } from '../contracts';
+import { isPhone } from '../phone';
 import { Ctx } from './ctx';
 import type { OverlayName } from './ctx';
-import { h } from './dom';
+import { gem, h } from './dom';
 import { createDraft } from './draft';
 import type { DraftView } from './draft';
 import { createHud } from './hud';
@@ -22,9 +23,11 @@ import { installFont } from './type/font';
 import './css/base.css';
 import './css/menus.css';
 import './css/hud.css';
+import './css/touch.css';
 
 type View = 'title' | 'lobby' | 'playing' | 'summary';
 const TOAST_SECONDS = 5;
+type Device = 'kbm' | 'pad' | 'touch';
 
 export function createUi(): GameUi {
   return new Ui();
@@ -56,7 +59,7 @@ class Ui implements GameUi {
   mount(root: HTMLElement, actions: UiActions, renderer: Pick<GameRenderer, 'portrait' | 'icon'>): void {
     installFont();
     this.root = h('div', 'ui');
-    this.root.dataset.device = 'kbm';
+    this.root.dataset.device = isPhone() ? 'touch' : 'kbm';
     this.ctx = new Ctx(actions, renderer, (name) => this.open(name), () => this.back());
     this.title = createTitle(this.ctx);
     this.views = { title: this.title.el } as Record<View, HTMLElement>;
@@ -64,12 +67,16 @@ class Ui implements GameUi {
     this.banner.setAttribute('role', 'status');
     this.toasts.setAttribute('role', 'alert');
     this.stage.append(this.title.el);
-    this.root.append(this.stage, this.shade, this.banner, this.toasts);
+    const turn = h('div', 'turn-phone', gem(), h('strong', '', 'Turn your phone sideways'), h('p', '', 'The night is wider than it is tall.'));
+    this.root.append(this.stage, this.shade, this.banner, this.toasts, turn);
     root.append(this.root);
 
     window.addEventListener('keydown', (event) => this.onKey(event), true);
-    window.addEventListener('pointermove', () => this.setDevice('kbm', false), { passive: true });
-    window.addEventListener('pointerdown', () => this.setDevice('kbm', false), { passive: true });
+    const pointed = (event: PointerEvent): void => this.setDevice(event.pointerType === 'touch' ? 'touch' : 'kbm', false);
+    window.addEventListener('pointermove', pointed, { passive: true });
+    window.addEventListener('pointerdown', pointed, { passive: true });
+    window.addEventListener('pointerup', (event) => this.secondFinger(event));
+    window.matchMedia('(orientation: portrait)').addEventListener('change', (event) => event.matches && isPhone() && this.away());
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('blur', () => this.away());
     window.addEventListener('gamepaddisconnected', () => this.away());
@@ -233,6 +240,7 @@ class Ui implements GameUi {
       if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.solo);
     });
     this.hud = createHud(ctx, this.draft.coop);
+    this.hud.setTouch(this.root.dataset.device === 'touch');
     this.summary = createSummary(ctx, () => {
       this.lobby.startWhenPossible();
       ctx.actions.send({ type: 'back-to-lobby' });
@@ -302,10 +310,20 @@ class Ui implements GameUi {
     if (['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(event.key)) event.preventDefault();
   }
 
+  /** Browsers only make clicks out of the first finger, and that one is usually busy walking. */
+  private secondFinger(event: PointerEvent): void {
+    if (event.pointerType !== 'touch' || event.isPrimary || !(event.target instanceof Element)) return;
+    const pressed = event.target.closest<HTMLElement>('button, [data-f]');
+    if (pressed?.contains(document.elementFromPoint(event.clientX, event.clientY))) pressed.click();
+  }
+
   /** `keys` shows the focus style; the mouse hides it. */
-  private setDevice(device: 'kbm' | 'pad', keys: boolean): void {
+  private setDevice(device: Device, keys: boolean): void {
     const { dataset } = this.root;
-    if (dataset.device !== device) dataset.device = device;
+    if (dataset.device !== device) {
+      dataset.device = device;
+      this.hud?.setTouch(device === 'touch');
+    }
     if ((dataset.keys === 'on') !== keys) dataset.keys = keys ? 'on' : 'off';
   }
 
