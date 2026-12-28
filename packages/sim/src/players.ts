@@ -1,4 +1,4 @@
-import { CLASSES, META_UPGRADES, TICK_DT, emptyInput, stepMovement, xpForLevel } from '@starbuds/shared';
+import { CLASSES, META_UPGRADES, TICK_DT, emptyInput, stepMovement, tether, xpForLevel } from '@starbuds/shared';
 
 import { queueDraft } from './drafts';
 import { batDash, batPrimary, batSecondary, batUltimate, stepBat } from './players/bat';
@@ -23,12 +23,12 @@ export function createPlayer(w: World, setup: PlayerSetup): Player {
   const ranks: Record<string, number> = {};
   for (const id of Object.keys(META_UPGRADES)) ranks[id] = setup.ranks[id] ?? 0;
   const p: Player = {
-    id: setup.id, name: setup.name, classId: setup.classId, ranks,
+    id: setup.id, name: setup.name, classId: setup.classId, couch: setup.couch === true, ranks,
     x: w.level.spawn.x, y: w.level.spawn.y, vx: 0, vy: 0, dashT: 0, dashX: 0, dashY: 0, dashHeld: false,
     input: emptyInput(), prev: emptyInput(), aim: 0, status: 'alive', action: 'none', actionT: 0, hp: 0,
     shield: 0, shieldT: 0, iframes: 0, level: 1 + ranks.headstart, xp: 0, primaryCd: 0, secondaryCd: 0,
     secondaryCdMax: 1, dashCharges: 0, dashCd: 0, ult: 0, revive: 0, bleedout: 0,
-    winds: (w.solo ? 1 : 0) + ranks.wind, rerolls: ranks.reroll, build: new Map(), buildOrder: [], mem: {},
+    winds: (w.alone ? 1 : 0) + ranks.wind, rerolls: ranks.reroll, build: new Map(), buildOrder: [], mem: {},
     stats: {
       damage: 1, attackSpeed: 1, cooldown: 1, area: 1, knockback: 1, dashCooldown: 1, magnet: 1, xpGain: 1, luck: 1,
       maxHp: 0, moveSpeed: 1, regen: 0, armor: 0, critChance: 0, critDamage: 1, projectiles: 0, pierce: 0,
@@ -59,7 +59,9 @@ export function stepPlayers(w: World): void {
     if (p.status === 'downed') stepDowned(w, p);
     if (p.status !== 'alive') continue;
     p.mem.shared = tables && inSharedDome(w, p) ? 1 : 0;
+    const from = { x: p.x, y: p.y };
     stepAlive(w, p);
+    if (p.couch) for (const mate of w.players) if (mate !== p && mate.couch && mate.status !== 'dead') tether(w.level, p, from, mate);
   }
 }
 

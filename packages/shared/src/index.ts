@@ -1,4 +1,5 @@
 export * from './constants';
+export * from './couch';
 export * from './math';
 export * from './level';
 export * from './collision';

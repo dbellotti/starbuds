@@ -4,6 +4,8 @@ import type { ClientMessage, ServerMessage } from '@starbuds/shared';
 /** A connection to a Room, wherever it runs. */
 export interface Link {
   send(message: ClientMessage): void;
+  /** On behalf of the second player at this computer; null gives up their seat. Solo rooms only. */
+  sendGuest?(message: ClientMessage | null): void;
   /** `leave` gives the seat up; otherwise it is kept for a reconnect. */
   close(leave: boolean): void;
 }
@@ -11,6 +13,7 @@ export interface Link {
 export interface LinkEvents {
   open(): void;
   message(message: ServerMessage): void;
+  guest?(message: ServerMessage): void;
   /** Bytes on the wire, for the stats overlay. */
   traffic(bytes: number): void;
   /** Never called after `close()`. */
@@ -20,8 +23,10 @@ export interface LinkEvents {
 export function openWorker(events: LinkEvents): Link {
   const worker = new Worker(new URL('./soloWorker.ts', import.meta.url), { type: 'module', name: 'starbuds-solo' });
   let closed = false;
-  worker.onmessage = (e: MessageEvent<ServerMessage>) => {
-    if (!closed) events.message(e.data);
+  worker.onmessage = (e: MessageEvent<ServerMessage | { couch: ServerMessage }>) => {
+    if (closed) return;
+    if ('couch' in e.data) events.guest?.(e.data.couch);
+    else events.message(e.data);
   };
   worker.onerror = (e) => {
     console.error('[solo]', e.message);
@@ -33,6 +38,7 @@ export function openWorker(events: LinkEvents): Link {
   });
   return {
     send: (message) => worker.postMessage(message),
+    sendGuest: (message) => worker.postMessage({ couch: message }),
     close: () => {
       closed = true;
       worker.terminate();

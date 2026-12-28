@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+import { couchCentre, couchSpan } from '@starbuds/shared';
 import type { ClassId, GameEvent, LevelData, PlayerSnap, Snapshot } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS, watched, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
@@ -203,20 +204,24 @@ class WorldRenderer implements GameRenderer {
   render(frame: RenderFrame, dt: number): void {
     const started = performance.now();
     const b = this.brush;
-    const { snapshot, localId } = frame;
+    const { snapshot, localId, guestId } = frame;
     if (this.mode !== 'game' && this.level) this.enter('game', PALETTES[this.level.biome]);
     this.last = frame;
     this.construct(FRAME_SLICE);
     const step = Math.min(dt, 0.1);
     this.begin(snapshot.paused ? 0 : step);
 
-    const hero = watched(snapshot.players, localId);
+    const hero = watched(snapshot.players, localId, guestId);
+    this.effects.guestId = guestId;
+    const couch = snapshot.players.filter((p) => (p.id === localId || p.id === guestId) && p.status !== 'dead');
     if (hero) {
-      if (this.needsSnap) this.rig.snap(hero.x, hero.y);
+      const shares = couch.length > 1;
+      const at = shares ? couchCentre(couch) : hero;
+      if (this.needsSnap) this.rig.snap(at.x, at.y);
       this.needsSnap = false;
-      this.rig.follow(hero.x, hero.y, hero.aim, step);
+      this.rig.follow(at.x, at.y, hero.aim, step, shares ? couchSpan(couch, this.rig.aspect) : 0);
     }
-    this.openView(hero, snapshot);
+    this.openView(hero, couch.find((p) => p !== hero), snapshot);
     for (let i = 0; i < 4; i += 1) {
       const p = snapshot.players[i];
       if (p) shared.uPush.value[i].set(p.x, p.y, 26);
@@ -226,26 +231,30 @@ class WorldRenderer implements GameRenderer {
     if (this.world && this.level) {
       drawAmbience(b, this.world, this.rig.focus.x, this.rig.focus.z, PALETTES[this.level.biome].mote);
     }
-    drawHeroGround(b, snapshot.players, this.colorOf, localId);
+    drawHeroGround(b, snapshot.players, this.colorOf, localId, guestId);
     drawStage(b, snapshot.stage, snapshot.enemies);
     drawPickups(b, snapshot.pickups);
     drawOrbitals(b, snapshot.orbitals, snapshot.players, this.colorOf);
     this.effects.update(b.dt);
-    drawZones(b, snapshot.zones, this.colorOf, hero);
-    drawLocalRing(b, snapshot.players, this.colorOf, localId);
+    drawZones(b, snapshot.zones, this.colorOf, couch.length > 0 || !hero ? couch : [hero]);
+    drawLocalRing(b, snapshot.players, this.colorOf, localId, guestId);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
     this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera);
     this.finish(this.rig.camera, started);
   }
 
-  private openView(hero: PlayerSnap | undefined, snapshot: Snapshot): void {
+  private openView(hero: PlayerSnap | undefined, friend: PlayerSnap | undefined, snapshot: Snapshot): void {
     const { uHero, uBoss } = shared;
     const { width, height } = this.canvas;
     uHero.value.set(0, 0, 0, 1);
     uBoss.value.set(0, 0, 0, 1);
     if (hero && hero.status !== 'dead') this.rig.reveal(uHero.value, hero.x, hero.y, 62, width, height);
-    if (snapshot.stage.bossId === 0) return;
+    if (snapshot.stage.bossId === 0) {
+      // The boss's hole is free until there is one, and boss arenas have nothing tall to hide a second player.
+      if (friend) this.rig.reveal(uBoss.value, friend.x, friend.y, 62, width, height);
+      return;
+    }
     for (const e of snapshot.enemies) if (e.id === snapshot.stage.bossId) this.rig.reveal(uBoss.value, e.x, e.y - 14, 105, width, height);
   }
 

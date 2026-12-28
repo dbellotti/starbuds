@@ -1,6 +1,6 @@
 import { PROTOCOL_VERSION, emptyInput } from '@starbuds/shared';
 import type {
-  ClientMessage, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
+  ClientMessage, Draft, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
 import type { ConnectionStatus, NetClient, RenderFrame } from '../contracts';
@@ -42,6 +42,24 @@ const seatStore = {
   }
 };
 
+function latch(l: PlayerInput, input: PlayerInput): void {
+  l.mx = input.mx;
+  l.my = input.my;
+  l.ax = input.ax;
+  l.ay = input.ay;
+  l.primary ||= input.primary;
+  l.secondary ||= input.secondary;
+  l.dash ||= input.dash;
+  l.ultimate ||= input.ultimate;
+}
+
+function release(l: PlayerInput, input: PlayerInput): void {
+  l.primary = input.primary;
+  l.secondary = input.secondary;
+  l.dash = input.dash;
+  l.ultimate = input.ultimate;
+}
+
 export class GameClient implements NetClient {
   status: ConnectionStatus = 'idle';
   readonly stats = { pingMs: 0, kbps: 0, snapshotHz: 0 };
@@ -57,6 +75,9 @@ export class GameClient implements NetClient {
   private profile: Profile | null = null;
   private token: string | null = null;
   private localId = 0;
+  guestId = 0;
+  private guestLatched: PlayerInput = emptyInput();
+  private readonly guestListeners = new Set<(draft: Draft | null) => void>();
   private room: RoomState | null = null;
   private level: LevelData | null = null;
   private settleJoin: { resolve(): void; reject(error: Error): void } | null = null;
@@ -75,7 +96,7 @@ export class GameClient implements NetClient {
   /** Solo: world tick minus input seq. */
   private tickOffset = 0;
   private latched: PlayerInput = emptyInput();
-  private readonly out: RenderFrame & { ready: boolean } = { snapshot: null as unknown as Snapshot, localId: 0, ready: false };
+  private readonly out: RenderFrame & { ready: boolean } = { snapshot: null as unknown as Snapshot, localId: 0, guestId: 0, ready: false };
   private ownEvents: GameEvent[] = [];
   private meter = { since: 0, bytes: 0, snapshots: 0 };
 
@@ -109,6 +130,32 @@ export class GameClient implements NetClient {
     });
   }
 
+  /* ----- A second player at this computer ----- */
+
+  addGuest(name: string, profile: Profile): void {
+    if (this.guestId || this.room?.phase === 'playing') return;
+    this.link?.sendGuest?.({ type: 'hello', protocol: PROTOCOL_VERSION, name, room: null, profile, token: null });
+  }
+
+  dropGuest(): void {
+    this.link?.sendGuest?.(null);
+    this.guestId = 0;
+  }
+
+  sendGuest(message: ClientMessage): void {
+    if (this.guestId) this.link?.sendGuest?.(message);
+  }
+
+  onGuestDraft(listener: (draft: Draft | null) => void): () => void {
+    this.guestListeners.add(listener);
+    return () => this.guestListeners.delete(listener);
+  }
+
+  private fromGuest(message: ServerMessage): void {
+    if (message.type === 'welcome') this.guestId = message.playerId;
+    if (message.type === 'draft') for (const listener of this.guestListeners) listener(message.draft);
+  }
+
   leave(): void {
     const wasUp = this.status !== 'idle' && this.status !== 'closed';
     this.shut(true);
@@ -127,6 +174,7 @@ export class GameClient implements NetClient {
     this.token = null;
     this.room = null;
     this.localId = 0;
+    this.guestId = 0;
     this.resetRun();
   }
 
@@ -139,6 +187,7 @@ export class GameClient implements NetClient {
         profile: this.profile as Profile, token: this.token
       }),
       message: (message) => this.receive(message),
+      guest: (message) => this.fromGuest(message),
       traffic: (bytes) => (this.meter.bytes += bytes),
       lost: () => this.lost()
     };
@@ -283,6 +332,7 @@ export class GameClient implements NetClient {
     this.seq = 0;
     this.acc = 0;
     this.latched = emptyInput();
+    this.guestLatched = emptyInput();
     this.out.ready = false;
   }
 
@@ -294,6 +344,8 @@ export class GameClient implements NetClient {
     const me = s.players.find((p) => p.id === this.localId);
     if (me) {
       this.tickOffset = s.tick - me.ack;
+      const guest = this.guestId ? s.players.find((p) => p.id === this.guestId) : undefined;
+      this.predictor.mate = guest && guest.status !== 'dead' ? guest : null;
       this.predictor.correct(this.level, me, s.paused);
     }
     this.timeline.push(
@@ -303,7 +355,7 @@ export class GameClient implements NetClient {
 
   /* ----- Every animation frame ----- */
 
-  update(input: PlayerInput, nowMs: number): void {
+  update(input: PlayerInput, nowMs: number, guest: PlayerInput | null = null): void {
     const dt = Math.max(0, Math.min(250, nowMs - this.lastUpdate));
     this.lastUpdate = nowMs;
     this.frameTicks += (Math.min(1, dt / TICK_MS) - this.frameTicks) * 0.1;
@@ -314,14 +366,9 @@ export class GameClient implements NetClient {
 
     // Taps shorter than a tick still count; sticks and aim use the latest value.
     const l = this.latched;
-    l.mx = input.mx;
-    l.my = input.my;
-    l.ax = input.ax;
-    l.ay = input.ay;
-    l.primary ||= input.primary;
-    l.secondary ||= input.secondary;
-    l.dash ||= input.dash;
-    l.ultimate ||= input.ultimate;
+    const g = this.guestLatched;
+    latch(l, input);
+    if (guest) latch(g, guest);
 
     this.acc += dt;
     for (let steps = 0; this.acc >= TICK_MS; steps += 1) {
@@ -332,14 +379,14 @@ export class GameClient implements NetClient {
       this.acc -= TICK_MS;
       this.seq += 1;
       const sent: PlayerInput = { ...l, seq: this.seq };
+      // The host's input is what makes the worker step, so the guest's has to be there already.
+      if (guest) this.sendGuest({ type: 'input', input: { ...g, seq: this.seq } });
       this.link.send({ type: 'input', input: sent });
       for (const c of this.predictor.step(this.level, sent)) {
         this.ownEvents.push({ type: 'cast', player: this.localId, ability: c.ability, combo: c.combo });
       }
-      l.primary = input.primary;
-      l.secondary = input.secondary;
-      l.dash = input.dash;
-      l.ultimate = input.ultimate;
+      release(l, input);
+      if (guest) release(g, guest);
     }
   }
 
@@ -367,6 +414,7 @@ export class GameClient implements NetClient {
     if (!snapshot) return null;
     out.snapshot = snapshot;
     out.localId = this.localId;
+    out.guestId = this.guestId;
     out.ready = true;
     return out;
   }

@@ -35,6 +35,8 @@ const isInterface = (t: EventTarget | null): boolean =>
 export class KeyboardMouse {
   x = window.innerWidth / 2;
   y = window.innerHeight / 2;
+  /** A second player on this keyboard owns some of the keys. */
+  reserved: ((code: string) => boolean) | null = null;
   private readonly down = new Set<Held>();
   /** Several keys can hold the same thing; count by physical key. */
   private readonly keys = new Map<string, Held>();
@@ -115,6 +117,7 @@ export class KeyboardMouse {
   private onKeyDown(e: KeyboardEvent): void {
     // Leave browser shortcuts such as Ctrl+R alone.
     if (isTyping(e.target) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.reserved?.(e.code)) return;
     const playing = this.playing();
     const hold = HOLD[e.code];
     const action = PLAY[e.code] ?? (playing ? undefined : MENU[e.code]);

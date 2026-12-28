@@ -1,4 +1,4 @@
-import { BLEEDOUT_SECONDS, CLASSES, ENEMIES, STAGES } from '@starbuds/shared';
+import { BLEEDOUT_SECONDS, CLASSES, ENEMIES, STAGES, VIEW_HEIGHT, couchCentre, couchSpan } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerSnap, RoomPlayer, Snapshot } from '@starbuds/shared';
 
 import { watched, type RenderFrame } from '../contracts';
@@ -156,7 +156,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
   const setFallenFill = bindFill(fallenFill);
   const setFallenMode = bind((mode: 'downed' | 'reviving' | 'dead') => {
     cardLeft = 0;
-    const solo = ctx.room?.solo === true;
+    const solo = ctx.alone;
     fallenBar.hidden = mode === 'dead';
     fallen.classList.toggle('is-reviving', mode === 'reviving');
     // Out of the way of the friend you are watching.
@@ -196,7 +196,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
     const shield = h('i', 'shield');
     const status = h('span', 'state', '');
     const lvl = h('span', 'dim', '');
-    const box = h('div', 'mate', ctx.portrait(p.classId, 2.7), h('div', '', h('div', 'mate-row', h('strong', 'who', p.name), lvl), h('div', 'trough', fill, shield), status));
+    // Whoever shares the screen has no health bar of their own at the bottom, so their buttons live here.
+    const slots = p.id === ctx.guestId ? (['secondary', 'dash', 'ultimate'] as const).map((slot) => {
+      const chip = h('span', 'guest-skill', ctx.icon(`${p.classId}.${slot}`, 1.7));
+      return { chip, ready: bindClass(chip, 'is-ready') };
+    }) : [];
+    const box = h('div', 'mate', ctx.portrait(p.classId, 2.7), h('div', '', h('div', 'mate-row', h('strong', 'who', p.name), lvl), h('div', 'trough', fill, shield), status, slots.length > 0 && h('div', 'guest-skills', ...slots.map((s) => s.chip))));
     box.dataset.gem = p.classId;
     const setFill = bindFill(fill, 'X', 100);
     const setShieldFill = bindFill(shield, 'X', 50);
@@ -212,6 +217,11 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
           return;
         }
         setLvl(String(s.level));
+        if (slots.length > 0) {
+          slots[0].ready(s.secondaryCd <= 0);
+          slots[1].ready(s.dashCharges > 0);
+          slots[2].ready(s.ult >= 1);
+        }
         if (s.status === 'alive') {
           const connected = names.get(p.id)?.connected !== false;
           setMode(connected ? 'alive' : 'gone');
@@ -361,7 +371,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
         setFallenFill(me.revive > 0 ? me.revive : me.bleedout / BLEEDOUT_SECONDS);
       } else if (me.status === 'dead') {
         setFallenMode('dead');
-        const friend = watched(s.players, frame.localId);
+        const friend = watched(s.players, frame.localId, frame.guestId);
         setWatching(friend && friend.id !== me.id ? `Watching ${names.get(friend.id)?.name ?? 'a friend'}` : '');
       }
 
@@ -373,7 +383,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       }
 
       // Arrows start from the middle of the screen, which is a friend once you are dead.
-      arrows.update(s, watched(s.players, frame.localId) ?? me, classOf);
+      const couch = s.players.filter((p) => (p.id === frame.localId || p.id === frame.guestId) && p.status !== 'dead');
+      const shares = couch.length > 1;
+      const eye = shares ? { id: frame.localId, ...couchCentre(couch) } : watched(s.players, frame.localId, frame.guestId) ?? me;
+      arrows.update(s, eye, classOf, shares ? couchSpan(couch, window.innerWidth / window.innerHeight) : VIEW_HEIGHT);
 
       if (now > calloutUntil) {
         const next = calloutQueue.shift();

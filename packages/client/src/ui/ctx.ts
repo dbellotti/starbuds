@@ -2,7 +2,7 @@ import { emptyProfile } from '@starbuds/shared';
 import type { ClassId, Profile, RoomPlayer, RoomState } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS } from '../contracts';
-import type { GameRenderer, Settings, UiActions, UiSound } from '../contracts';
+import type { GameRenderer, GuestState, Settings, UiActions, UiSound } from '../contracts';
 import { h } from './dom';
 import type { Child } from './dom';
 import { focusable } from './nav';
@@ -17,6 +17,9 @@ export class Ctx {
   profile: Profile = emptyProfile();
   room: RoomState | null = null;
   localId = 0;
+  /** Second player at this computer. */
+  guestId = 0;
+  guest: GuestState = 'none';
   private readonly art = new Map<string, HTMLCanvasElement>();
 
   constructor(
@@ -32,6 +35,11 @@ export class Ctx {
 
   get isHost(): boolean {
     return this.room?.solo === true || this.me?.isHost === true;
+  }
+
+  /** Nobody else in the run at all, online or on the couch. */
+  get alone(): boolean {
+    return this.room?.solo === true && this.room.players.length < 2;
   }
 
   sound(sound: UiSound): void {

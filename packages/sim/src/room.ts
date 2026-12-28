@@ -58,6 +58,8 @@ interface Seat {
   pingLimit: RateLimit;
 }
 
+/** People on one keyboard and its controllers. */
+const COUCH_SEATS = 2;
 const RECLAIM_MS = 60_000;
 /** Sending the invite from a phone puts the browser to sleep. The room has to outlast a chat about it. */
 const FOUNDER_RECLAIM_MS = 10 * 60_000;
@@ -319,7 +321,8 @@ export class Room {
 
   private start(host: Seat): boolean {
     const crew = this.seats.filter((s) => s.link);
-    const waiting = crew.find((s) => s !== host && !s.ready);
+    // Whoever shares the screen can see the button being pressed.
+    const waiting = this.solo ? undefined : crew.find((s) => s !== host && !s.ready);
     if (waiting) {
       this.toSeat(host, { type: 'error', code: 'invalid', message: `Waiting for ${waiting.name} to be ready.` });
       return false;
@@ -327,7 +330,7 @@ export class Room {
     this.night = Math.min(this.night, host.profile.nightUnlocked);
     this.world = new World({
       seed: this.options.makeSeed(), night: this.night, solo: this.solo,
-      players: crew.map((s) => ({ id: s.id, name: s.name, classId: s.classId, ranks: { ...s.profile.ranks } }))
+      players: crew.map((s) => ({ id: s.id, name: s.name, classId: s.classId, ranks: { ...s.profile.ranks }, couch: this.solo && crew.length > 1 }))
     });
     this.outcomeTicks = 0;
     for (const seat of crew) this.enterRun(seat);
@@ -418,7 +421,7 @@ export class Room {
   /* ----- Seats ----- */
 
   private get capacity(): number {
-    return this.solo ? 1 : MAX_PLAYERS;
+    return this.solo ? COUCH_SEATS : MAX_PLAYERS;
   }
 
   private seat(id: number): Seat | undefined {

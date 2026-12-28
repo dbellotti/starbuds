@@ -28,11 +28,8 @@ const WARMUP_SECONDS = 90;
 /** Build-up, peak, lull. */
 const WAVE_SECONDS = 38;
 
-/** Called by loadStage after the level and StageState exist. Players are still empty on the very first call. */
-export function startStage(w: World): void {
-  const travelled = w.time > 0;
-  w.mem.budget = 5;
-  w.mem.elite = w.stage.index === 0 ? 75 : 45;
+/** Everybody around the spawn point, nobody inside anybody else. */
+export function gather(w: World): void {
   w.players.forEach((p, i) => {
     const angle = (i / Math.max(1, w.players.length)) * Math.PI * 2;
     const x = w.level.spawn.x + Math.cos(angle) * 30;
@@ -40,6 +37,16 @@ export function startStage(w: World): void {
     const free = w.players.length > 1 && !circleBlocked(w.level, x, y, PLAYER_RADIUS);
     p.x = free ? x : w.level.spawn.x;
     p.y = free ? y : w.level.spawn.y;
+  });
+}
+
+/** Called by loadStage after the level and StageState exist. Players are still empty on the very first call. */
+export function startStage(w: World): void {
+  const travelled = w.time > 0;
+  w.mem.budget = 5;
+  w.mem.elite = w.stage.index === 0 ? 75 : 45;
+  gather(w);
+  w.players.forEach((p) => {
     p.vx = 0;
     p.vy = 0;
     p.dashT = 0;

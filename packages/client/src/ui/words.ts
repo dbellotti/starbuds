@@ -1,5 +1,7 @@
 import { STAGES, type EnemyKind } from '@starbuds/shared';
 
+import type { GuestState } from '../contracts';
+
 /** Every line that is voice rather than data. Dry, short, and never at the cost of being clear. */
 
 /** `index` counts from 0. Says plainly when there is nothing after this one. */
@@ -45,4 +47,12 @@ export const SETTING_HINTS = {
   autoFire: 'Attacks by itself while an enemy is in range.',
   showStats: 'Frame rate, ping and traffic, top right.',
   shareStats: 'Anonymous. Never your name.'
+};
+
+/** What the lobby tells a second player at the same computer. */
+export const COUCH_LINES: Record<GuestState, string> = {
+  none: '',
+  waiting: 'Player 2: press A on your controller. No controller? Press Enter to use the arrow keys.',
+  pad: 'Player 2: left and right change your animal.',
+  keys: 'Player 2: arrows walk and change your animal. Slash dashes, full stop is your ability, comma your ultimate. Attacks are automatic.'
 };

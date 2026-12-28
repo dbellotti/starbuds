@@ -5,7 +5,7 @@ import { setDisabled } from './ctx';
 import type { Ctx } from './ctx';
 import { bind, bindClass, bindShow, bindText, gem, h } from './dom';
 import { focusable, setAdjust } from './nav';
-import { NIGHT_LINES } from './words';
+import { COUCH_LINES, NIGHT_LINES } from './words';
 
 export interface LobbyScreen {
   el: HTMLElement;
@@ -75,12 +75,19 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   const settings = ctx.button('Settings', () => ctx.open('settings'), 'quiet');
   const howto = ctx.button('How to play', () => ctx.open('howto'), 'quiet');
 
+  const couchLine = h('p', '', '');
+  const setCouchLine = bindText(couchLine);
+  const couchLabel = h('span', '', '');
+  const setCouchLabel = bindText(couchLabel);
+  const couchButton = ctx.button(couchLabel, () => ctx.actions.guest(ctx.guest === 'none'));
+  const couchBox = h('div', 'side-box panel couch-box', couchLine, couchButton);
+
   const el = h(
     'section', 'screen lobby',
     h('header', 'lobby-top', heading, codeBox, h('div', 'lobby-links', howto, settings, leave)),
     h('div', 'lobby-classes', ...cards.map((c) => c.el)),
     detail,
-    h('aside', 'lobby-side', partyBox, recordBox, nightBox, silo, go)
+    h('aside', 'lobby-side', partyBox, couchBox, recordBox, nightBox, silo, go)
   );
 
   function classCard(id: ClassId): { id: ClassId; el: HTMLElement; mine: (on: boolean) => void; pickers: HTMLElement } {
@@ -144,7 +151,7 @@ export function createLobby(ctx: Ctx): LobbyScreen {
 
   /** Friends are already out there. The host is only ever marked ready while in a run; see sim/room.ts. */
   const underway = (): boolean => (ctx.room?.players ?? []).some((p) => p.id !== ctx.localId && (p.build.length > 0 || (p.isHost && p.ready)));
-  const othersReady = (): boolean => (ctx.room?.players ?? []).every((p) => p.id === ctx.localId || p.ready || !p.connected);
+  const othersReady = (): boolean => ctx.room?.solo === true || (ctx.room?.players ?? []).every((p) => p.id === ctx.localId || p.ready || !p.connected);
 
   function onGo(): void {
     const { room, me } = ctx;
@@ -179,11 +186,15 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   function refresh(): void {
     const { room, me, profile } = ctx;
     if (!room) return;
-    setHeading(room.solo ? 'Who woke up?' : 'Who else woke up?');
+    setHeading(room.solo && ctx.alone ? 'Who woke up?' : 'Who else woke up?');
     showCode(!room.solo);
     setCode(room.code);
     partyBox.hidden = room.solo;
-    recordBox.hidden = !room.solo;
+    recordBox.hidden = !room.solo || ctx.guest !== 'none';
+    couchBox.hidden = !room.solo;
+    couchBox.classList.toggle('is-idle', ctx.guest === 'none');
+    setCouchLine(COUCH_LINES[ctx.guest]);
+    setCouchLabel(ctx.guest === 'none' ? 'Add player 2 here' : ctx.guest === 'waiting' ? 'Never mind' : 'Remove player 2');
 
     for (const card of cards) {
       card.mine(me?.classId === card.id);

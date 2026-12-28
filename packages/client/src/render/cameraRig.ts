@@ -18,6 +18,8 @@ export class CameraRig {
   readonly focus = new THREE.Vector3();
   shake = 1;
   private readonly look = new THREE.Vector2();
+  /** Extra height for a shared screen; 1 is the usual view. */
+  private wide = 1;
   private trauma = 0;
   private punch = 0;
   private time = 0;
@@ -58,12 +60,18 @@ export class CameraRig {
     this.punch = 0;
   }
 
-  follow(x: number, z: number, aim: number, dt: number): void {
+  get aspect(): number {
+    return this.camera.aspect;
+  }
+
+  /** `span` holds a shared screen: no leaning towards one player's cursor, and room for both. */
+  follow(x: number, z: number, aim: number, dt: number, span = 0): void {
     this.time += dt;
     this.pointerAge += dt;
     const live = this.pointerAge < 0.5;
-    const lookX = live ? this.pointerX * LOOK : Math.cos(aim) * LOOK * 0.55;
-    const lookZ = live ? -this.pointerY * LOOK : Math.sin(aim) * LOOK * 0.55;
+    const lean = span > 0 ? 0 : 1;
+    const lookX = lean * (live ? this.pointerX * LOOK : Math.cos(aim) * LOOK * 0.55);
+    const lookZ = lean * (live ? -this.pointerY * LOOK : Math.sin(aim) * LOOK * 0.55);
     const k = 1 - Math.exp(-dt * 4);
     this.look.x += (lookX - this.look.x) * k;
     this.look.y += (lookZ - this.look.y) * k;
@@ -74,8 +82,11 @@ export class CameraRig {
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.punch *= Math.exp(-dt * 11);
 
-    const span = Math.max(VIEW_HEIGHT, MIN_WIDTH / this.camera.aspect) * (1 - this.punch);
-    const distance = span / 2 / Math.tan((FOV * Math.PI) / 360);
+    const want = span > 0 ? span / VIEW_HEIGHT : 1;
+    // Quick to make room, slow to take it back.
+    this.wide += (want - this.wide) * (1 - Math.exp(-dt * (want > this.wide ? 6 : 2)));
+    const height = Math.max(VIEW_HEIGHT * this.wide, MIN_WIDTH / this.camera.aspect) * (1 - this.punch);
+    const distance = height / 2 / Math.tan((FOV * Math.PI) / 360);
     const s = this.trauma * this.trauma * this.shake;
     const t = this.time * 34;
     const sx = (Math.sin(t) + Math.sin(t * 1.71 + 1)) * 0.5 * s * 15;
@@ -85,7 +96,7 @@ export class CameraRig {
     const cam = this.camera;
     cam.position.set(cx, Math.sin(PITCH) * distance, cz + Math.cos(PITCH) * distance);
     cam.rotation.set(-PITCH, 0, Math.sin(t * 0.83) * s * 0.022, 'YXZ');
-    this.publish(span);
+    this.publish(height);
   }
 
   /** Writes the camera-derived shader uniforms. */

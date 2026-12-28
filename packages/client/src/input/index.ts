@@ -1,27 +1,25 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
+import type { GuestDevice, InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
 import { GamepadInput } from './gamepad';
+import { Guest, isGuestKey } from './guest';
 import { KeyboardMouse } from './keyboardMouse';
+import { PadAim } from './padAim';
 import { TouchInput } from './touch';
-
-/** How far ahead of the hero the pad's cursor sits: a nudge aims close, full tilt aims far. */
-const PAD_NEAR = 70;
-const PAD_FAR = 250;
 
 class Input implements InputSource {
   private on = false;
   device: InputDevice = 'kbm';
-  private readonly listeners = new Set<(action: InputAction) => void>();
+  guest: Guest | null = null;
+  /** Stops waiting for a second player. */
+  private wait: AbortController | null = null;
+  private readonly listeners = new Set<(action: InputAction, guest: boolean) => void>();
   private readonly kbm: KeyboardMouse;
   private readonly pad: GamepadInput;
   private readonly touch: TouchInput;
   private readonly input = emptyInput();
-  /** Pad aim survives letting go of the stick. */
-  private aimX = 1;
-  private aimY = 0;
-  private aimReach = 160;
+  private readonly padAim = new PadAim();
 
   get enabled(): boolean {
     return this.on;
@@ -40,7 +38,8 @@ class Input implements InputSource {
   constructor(canvas: HTMLCanvasElement) {
     const playing = (): boolean => this.enabled;
     const fire = (action: InputAction): void => {
-      for (const listener of this.listeners) listener(action);
+      // The button somebody presses to join must not also press whatever has the focus.
+      if (!this.wait) this.tell(action, false);
     };
     this.kbm = new KeyboardMouse(canvas, playing, fire, () => (this.device = 'kbm'));
     this.pad = new GamepadInput(playing, fire, () => (this.device = 'gamepad'));
@@ -80,19 +79,7 @@ class Input implements InputSource {
     input.ultimate = kbm.held('ultimate') || pad.ultimate;
 
     if (this.device === 'gamepad') {
-      const tilt = Math.hypot(pad.aim.x, pad.aim.y);
-      if (tilt > 0) {
-        this.aimX = pad.aim.x / tilt;
-        this.aimY = pad.aim.y / tilt;
-        this.aimReach = PAD_NEAR + (PAD_FAR - PAD_NEAR) * tilt;
-      } else if (mx !== 0 || my !== 0) {
-        // Without the right stick, face where you walk.
-        const len = Math.hypot(mx, my);
-        this.aimX = mx / len;
-        this.aimY = my / len;
-      }
-      input.ax = origin.x + this.aimX * this.aimReach;
-      input.ay = origin.y + this.aimY * this.aimReach;
+      this.padAim.apply(input, origin, pad.aim);
     } else {
       const at = toWorld(kbm.x, kbm.y);
       input.ax = at.x;
@@ -102,9 +89,55 @@ class Input implements InputSource {
     return input;
   }
 
-  onAction(listener: (action: InputAction) => void): () => void {
+  onAction(listener: (action: InputAction, guest: boolean) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  private tell(action: InputAction, guest: boolean): void {
+    for (const listener of this.listeners) listener(action, guest);
+  }
+
+  awaitGuest(joined: (how: GuestDevice) => void): void {
+    this.dropGuest();
+    const wait = new AbortController();
+    this.wait = wait;
+    const join = (pad: number | null): void => {
+      wait.abort();
+      this.wait = null;
+      this.pad.skip = pad ?? -1;
+      this.kbm.reserved = pad === null ? isGuestKey : null;
+      this.kbm.releaseAll();
+      this.guest = new Guest(pad, () => this.enabled, (action) => this.tell(action, true));
+      joined(this.guest.device);
+    };
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+      // Capturing, so that the button that asked for a player does not hear it too.
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) join(null);
+    }, { signal: wait.signal, capture: true });
+    // Whatever is held down while asking has to be let go first.
+    const held = new Set(pressedPads());
+    const poll = (): void => {
+      if (wait.signal.aborted) return;
+      const now = pressedPads();
+      const fresh = now.find((i) => !held.has(i));
+      for (const i of held) if (!now.includes(i)) held.delete(i);
+      if (fresh === undefined) requestAnimationFrame(poll);
+      else join(fresh);
+    };
+    requestAnimationFrame(poll);
+  }
+
+  dropGuest(): void {
+    this.wait?.abort();
+    this.wait = null;
+    this.guest?.dispose();
+    this.guest = null;
+    this.pad.skip = -1;
+    this.kbm.reserved = null;
   }
 
   rumble(strength: number, ms: number): void {
@@ -113,11 +146,18 @@ class Input implements InputSource {
   }
 
   dispose(): void {
+    this.dropGuest();
     this.kbm.dispose();
     this.pad.dispose();
     this.touch.dispose();
     this.listeners.clear();
   }
+}
+
+/** Controllers with a face button, Start or a trigger down. */
+function pressedPads(): number[] {
+  if (typeof navigator.getGamepads !== 'function') return [];
+  return navigator.getGamepads().flatMap((p) => (p?.connected && p.buttons.length >= 10 && p.buttons.some((b) => b.pressed) ? [p.index] : []));
 }
 
 export function createInput(canvas: HTMLCanvasElement): InputSource {

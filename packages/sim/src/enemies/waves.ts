@@ -1,10 +1,11 @@
-import { AFFIX_IDS, ENEMIES, circleBlocked } from '@starbuds/shared';
+import { AFFIX_IDS, ENEMIES, VIEW_HEIGHT, circleBlocked, couchCentre, couchSpan } from '@starbuds/shared';
 import type { AffixId, EnemyKind } from '@starbuds/shared';
 
 import type { World } from '../world';
 import { WALK_RADIUS, findSpot, mindOf } from './kit';
 import { spawnEnemy, type SpawnOptions } from './spawn';
 
+const VIEW_ASPECT = 16 / 9;
 /** Half extents of what a player can see, with a margin for wide screens and the tilted camera. */
 const VIEW_X = 385;
 const VIEW_Y = 255;
@@ -58,6 +59,12 @@ function pickGroup(w: World): Group {
 }
 
 function seen(w: World, x: number, y: number): boolean {
+  const couch = w.players.filter((p) => p.couch && p.status !== 'dead');
+  if (couch.length > 1) {
+    const at = couchCentre(couch);
+    const zoom = couchSpan(couch, VIEW_ASPECT) / VIEW_HEIGHT;
+    if (Math.abs(at.x - x) < VIEW_X * zoom && Math.abs(at.y - y) < VIEW_Y * zoom) return true;
+  }
   return w.players.some((p) => p.status !== 'dead' && Math.abs(p.x - x) < VIEW_X && Math.abs(p.y - y) < VIEW_Y);
 }
 

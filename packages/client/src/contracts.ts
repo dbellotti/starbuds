@@ -37,9 +37,11 @@ export const DEFAULT_SETTINGS: Settings = {
 export type Verdict = 'too easy' | 'just right' | 'too hard';
 
 /** Whose surroundings the screen shows: the local hero, or whoever is still standing once they are gone. */
-export function watched(players: PlayerSnap[], localId: number): PlayerSnap | undefined {
+export function watched(players: PlayerSnap[], localId: number, guestId = 0): PlayerSnap | undefined {
   const mine = players.find((p) => p.id === localId);
   if (mine && mine.status !== 'dead') return mine;
+  const guest = players.find((p) => p.id === guestId);
+  if (guest && guest.status !== 'dead') return guest;
   return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
 }
 
@@ -49,6 +51,8 @@ export function watched(players: PlayerSnap[], localId: number): PlayerSnap | un
 export interface RenderFrame {
   snapshot: Snapshot;
   localId: number;
+  /** The second player at this computer, 0 without one. */
+  guestId: number;
 }
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed';
@@ -61,7 +65,13 @@ export interface NetClient {
   leave(): void;
   send(message: ClientMessage): void;
   /** Call once per animation frame with fresh input. Sends at TICK_RATE and advances prediction. */
-  update(input: PlayerInput, nowMs: number): void;
+  update(input: PlayerInput, nowMs: number, guest?: PlayerInput | null): void;
+  /** The second player at this computer, 0 without one. Solo rooms only, and only from the lobby. */
+  readonly guestId: number;
+  addGuest(name: string, profile: Profile): void;
+  dropGuest(): void;
+  sendGuest(message: ClientMessage): void;
+  onGuestDraft(listener: (draft: Draft | null) => void): () => void;
   /** Null until in a run. */
   frame(nowMs: number): RenderFrame | null;
   /** Events whose moment has arrived on the interpolated timeline. Drained by the call. */
@@ -89,9 +99,23 @@ export interface InputSource {
   /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick, a dragged thumb. */
   readonly aiming: boolean;
   /** Non-gameplay buttons: 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll' | menu navigation. */
-  onAction(listener: (action: InputAction) => void): () => void;
+  onAction(listener: (action: InputAction, guest: boolean) => void): () => void;
   rumble(strength: number, ms: number): void;
   dispose(): void;
+  /** Hands the next controller to press a button, or the arrow keys on Enter, to a second player. */
+  awaitGuest(joined: (how: GuestDevice) => void): void;
+  /** Stops waiting, and gives any claimed controls back. */
+  dropGuest(): void;
+  readonly guest: GuestInput | null;
+}
+
+export type GuestDevice = 'pad' | 'keys';
+export interface GuestInput {
+  readonly device: GuestDevice;
+  readonly aiming: boolean;
+  /** Neutral while a menu is open. The returned object is reused. */
+  sample(origin: { x: number; y: number }): PlayerInput;
+  rumble(strength: number, ms: number): void;
 }
 export type InputAction =
   | 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll'
@@ -154,7 +178,11 @@ export interface UiActions {
   sound(sound: UiSound): void;
   /** The player's own verdict on the run they just finished. */
   rate(verdict: Verdict): void;
+  /** Second player at this computer: ask for one, or stop asking or playing. */
+  guest(wanted: boolean): void;
 }
+
+export type GuestState = 'none' | 'waiting' | GuestDevice;
 
 export interface GameUi {
   mount(root: HTMLElement, actions: UiActions, renderer: Pick<GameRenderer, 'portrait' | 'icon'>): void;
@@ -165,7 +193,9 @@ export interface GameUi {
   setProfile(profile: Profile): void;
   setSettings(settings: Settings): void;
   setStatus(status: ConnectionStatus): void;
-  setDraft(draft: Draft | null): void;
+  /** `playerId` is whoever the cards are for. */
+  setDraft(draft: Draft | null, playerId?: number): void;
+  setGuest(state: GuestState, id: number): void;
   showError(message: string): void;
   /** Every frame during a run. Must not touch the DOM unless a value changed. */
   update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
@@ -173,4 +203,6 @@ export interface GameUi {
   handleAction(action: InputAction): void;
   /** True when gameplay input should be blocked. */
   readonly capturesInput: boolean;
+  /** The hero picker is what buttons act on right now. */
+  readonly picking: boolean;
 }

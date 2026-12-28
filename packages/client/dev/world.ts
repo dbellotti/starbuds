@@ -302,12 +302,12 @@ async function main(): Promise<void> {
       if (world.levelVersion !== version) renderer.loadLevel(world.level);
       const real = world.takeEvents();
       renderer.handleEvents(real, 1);
-      renderer.render({ snapshot: world.snapshot(real), localId: 1 }, TICK_DT);
+      renderer.render({ snapshot: world.snapshot(real), localId: 1, guestId: 0 }, TICK_DT);
     }
     else {
       script(dt);
       renderer.handleEvents(events, 1);
-      renderer.render({ snapshot, localId: 1 }, dt);
+      renderer.render({ snapshot, localId: 1, guestId: 0 }, dt);
     }
   };
   let frames = 0;

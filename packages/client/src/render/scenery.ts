@@ -160,7 +160,7 @@ export function drawOrbitals(b: Brush, list: OrbitalSnap[], players: PlayerSnap[
 }
 
 /** Light that travels with the heroes, and the ring you stand in to help one up. */
-export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number): void {
+export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number, guestId = 0): void {
   for (const p of players) {
     if (p.status === 'dead') continue;
     const c = colorOf(p.id);
@@ -172,7 +172,7 @@ export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: nu
       continue;
     }
     b.lights.add(p.x, p.y, 72, c, 0.42);
-    if (p.id === localId) b.lights.add(p.x, p.y, 330, LANTERN, 0.6);
+    if (p.id === localId || p.id === guestId) b.lights.add(p.x, p.y, 330, LANTERN, 0.6);
     if (p.ult >= 1) {
       b.decals.round(Shape.shock, p.x, p.y, 24 + Math.sin(b.time * 5) * 2, c, 0.75, 0, 2.6, Math.floor(b.time * 6), 0.6);
       for (let i = trickle(b, 9); i > 0; i -= 1) b.particles.emit(Mote.spark, p.x + rand(-15, 15), 2, p.y + rand(-15, 15), 0, rand(40, 80), 0, c, 2.3, 0.7, 0, 0.8);
@@ -181,9 +181,9 @@ export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: nu
 }
 
 /** Your own footprint, drawn over every telegraph: "where am I" has to have an answer in the worst of it. */
-export function drawLocalRing(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number): void {
+export function drawLocalRing(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number, guestId = 0): void {
   for (const p of players) {
-    if (p.id !== localId || p.status !== 'alive') continue;
+    if ((p.id !== localId && p.id !== guestId) || p.status !== 'alive') continue;
     b.decals.round(Shape.shock, p.x, p.y, 20, DARK, 0.6, 0, 5, 5);
     b.decals.round(Shape.shock, p.x, p.y, 18.5, colorOf(p.id), 1, 0, 2.4, 5, 0.25);
   }

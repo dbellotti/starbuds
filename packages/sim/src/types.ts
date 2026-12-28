@@ -34,6 +34,8 @@ export interface Player extends MoveState {
   id: number;
   name: string;
   classId: ClassId;
+  /** Shares a screen; see `PlayerSetup.couch`. */
+  couch: boolean;
   input: PlayerInput;
   prev: PlayerInput;
   aim: number;

@@ -18,7 +18,7 @@ const BRUISE: Rgb = rgb(0xa32c62);
 
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'gravity', 'cracked']);
 
-export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, hero?: { x: number; y: number }): void {
+export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, heroes: ReadonlyArray<{ x: number; y: number }>): void {
   // Friendly first, so a telegraph is never buried under our own fireworks.
   veil(b, b.calm);
   for (const z of zones) if (!z.hostile) drawZone(b, z, colorOf(z.owner));
@@ -27,7 +27,7 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
   for (let pass = 0; pass < 2; pass += 1) {
     for (const z of zones) {
       if (!z.hostile || LINGERS.has(z.kind) !== (pass === 0)) continue;
-      veil(b, hero ? concern(reach(z, hero.x, hero.y)) : 1);
+      veil(b, heroes.length > 0 ? Math.max(...heroes.map((p) => concern(reach(z, p.x, p.y)))) : 1);
       drawZone(b, z, HOSTILE);
     }
   }
