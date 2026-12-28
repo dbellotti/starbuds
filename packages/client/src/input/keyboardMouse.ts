@@ -23,6 +23,8 @@ const BUTTONS: Partial<Record<number, Held>> = { 0: 'primary', 2: 'secondary' };
 const POINTING_MS = 2500;
 /** Someone who fights with the mouse keeps the aim even while it rests. */
 const CLICKING_MS = 20_000;
+/** Browsers follow a tap with a pretend mouse click. */
+const ECHO_MS = 1000;
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.matches('input:not([type=range]):not([type=checkbox]), textarea, select') || t.isContentEditable);
@@ -40,6 +42,7 @@ export class KeyboardMouse {
   private readonly tapped = new Set<Held>();
   private pointedAt = -Infinity;
   private clickedAt = -Infinity;
+  private touchedAt = -Infinity;
   private readonly off = new AbortController();
 
   constructor(
@@ -51,6 +54,11 @@ export class KeyboardMouse {
     const { signal } = this.off;
     window.addEventListener('keydown', (e) => this.onKeyDown(e), { signal });
     window.addEventListener('keyup', (e) => this.release(e.code), { signal });
+    const touched = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') this.touchedAt = performance.now();
+    };
+    window.addEventListener('pointerdown', touched, { signal });
+    window.addEventListener('pointerup', touched, { signal });
     window.addEventListener('mousedown', (e) => this.onMouseDown(e), { signal });
     window.addEventListener('mouseup', (e) => this.release(`Mouse${e.button}`), { signal });
     window.addEventListener('pointermove', (e) => this.onMove(e), { signal, passive: true });
@@ -119,6 +127,7 @@ export class KeyboardMouse {
   }
 
   private onMouseDown(e: MouseEvent): void {
+    if (performance.now() - this.touchedAt < ECHO_MS) return;
     this.x = e.clientX;
     this.y = e.clientY;
     this.active();
@@ -131,6 +140,7 @@ export class KeyboardMouse {
   }
 
   private onMove(e: PointerEvent): void {
+    if (e.pointerType === 'touch') return;
     const moved = Math.abs(e.clientX - this.x) + Math.abs(e.clientY - this.y);
     this.x = e.clientX;
     this.y = e.clientY;

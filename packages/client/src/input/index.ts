@@ -1,27 +1,39 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { InputAction, InputSource } from '../contracts';
+import type { InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
 import { GamepadInput } from './gamepad';
 import { KeyboardMouse } from './keyboardMouse';
+import { TouchInput } from './touch';
 
 /** How far ahead of the hero the pad's cursor sits: a nudge aims close, full tilt aims far. */
 const PAD_NEAR = 70;
 const PAD_FAR = 250;
 
 class Input implements InputSource {
-  enabled = false;
-  device: 'kbm' | 'gamepad' = 'kbm';
+  private on = false;
+  device: InputDevice = 'kbm';
   private readonly listeners = new Set<(action: InputAction) => void>();
   private readonly kbm: KeyboardMouse;
   private readonly pad: GamepadInput;
+  private readonly touch: TouchInput;
   private readonly input = emptyInput();
   /** Pad aim survives letting go of the stick. */
   private aimX = 1;
   private aimY = 0;
   private aimReach = 160;
 
+  get enabled(): boolean {
+    return this.on;
+  }
+
+  set enabled(on: boolean) {
+    this.on = on;
+    if (!on) this.touch.hide();
+  }
+
   get aiming(): boolean {
+    if (this.device === 'touch') return this.touch.aiming;
     return this.device === 'gamepad' ? this.pad.aim.x !== 0 || this.pad.aim.y !== 0 : this.kbm.pointing;
   }
 
@@ -32,12 +44,11 @@ class Input implements InputSource {
     };
     this.kbm = new KeyboardMouse(canvas, playing, fire, () => (this.device = 'kbm'));
     this.pad = new GamepadInput(playing, fire, () => (this.device = 'gamepad'));
+    this.touch = new TouchInput(canvas, playing, fire, () => (this.device = 'touch'));
   }
 
   /** The returned object is reused by the next call. */
-  sample(
-    toWorld: (sx: number, sy: number) => { x: number; y: number }, origin: { x: number; y: number }
-  ): PlayerInput {
+  sample(toWorld: ToWorld, origin: { x: number; y: number }, toScreen: ToScreen): PlayerInput {
     const { input, kbm, pad } = this;
     pad.poll();
     if (!this.enabled) {
@@ -46,6 +57,11 @@ class Input implements InputSource {
       input.primary = input.secondary = input.dash = input.ultimate = false;
       return input;
     }
+    if (this.device === 'touch') {
+      this.touch.sample(input, origin, toScreen);
+      return input;
+    }
+    this.touch.hide();
     let mx = (kbm.held('right') ? 1 : 0) - (kbm.held('left') ? 1 : 0);
     let my = (kbm.held('down') ? 1 : 0) - (kbm.held('up') ? 1 : 0);
     if (mx !== 0 && my !== 0) {
@@ -93,11 +109,13 @@ class Input implements InputSource {
 
   rumble(strength: number, ms: number): void {
     if (this.device === 'gamepad') this.pad.rumble(strength, ms);
+    else if (this.device === 'touch') this.touch.rumble(strength, ms);
   }
 
   dispose(): void {
     this.kbm.dispose();
     this.pad.dispose();
+    this.touch.dispose();
     this.listeners.clear();
   }
 }

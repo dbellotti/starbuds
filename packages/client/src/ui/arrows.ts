@@ -7,6 +7,9 @@ import { bind, bindClass, bindShow, gem, h, pointer } from './dom';
 const INSET_X = 3;
 const INSET_TOP = 6.5;
 const INSET_BOTTOM = 11.5;
+/** CSS pixels kept clear for the thumb buttons, bottom right; see .pad in css/touch.css. */
+const PAD_W = 205;
+const PAD_H = 190;
 const KINDS = ['shard', 'shard', 'shard', 'boss', 'rift', 'friend', 'friend', 'friend'] as const;
 
 interface Arrow {
@@ -25,6 +28,8 @@ export class Arrows {
   private halfH = 360;
   private rem = 16;
   private nearest = -1;
+  /** Buttons in the corner: arrows go over the top of them. */
+  pad = false;
 
   constructor() {
     this.arrows = KINDS.map((kind) => {
@@ -103,10 +108,14 @@ export class Arrows {
       return;
     }
     const maxX = this.halfW - INSET_X * this.rem;
-    const maxY = this.halfH - (dy < 0 ? INSET_TOP : INSET_BOTTOM) * this.rem;
+    // On a phone the margins would meet in the middle, on top of the hero.
+    const maxY = this.halfH - Math.min((dy < 0 ? INSET_TOP : INSET_BOTTOM) * this.rem, this.halfH * 0.42);
     const t = Math.min(maxX / Math.max(1, Math.abs(dx)), maxY / Math.max(1, Math.abs(dy)));
     arrow.show(true);
-    arrow.place(`translate(${Math.round(this.halfW + dx * t)}px,${Math.round(this.halfH + dy * t)}px)`);
+    const left = this.halfW + dx * t;
+    let top = this.halfH + dy * t;
+    if (this.pad && left > this.halfW * 2 - PAD_W) top = Math.min(top, this.halfH * 2 - PAD_H);
+    arrow.place(`translate(${Math.round(left)}px,${Math.round(top)}px)`);
     arrow.turn(`rotate(${Math.round((Math.atan2(dy, dx) * 180) / Math.PI / 2) * 2}deg)`);
   }
 }

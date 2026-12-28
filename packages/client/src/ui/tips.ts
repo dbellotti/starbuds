@@ -22,6 +22,8 @@ export interface TipState {
 interface Tip {
   id: string;
   text: string;
+  /** Said instead on a touch screen. */
+  touch?: string;
   when: (state: TipState) => boolean;
   /** Dismiss early once the player has clearly got it. */
   until?: (state: TipState) => boolean;
@@ -30,14 +32,17 @@ interface Tip {
 /** In priority order. Each is shown once, ever. */
 const TIPS: Tip[] = [
   { id: 'revive', text: 'A friend is down. Stand next to them to get them up.', when: (x) => x.friendDown, until: (x) => !x.friendDown },
-  { id: 'ult', text: 'Your head is full. Press {ultimate} to empty it on somebody.', when: (x) => x.me.ult >= 1, until: (x) => x.me.ult < 1 },
+  { id: 'ult', text: 'Your head is full. Press {ultimate} to empty it on somebody.',
+    touch: 'Your head is full. Tap the glowing gem to empty it on somebody.', when: (x) => x.me.ult >= 1, until: (x) => x.me.ult < 1 },
   { id: 'dash', text: 'That was avoidable. {dash} dashes straight through attacks.', when: (x) => x.hurt },
   { id: 'rift', text: 'The rift is the way on. Everybody standing has to get in.', when: (x) => x.s.stage.rift !== null, until: (x) => x.s.stage.rift === null },
   { id: 'boss', text: 'Coloured ground means something is about to land there. Be elsewhere.', when: (x) => x.s.stage.phase === 'boss' },
-  { id: 'move', text: '{move} to move, {aim} to aim, hold {primary} to attack.', when: (x) => x.t > 2.5 },
+  { id: 'move', text: '{move} to move, {aim} to aim, hold {primary} to attack.',
+    touch: 'Drag anywhere on the left to move. Your attacks look after themselves.', when: (x) => x.t > 2.5 },
   { id: 'shard', text: 'Follow an arrow to a meteor shard, then stand near it until it is empty.', when: (x) => x.t > 9 && x.s.stage.phase === 'hunt', until: (x) => x.s.stage.shards.some((shard) => shard.active) },
   { id: 'surge', text: 'It noticed. Hold the ring, and clear it: enemies inside slow it down.', when: (x) => x.s.stage.shards.some((shard) => shard.active) },
-  { id: 'secondary', text: '{secondary} does the clever thing. Use it whenever it is ready.', when: (x) => x.t > 24 && !x.usedSecondary, until: (x) => x.usedSecondary },
+  { id: 'secondary', text: '{secondary} does the clever thing. Use it whenever it is ready.',
+    touch: '{secondary} does the clever thing. Tap it, or drag it to aim and let go.', when: (x) => x.t > 24 && !x.usedSecondary, until: (x) => x.usedSecondary },
   { id: 'build', text: '{build} shows everything you have become so far.', when: (x) => x.picks > 1 }
 ];
 
@@ -88,7 +93,9 @@ export class Tips {
     this.current = tip;
     this.left = SHOW_SECONDS;
     this.seen.add(tip.id);
-    this.el.replaceChildren(...withKeys(tip.text));
+    this.el.replaceChildren(...(tip.touch
+      ? [h('span', 'not-touch', ...withKeys(tip.text)), h('span', 'on-touch', ...withKeys(tip.touch))]
+      : withKeys(tip.text)));
     this.el.hidden = false;
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify([...this.seen]));

@@ -121,4 +121,12 @@ export class CameraRig {
     this.out.y = o.z + d.z * t;
     return this.out;
   }
+
+  /** A spot on the ground, in CSS pixels. */
+  toScreen(x: number, z: number): { x: number; y: number } {
+    const v = this.ray.set(x, 0, z).project(this.camera);
+    this.out.x = this.left + (v.x * 0.5 + 0.5) * this.width;
+    this.out.y = this.top + (0.5 - v.y * 0.5) * this.height;
+    return this.out;
+  }
 }

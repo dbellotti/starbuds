@@ -323,6 +323,10 @@ class WorldRenderer implements GameRenderer {
     return this.rig.toWorld(sx, sy);
   }
 
+  toScreen(x: number, y: number): { x: number; y: number } {
+    return this.rig.toScreen(x, y);
+  }
+
   applySettings(settings: Settings): void {
     if (settings.quality !== this.settings.quality) this.governor.configure(settings.quality);
     this.settings = settings;

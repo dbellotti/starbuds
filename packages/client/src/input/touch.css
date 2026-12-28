@@ -1,0 +1,10 @@
+.touch-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.touch-layer [hidden], .touch-layer[hidden] { display: none; }
+/* 52px is STICK_RADIUS in touchState.ts. */
+.stick, .stick i, .reticle, .reticle::after { position: absolute; left: 0; top: 0; }
+.stick::before { content: ''; position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; background: rgb(20 16 31 / 0.42);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.stick i::before { content: ''; position: absolute; left: -23px; top: -23px; width: 46px; height: 46px; opacity: 0.85; background: linear-gradient(118deg, #f2e3c2 0 34%, #d9a05c 34% 68%, #99632f 68%);
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.reticle::after { content: ''; left: -22px; top: -16px; width: 44px; height: 32px; background: #f2e3c2;
+  clip-path: polygon(evenodd, 50% 0, 100% 50%, 50% 100%, 0 50%, 50% 0, 50% 18%, 18% 50%, 50% 82%, 82% 50%, 50% 18%); }

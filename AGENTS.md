@@ -7,6 +7,7 @@ Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `d
 - `packages/sim`: the whole game, deterministic and transport-free. `World` is one run; `Room` is lobby + run + summary.
 - `packages/server`: hosts many `Room`s over websockets and serves the built client.
 - `packages/client`: `app.ts` wires `net`, `input`, `render`, `audio` and `ui`, which only meet through `contracts.ts`. Solo play runs `Room` in a Web Worker, with no server.
+  Touch: `input/touchState.ts` is the pure logic, `ui/css/touch.css` the phone layout. Check UI changes at 568x320 too.
 
 ## Commands
 - `npm run dev:all`: server on 7777 and client with hot reload on 5173.
