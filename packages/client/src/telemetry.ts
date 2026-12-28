@@ -7,7 +7,7 @@ import type { ClassId, RoomState } from '@starbuds/shared';
  */
 
 /** The project's public key. It can only add events, not read them, so it is safe to ship. Empty sends nothing. */
-const PROJECT_KEY = 'phc_A3zJcLyUTVS7dBYC8xgRXjQJq9xMoqbHvqj2QWGwawMj';
+const PROJECT_KEY: string = 'phc_A3zJcLyUTVS7dBYC8xgRXjQJq9xMoqbHvqj2QWGwawMj';
 const ENDPOINT = 'https://us.i.posthog.com/i/v0/e/';
 const ID_KEY = 'starbuds.stats-id';
 /** Frames slower than this count as slow: under 30 a second. */
