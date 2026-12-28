@@ -24,11 +24,13 @@ export interface Settings {
   /** Hold primary automatically while an enemy is in range. */
   autoFire: boolean;
   showStats: boolean;
+  /** Send anonymous play statistics; see telemetry.ts. */
+  shareStats: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   master: 0.8, music: 0.7, sfx: 0.8, quality: 'auto', screenShake: 1, damageNumbers: true, reducedFlashing: false,
-  autoFire: false, showStats: false
+  autoFire: false, showStats: false, shareStats: true
 };
 
 /* ---------- Net ---------- */

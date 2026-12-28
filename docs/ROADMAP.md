@@ -21,6 +21,9 @@ Done: integration, bot-driven balance, visual critique, solo and two-player brow
 Bot win rates, Night 1: solo 43% (hen 38, frog 40, bat 36, snake 58; 50 runs each), four players 54% (80 runs).
 Rerun with `npm run simulate`; per-class figures move by 14 points or more between batches.
 
+Play statistics go to PostHog as `game_opened`, `run_started` and `run_ended` (see `client/src/telemetry.ts`). Every player
+in a co-op run reports it, so filter on `host = true` to count runs.
+
 Open, most valuable first:
 - People playing it. Balance has only been tuned against bots, and nobody has listened to the music critically.
 - Real weak hardware. In software rendering at 4x CPU slowdown, stage 3 solo frames are 7 ms median and 15 ms p99.

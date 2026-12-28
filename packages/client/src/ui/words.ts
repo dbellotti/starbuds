@@ -38,5 +38,6 @@ export const SETTING_HINTS = {
   quality: 'Auto adjusts itself.',
   reducedFlashing: 'No pulsing, no strobing, softer hits.',
   autoFire: 'Attacks by itself while an enemy is in range.',
-  showStats: 'Frame rate, ping and traffic, top right.'
+  showStats: 'Frame rate, ping and traffic, top right.',
+  shareStats: 'Anonymous. Never your name.'
 };

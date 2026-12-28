@@ -24,6 +24,7 @@ Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `d
 - Respect the budgets in the GDD. New visuals join an instanced batch, not a new mesh per entity.
 - No downloaded art or audio: meshes, icons, music and SFX are generated in code. Match `docs/art/`.
 - Bump `PROTOCOL_VERSION` when messages or the codec change.
+- `client/src/telemetry.ts` and `client/public/privacy.html` describe the same thing: change them together, and never send names, room codes or typed text.
 - Two spaces, single quotes, strict TypeScript.
 
 ## Deploying

@@ -70,7 +70,8 @@ export function createTitle(ctx: Ctx): TitleScreen {
   const small = h(
     'div', 'title-small',
     ctx.button('Settings', () => ctx.open('settings'), 'quiet'),
-    ctx.button('How to play', () => ctx.open('howto'), 'quiet')
+    ctx.button('How to play', () => ctx.open('howto'), 'quiet'),
+    ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
   const busy = h('p', 'title-busy', 'Knocking on the barn door...');
   const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, solo, host, openCode, codeRow), small, busy);

@@ -62,7 +62,7 @@ export function createSettings(ctx: Ctx): Overlay {
     return row;
   };
 
-  type FlagKey = 'damageNumbers' | 'reducedFlashing' | 'autoFire' | 'showStats';
+  type FlagKey = 'damageNumbers' | 'reducedFlashing' | 'autoFire' | 'showStats' | 'shareStats';
   const toggle = (id: FlagKey, label: string, hint?: string): HTMLElement => {
     const row = focusable(h('div', `setting toggle${id === 'autoFire' ? ' not-touch' : ''}`, h('span', 'label', label, hint && h('small', '', hint)), h('span', 'switch', h('i'))));
     row.setAttribute('role', 'switch');
@@ -98,7 +98,8 @@ export function createSettings(ctx: Ctx): Overlay {
     h(
       'div', 'settings-columns',
       h('div', '', h('h3', '', 'Sound'), slider('master', 'Everything'), slider('music', 'Music'), slider('sfx', 'Effects'),
-        h('h3', 'not-touch', 'Play'), toggle('autoFire', 'Auto attack', SETTING_HINTS.autoFire)),
+        h('h3', 'not-touch', 'Play'), toggle('autoFire', 'Auto attack', SETTING_HINTS.autoFire),
+        h('h3', '', 'Privacy'), toggle('shareStats', 'Share play statistics', SETTING_HINTS.shareStats)),
       h('div', '', h('h3', '', 'Picture'), quality, slider('screenShake', 'Screen shake'), toggle('damageNumbers', 'Damage numbers'),
         toggle('reducedFlashing', 'Reduced flashing', SETTING_HINTS.reducedFlashing), toggle('showStats', 'Performance readout', SETTING_HINTS.showStats))
     ),
