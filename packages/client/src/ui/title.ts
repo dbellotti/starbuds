@@ -55,6 +55,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
 
   const join = ctx.button('Join', () => ctx.actions.joinRoom(playerName(), joinCode ?? ''), 'primary big join-direct');
   const solo = ctx.button('Play solo', () => ctx.actions.startSolo(playerName()), 'big solo');
+  const couch = ctx.button('Play together here', () => ctx.actions.startSolo(playerName(), true), 'big couch');
   const host = ctx.button('Host a room', () => ctx.actions.createRoom(playerName()), 'big');
   const openCode = ctx.button('Join with a code', () => setEntering(true), 'big');
 
@@ -76,7 +77,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
     ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
   const busy = h('p', 'title-busy', 'Knocking on the barn door...');
-  const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, solo, host, openCode, codeRow), small, busy);
+  const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, solo, couch, host, openCode, codeRow), small, busy);
   const el = h(
     'section', 'screen title', h('div', 'title-shade'),
     h('div', 'title-column', h('h1', 'logo', logo, bud), h('p', 'title-line', 'The meteor hit the farm. The animals have opinions now.'), loading, menu)
@@ -103,7 +104,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
 
   function layout(): void {
     join.hidden = !joinCode || entering;
-    solo.hidden = host.hidden = openCode.hidden = entering;
+    solo.hidden = couch.hidden = host.hidden = openCode.hidden = entering;
     codeRow.hidden = !entering;
     solo.classList.toggle('primary', !joinCode);
     solo.toggleAttribute('data-first', !joinCode);
@@ -144,7 +145,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
     setBusy(on) {
       busy.hidden = !on;
       menu.classList.toggle('is-busy', on);
-      for (const b of [join, solo, host, openCode, go]) b.setAttribute('aria-disabled', String(on));
+      for (const b of [join, solo, couch, host, openCode, go]) b.setAttribute('aria-disabled', String(on));
     },
     resize() {
       const width = logo.clientWidth * (window.devicePixelRatio || 1);

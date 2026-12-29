@@ -52,7 +52,7 @@ export const SETTING_HINTS = {
 /** What the lobby tells a second player at the same computer. */
 export const COUCH_LINES: Record<GuestState, string> = {
   none: '',
-  waiting: 'Player 2: press A on your controller. No controller? Press Enter to use the arrow keys.',
-  pad: 'Player 2: left and right change your animal.',
-  keys: 'Player 2: arrows walk and change your animal. Slash dashes, full stop is your ability, comma your ultimate. Attacks are automatic.'
+  waiting: 'Then press A on their controller. No controller? Press Enter to use the arrow keys.',
+  pad: 'Left and right change your animal. Up opens your Silo.',
+  keys: 'Left and right change your animal. Up opens your Silo. Attacks are automatic.'
 };

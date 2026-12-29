@@ -55,6 +55,9 @@ export interface RenderFrame {
   guestId: number;
 }
 
+/** What only the second player needs to hear; they see everything else on the host's screen. */
+export type GuestMessage = Extract<ServerMessage, { type: 'welcome' | 'draft' | 'profile' }>;
+
 export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed';
 
 export interface NetClient {
@@ -71,7 +74,7 @@ export interface NetClient {
   addGuest(name: string, profile: Profile): void;
   dropGuest(): void;
   sendGuest(message: ClientMessage): void;
-  onGuestDraft(listener: (draft: Draft | null) => void): () => void;
+  onGuest(listener: (message: GuestMessage) => void): () => void;
   /** Null until in a run. */
   frame(nowMs: number): RenderFrame | null;
   /** Events whose moment has arrived on the interpolated timeline. Drained by the call. */
@@ -169,17 +172,21 @@ export interface AudioEngine {
 /* ---------- UI ---------- */
 
 export interface UiActions {
-  startSolo(name: string): void;
+  /** `couch` goes straight on to asking for a second player. */
+  startSolo(name: string, couch?: boolean): void;
   createRoom(name: string): void;
   joinRoom(name: string, code: string): void;
   leave(): void;
-  send(message: ClientMessage): void;
+  /** `from` is the player at this computer it comes from; the host unless told otherwise. */
+  send(message: ClientMessage, from?: number): void;
   changeSettings(settings: Settings): void;
   sound(sound: UiSound): void;
   /** The player's own verdict on the run they just finished. */
   rate(verdict: Verdict): void;
   /** Second player at this computer: ask for one, or stop asking or playing. */
   guest(wanted: boolean): void;
+  /** What they are called. Their progress is kept under it, so it is settled before they join. */
+  nameGuest(name: string): void;
 }
 
 export type GuestState = 'none' | 'waiting' | GuestDevice;
@@ -195,14 +202,12 @@ export interface GameUi {
   setStatus(status: ConnectionStatus): void;
   /** `playerId` is whoever the cards are for. */
   setDraft(draft: Draft | null, playerId?: number): void;
-  setGuest(state: GuestState, id: number): void;
+  setGuest(state: GuestState, id: number, name?: string, profile?: Profile): void;
   showError(message: string): void;
   /** Every frame during a run. Must not touch the DOM unless a value changed. */
   update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
   handleEvents(events: GameEvent[], localId: number): void;
-  handleAction(action: InputAction): void;
+  handleAction(action: InputAction, guest?: boolean): void;
   /** True when gameplay input should be blocked. */
   readonly capturesInput: boolean;
-  /** The hero picker is what buttons act on right now. */
-  readonly picking: boolean;
 }

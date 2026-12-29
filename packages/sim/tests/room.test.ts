@@ -489,3 +489,19 @@ test('tether: only the one who moves is held, and nobody already too far is pull
   tether(level, inward, { x, y }, { x: x - TETHER_X - 200, y });
   assert.equal(inward.x, x - 4);
 });
+
+test('couch: each player spends and earns their own stardust', () => {
+  const room = makeRoom(true);
+  const a = new FakeClient(room, 'A');
+  const b = new FakeClient(room, 'B', { ...emptyProfile(), stardust: 100 });
+  b.say({ type: 'buy-meta', id: 'grain' });
+  a.say({ type: 'buy-meta', id: 'grain' });
+  const bought = b.last('profile').profile;
+  assert.equal(bought.stardust, 60);
+  assert.equal(bought.ranks.grain, 1);
+  assert.equal(a.all('profile').length, 0, 'the host had nothing to spend');
+  a.say({ type: 'start' });
+  a.say({ type: 'abandon' });
+  assert.equal(a.last('profile').profile.runs, 1);
+  assert.equal(b.last('profile').profile.runs, 1);
+});

@@ -80,7 +80,22 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   const couchLabel = h('span', '', '');
   const setCouchLabel = bindText(couchLabel);
   const couchButton = ctx.button(couchLabel, () => ctx.actions.guest(ctx.guest === 'none'));
-  const couchBox = h('div', 'side-box panel couch-box', couchLine, couchButton);
+  const couchName = focusable(h('input', ''));
+  Object.assign(couchName, { type: 'text', maxLength: 16, spellcheck: false, autocomplete: 'off', placeholder: 'Player 2' });
+  couchName.addEventListener('keydown', (event) => event.stopPropagation());
+  couchName.addEventListener('input', () => ctx.actions.nameGuest(couchName.value));
+  const couchField = h('label', 'field', h('span', '', 'Player 2 is called'), couchName);
+  const couchSiloDust = h('span', 'dust', '');
+  const couchSilo = ctx.button([h('span', '', 'Their Silo'), couchSiloDust], () => ctx.open('silo', ctx.guestId), 'silo-button');
+  const couchBox = h('div', 'side-box panel couch-box', couchField, couchLine, couchSilo, couchButton);
+  /** Straight to the name as soon as somebody is asked for, with whoever played last filled in. */
+  const askName = bind((asking: boolean) => {
+    couchField.hidden = !asking;
+    if (!asking) return;
+    couchName.value = ctx.guestName;
+    couchName.focus();
+    couchName.select();
+  });
 
   const el = h(
     'section', 'screen lobby',
@@ -193,8 +208,11 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     recordBox.hidden = !room.solo || ctx.guest !== 'none';
     couchBox.hidden = !room.solo;
     couchBox.classList.toggle('is-idle', ctx.guest === 'none');
+    askName(ctx.guest === 'waiting');
     setCouchLine(COUCH_LINES[ctx.guest]);
-    setCouchLabel(ctx.guest === 'none' ? 'Add player 2 here' : ctx.guest === 'waiting' ? 'Never mind' : 'Remove player 2');
+    couchSilo.hidden = !ctx.guestPlayer;
+    couchSiloDust.replaceChildren(gem(), String(ctx.guestProfile.stardust));
+    setCouchLabel(ctx.guest === 'none' ? 'Add player 2 here' : ctx.guest === 'waiting' ? 'Never mind' : `Remove ${ctx.guestPlayer?.name ?? 'player 2'}`);
 
     for (const card of cards) {
       card.mine(me?.classId === card.id);

@@ -1,9 +1,9 @@
 import { PROTOCOL_VERSION, emptyInput } from '@starbuds/shared';
 import type {
-  ClientMessage, Draft, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
+  ClientMessage, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
-import type { ConnectionStatus, NetClient, RenderFrame } from '../contracts';
+import type { ConnectionStatus, GuestMessage, NetClient, RenderFrame } from '../contracts';
 import { ServerClock, TICK_MS } from './clock';
 import { openSocket, openWorker, type Link, type LinkEvents } from './links';
 import { Predictor } from './predictor';
@@ -77,7 +77,7 @@ export class GameClient implements NetClient {
   private localId = 0;
   guestId = 0;
   private guestLatched: PlayerInput = emptyInput();
-  private readonly guestListeners = new Set<(draft: Draft | null) => void>();
+  private readonly guestListeners = new Set<(message: GuestMessage) => void>();
   private room: RoomState | null = null;
   private level: LevelData | null = null;
   private settleJoin: { resolve(): void; reject(error: Error): void } | null = null;
@@ -146,14 +146,14 @@ export class GameClient implements NetClient {
     if (this.guestId) this.link?.sendGuest?.(message);
   }
 
-  onGuestDraft(listener: (draft: Draft | null) => void): () => void {
+  onGuest(listener: (message: GuestMessage) => void): () => void {
     this.guestListeners.add(listener);
     return () => this.guestListeners.delete(listener);
   }
 
   private fromGuest(message: ServerMessage): void {
     if (message.type === 'welcome') this.guestId = message.playerId;
-    if (message.type === 'draft') for (const listener of this.guestListeners) listener(message.draft);
+    if (message.type === 'welcome' || message.type === 'draft' || message.type === 'profile') for (const listener of this.guestListeners) listener(message);
   }
 
   leave(): void {

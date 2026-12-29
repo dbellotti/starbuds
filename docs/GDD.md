@@ -24,8 +24,9 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
 ## Progression
 - **In run, class tree**: every even level offers the next node of each of your three branches. Tier 5 is a capstone.
 - **In run, mutations**: every odd level, shard and elite chest offers three random mutations by rarity. They stack.
-- **Couch**: two people at one computer share a screen (rough first version, offline only). The camera holds both and leans out a
-  little; its edge stops whoever walks away (`shared/src/couch.ts`). Drafts pause and take turns. No second wind: you have a friend.
+- **Couch**: two people at one computer share a screen (offline only for now). The camera holds both and leans out a
+  little; its edge stops whoever walks away (`shared/src/couch.ts`). Drafts pause and are dealt side by side. No second wind: you have a friend.
+  The second player's stardust and Silo are their own, saved in this browser under their name.
 - Solo play pauses during a draft. Co-op does not: cards sit at the bottom of the screen and keys 1-3 choose.
 - **Between runs**: stardust buys permanent ranks at the Silo. Winning unlocks harder Nights (1-5).
 
