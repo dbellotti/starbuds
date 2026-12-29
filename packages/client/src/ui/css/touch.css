@@ -18,6 +18,7 @@
 :where(.ui) button.corner-button { padding: 0 0.8rem; background: rgb(27 22 48 / 0.85); font: 400 1rem/1 var(--display); }
 [data-device='touch'] .build-strip { display: none; }
 [data-device='touch'] .perf { top: 4.4rem; }
+[data-device='touch'] .couch-box { display: none; }
 [data-device='touch'] .hud-party { left: calc(1rem + var(--safe-l)); }
 [data-device='touch'] .card-key, [data-device='touch'] .reroll .key { display: none; }
 [data-device='touch'] .tip { max-width: 30rem; }

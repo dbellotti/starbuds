@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CLASSES, DASH_SPEED, Rng, SnapshotDecoder, SnapshotEncoder, TICK_DT, emptyInput, emptyProfile } from '@starbuds/shared';
+import { CLASSES, DASH_SPEED, Rng, SnapshotDecoder, SnapshotEncoder, TETHER_X, TICK_DT, emptyInput, emptyProfile } from '@starbuds/shared';
 import type { ClassId, GameEvent, LevelData, PlayerInput, PlayerSnap, ServerMessage, Snapshot } from '@starbuds/shared';
 import { Room, World, parseClientMessage } from '@starbuds/sim';
 
@@ -240,4 +240,31 @@ test('timeline: hostile shots end up where they will hit, own shots live in the 
   assert.ok(last);
   assert.ok(Math.abs((last.projectiles.find((p) => p.id === 1)?.x ?? 0) - 430) < 1);
   assert.ok(Math.abs((last.projectiles.find((p) => p.id === 2)?.x ?? 0) - 400) < 1);
+});
+
+test('couch: the edge of a shared screen is predicted, so player 1 does not shake against it', () => {
+  const setup = (id: number, classId: ClassId) => ({ id, name: 'x', classId, ranks: {}, couch: true });
+  const world = new World({ seed: 7, night: 1, solo: true, players: [setup(1, 'bat'), setup(2, 'hen')] });
+  const predictor = new Predictor('bat');
+  let held = 0;
+  let last: { x: number; y: number } | null = null;
+  for (let seq = 1; seq < 900; seq += 1) {
+    for (const p of world.players) p.hp = p.stats.maxHp;
+    const input: PlayerInput = { ...emptyInput(), seq, mx: -1, ax: -900, dash: seq % 150 === 0 };
+    predictor.step(world.level, input);
+    // The friend walks away, then stands still.
+    world.setInput(2, { ...emptyInput(), seq, mx: seq < 500 ? 1 : 0 });
+    world.setInput(1, input);
+    world.step();
+    const [me, mate] = structuredClone(world.snapshot([]).players);
+    predictor.mate = mate;
+    predictor.correct(world.level, { ...me, ack: seq }, world.paused);
+    if (Math.abs(me.x - mate.x) > TETHER_X - 1) held += 1;
+    const shown = { ...me };
+    predictor.apply(shown, 1, seq, 0, 0);
+    if (last && seq > 500) assert.ok(Math.hypot(shown.x - last.x, shown.y - last.y) < 12, `jerked at ${seq}`);
+    last = { x: shown.x, y: shown.y };
+  }
+  assert.ok(held > 200, `only held for ${held} ticks`);
+  assert.ok(predictor.error.worst < 3.5, String(predictor.error.worst));
 });

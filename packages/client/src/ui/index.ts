@@ -1,6 +1,6 @@
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
-import type { ConnectionStatus, GameRenderer, GameUi, InputAction, RenderFrame, Settings, UiActions } from '../contracts';
+import type { ConnectionStatus, GameRenderer, GuestState, GameUi, InputAction, RenderFrame, Settings, UiActions } from '../contracts';
 import { isPhone } from '../phone';
 import { Ctx } from './ctx';
 import type { OverlayName } from './ctx';
@@ -136,9 +136,19 @@ class Ui implements GameUi {
     this.title.setBusy(status === 'connecting' && !this.ctx.room);
   }
 
-  setDraft(draft: Draft | null): void {
+  setDraft(draft: Draft | null, playerId?: number): void {
     if (!this.draft) return;
-    this.draft.set(draft);
+    this.draft.set(draft, playerId);
+  }
+
+  setGuest(state: GuestState, id: number): void {
+    this.ctx.guest = state;
+    this.ctx.guestId = id;
+    if (this.ctx.room) this.lobby?.refresh();
+  }
+
+  get picking(): boolean {
+    return this.view === 'lobby' && this.stack.length === 0;
   }
 
   showError(message: string): void {

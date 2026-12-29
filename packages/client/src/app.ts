@@ -1,9 +1,9 @@
-import { emptyInput } from '@starbuds/shared';
-import type { ClassId, GameEvent, RoomState } from '@starbuds/shared';
+import { CLASS_IDS, emptyInput, emptyProfile } from '@starbuds/shared';
+import type { ClassId, Draft, GameEvent, PlayerInput, RoomState } from '@starbuds/shared';
 
 import { createAudio } from './audio';
 import { sceneOf } from './audio/scene';
-import type { RenderFrame, UiActions } from './contracts';
+import type { InputAction, RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
@@ -36,6 +36,8 @@ export async function startApp(): Promise<void> {
 
   let room: RoomState | null = null;
   let localId = 0;
+  let hostDraft: Draft | null = null;
+  let guestDraft: Draft | null = null;
   /** Set when the host has already told the player why the session is ending. */
   let explained = false;
 
@@ -47,7 +49,15 @@ export async function startApp(): Promise<void> {
     history.replaceState(null, '', url);
   };
 
+  const dropGuest = (): void => {
+    input.dropGuest();
+    net.dropGuest();
+    hostDraft = guestDraft = null;
+    ui.setGuest('none', 0);
+  };
+
   const backToTitle = (): void => {
+    dropGuest();
     room = null;
     localId = 0;
     ui.setDraft(null);
@@ -76,9 +86,11 @@ export async function startApp(): Promise<void> {
     },
     send: (message) => {
       if (message.type === 'abandon') telemetry.quit();
-      if (message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
-      if (message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
-      net.send(message);
+      const mine = !('draftId' in message) || message.draftId !== guestDraft?.id;
+      if (mine && message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
+      if (mine && message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
+      if ('draftId' in message && message.draftId === guestDraft?.id) net.sendGuest(message);
+      else net.send(message);
     },
     changeSettings: (next) => {
       if (settings.shareStats && !next.shareStats) forgetBrowser();
@@ -89,7 +101,18 @@ export async function startApp(): Promise<void> {
       ui.setSettings(next);
     },
     sound: (sound) => audio.ui(sound),
-    rate: (verdict) => telemetry.rated(verdict)
+    rate: (verdict) => telemetry.rated(verdict),
+    guest: (wanted) => {
+      if (wanted) {
+        input.awaitGuest((how) => {
+          audio.ui('ready');
+          // A rough first version: they borrow the host's Silo upgrades, and keep nothing.
+          net.addGuest('Player 2', { ...emptyProfile(), ranks: { ...profile.ranks } });
+          ui.setGuest(how, net.guestId);
+        });
+        ui.setGuest('waiting', 0);
+      } else dropGuest();
+    }
   };
 
   ui.mount(root, actions, renderer);
@@ -109,13 +132,39 @@ export async function startApp(): Promise<void> {
   new ResizeObserver(() => renderer.resize()).observe(canvas);
   window.addEventListener('resize', () => renderer.resize());
   holdScreen();
-  input.onAction((action) => {
+  input.onAction((action, guest) => {
+    if (guest && !guestAction(action)) return;
     if (action === 'ping' && !ui.capturesInput) {
       const at = lastAim;
       net.send({ type: 'ping-world', x: at.x, y: at.y });
       return;
     }
     ui.handleAction(action);
+  });
+
+  /** Player 2 picks an animal with left and right. In a run their buttons work the same menus as the host's. */
+  function guestAction(action: InputAction): boolean {
+    if (ui.picking) {
+      const mine = room?.players.find((p) => p.id === net.guestId);
+      const turn = action === 'nav-right' ? 1 : action === 'nav-left' ? -1 : 0;
+      if (mine && turn) {
+        audio.ui('click');
+        net.sendGuest({ type: 'pick-class', classId: CLASS_IDS[(CLASS_IDS.indexOf(mine.classId) + turn + CLASS_IDS.length) % CLASS_IDS.length] });
+      }
+      return false;
+    }
+    return ui.capturesInput || action === 'pause';
+  }
+
+  /** One hand of cards at a time, the host's first: the game waits for both. */
+  function showDrafts(): void {
+    if (hostDraft) ui.setDraft(hostDraft, localId);
+    else ui.setDraft(guestDraft, net.guestId);
+  }
+
+  net.onGuestDraft((draft) => {
+    guestDraft = draft;
+    if (!hostDraft) showDrafts();
   });
 
   net.onStatus((status) => {
@@ -143,7 +192,8 @@ export async function startApp(): Promise<void> {
         renderer.loadLevel(message.level);
         break;
       case 'draft':
-        ui.setDraft(message.draft);
+        hostDraft = message.draft;
+        showDrafts();
         telemetry.offered(message.draft);
         break;
       case 'profile':
@@ -167,6 +217,7 @@ export async function startApp(): Promise<void> {
     if (!next.solo) setUrlRoom(next.code);
     renderer.setPlayers(next.players);
     audio.setPlayers(next.players);
+    if (input.guest) ui.setGuest(input.guest.device, net.guestId);
     ui.setRoom(next, localId);
   }
 
@@ -178,6 +229,22 @@ export async function startApp(): Promise<void> {
   const idle = emptyInput();
   const assist = new Assist();
   let view: RenderFrame | null = null;
+
+  const guestOrigin = { x: 0, y: 0 };
+  const guestAssist = new Assist();
+  function guestSample(): PlayerInput | null {
+    const { guest } = input;
+    if (!guest || !net.guestId) return null;
+    const sample = guest.sample(guestOrigin);
+    if (view && input.enabled) {
+      // The arrow keys have nothing to aim with and no key left to attack with.
+      const keys = guest.device === 'keys';
+      guestAssist.apply(
+        sample, { ...view, localId: net.guestId }, keys ? 'kbm' : 'gamepad', guest.aiming, keys || settings.autoFire, classIdOf(net.guestId)
+      );
+    }
+    return sample;
+  }
 
   const loop = (now: number): void => {
     requestAnimationFrame(loop);
@@ -193,7 +260,7 @@ export async function startApp(): Promise<void> {
         assist.apply(sample, view, input.device, input.aiming, autoFire, classIdOf(localId));
       }
       if (playing) lastAim = { x: sample.ax, y: sample.ay };
-      net.update(sample, now);
+      net.update(sample, now, playing ? guestSample() : null);
     }
 
     const frame = playing ? net.frame(now) : null;
@@ -201,6 +268,11 @@ export async function startApp(): Promise<void> {
     const events = net.takeEvents();
     if (frame) {
       const me = frame.snapshot.players.find((p) => p.id === localId);
+      const guest = net.guestId ? frame.snapshot.players.find((p) => p.id === net.guestId) : undefined;
+      if (guest) {
+        guestOrigin.x = guest.x;
+        guestOrigin.y = guest.y;
+      }
       if (me) {
         origin.x = me.x;
         origin.y = me.y;
@@ -234,7 +306,10 @@ export async function startApp(): Promise<void> {
 
   function rumble(events: GameEvent[]): void {
     for (const e of events) {
-      if (e.type === 'hurt' && e.player === localId) input.rumble(0.6, 120);
+      const guest = 'player' in e && e.player === net.guestId ? input.guest : null;
+      if (guest && e.type === 'hurt') guest.rumble(0.6, 120);
+      else if (guest && e.type === 'cast' && e.ability === 'ultimate') guest.rumble(0.9, 260);
+      else if (e.type === 'hurt' && e.player === localId) input.rumble(0.6, 120);
       else if (e.type === 'cast' && e.player === localId && e.ability === 'ultimate') input.rumble(0.9, 260);
       else if (e.type === 'boss-dead') input.rumble(1, 500);
     }

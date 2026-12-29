@@ -110,6 +110,9 @@ export class Effects {
     this.b.calm = 1;
   }
 
+  /** The second player at this computer gets the same numbers and jolts as the first. */
+  guestId = 0;
+
   handle(events: GameEvent[], localId: number): void {
     this.localId = localId;
     this.sparkBudget = SPARKS_PER_FRAME;
@@ -149,7 +152,7 @@ export class Effects {
       h.y = e.y;
       h.amount += e.amount;
       h.crit ||= e.crit;
-      h.mine ||= e.source === localId;
+      h.mine ||= e.source === localId || (this.guestId > 0 && e.source === this.guestId);
       if (e.source) h.source = e.source;
     }
     let punched = false;
@@ -311,7 +314,7 @@ export class Effects {
     const { kick } = this;
     switch (e.type) {
       case 'hurt': {
-        const mine = e.player === localId;
+        const mine = e.player === localId || e.player === this.guestId;
         const at = this.whereIs(e.player) ?? e;
         this.burst(Mote.chip, at.x, 16, at.y, mine ? 9 : 4, 150, HURT, 3.4, 0.5, 340, 1.3);
         if (!mine) return;

@@ -222,6 +222,14 @@
 .summary-dust .gem, .summary-dust strong { font-size: 2.4rem; }
 .summary-dust.is-done strong { color: var(--stardust); }
 
+/* ---------- Second player at this computer ---------- */
+.couch-box { display: grid; gap: 0.7rem; }
+.couch-box:not(.is-idle) { margin-bottom: auto; }
+.couch-box p { font-size: 0.95rem; }
+.couch-box.is-idle { padding: 0; }
+.couch-box.is-idle p, .couch-box.is-idle::before, .couch-box.is-idle::after { display: none; }
+.draft-turn { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; color: var(--gem); margin-bottom: 0.3rem; }
+
 /* Below the size where type stops shrinking, the class picker keeps what you choose with and drops the reading. */
 @media (max-width: 980px), (max-height: 560px) {
   .lobby { grid-template-columns: minmax(0, 1fr) 17rem; gap: 0.6rem 0.9rem; padding: 0.8rem 1.2rem; }

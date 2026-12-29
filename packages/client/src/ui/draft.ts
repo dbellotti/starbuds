@@ -1,9 +1,9 @@
 import { CLASSES, MUTATIONS, SKILL_NODES } from '@starbuds/shared';
-import type { Draft, DraftCard } from '@starbuds/shared';
+import type { Draft, DraftCard, RoomPlayer } from '@starbuds/shared';
 
 import { key } from './controls';
 import type { Ctx } from './ctx';
-import { h } from './dom';
+import { gem, h } from './dom';
 import { focusable } from './nav';
 import { stacksOf } from './stats';
 import { DRAFT_LINES } from './words';
@@ -20,7 +20,8 @@ export interface DraftView {
   /** Co-op: a row the HUD places above the vitals. */
   coop: HTMLElement;
   readonly open: boolean;
-  set(draft: Draft | null): void;
+  /** `ownerId` is whoever the cards are for, when it may not be the local player. */
+  set(draft: Draft | null, ownerId?: number): void;
   pick(index: number): void;
   reroll(): void;
 }
@@ -33,20 +34,22 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
   let cards: HTMLElement[] = [];
   let shownAt = 0;
   let settled = false;
+  let ownerId = 0;
+  const owner = (): RoomPlayer | undefined => ctx.room?.players.find((p) => p.id === ownerId) ?? ctx.me;
   /** The room's build list lags a pick by a tick; the next draft can arrive before it. */
   let lastPick = { id: '', buildSize: -1 };
 
   function cardFace(card: DraftCard, index: number, compact: boolean): HTMLElement {
     const node = SKILL_NODES[card.id];
     const mutation = MUTATIONS[card.id];
-    const have = stacksOf(ctx.me?.build ?? []);
+    const have = stacksOf(owner()?.build ?? []);
     let foot: HTMLElement;
     if (node) {
       const branch = CLASSES[node.classId].branches.find((b) => b.id === node.branchId);
       const pips = h('span', 'pips', ...[1, 2, 3, 4, 5].map((tier) => h('i', tier < node.tier ? 'is-on' : tier === node.tier ? 'is-next' : '')));
       foot = h('span', 'card-foot', h('span', '', branch?.name ?? ''), pips);
     } else {
-      const unseen = lastPick.id === card.id && lastPick.buildSize === ctx.me?.build.length ? 1 : 0;
+      const unseen = lastPick.id === card.id && lastPick.buildSize === owner()?.build.length ? 1 : 0;
       const count = (have.get(card.id) ?? 0) + unseen;
       const max = mutation?.maxStacks ?? 1;
       const pips = h('span', 'pips', ...Array.from({ length: max }, (_, i) => h('i', i < count ? 'is-on' : i === count ? 'is-next' : '')));
@@ -74,7 +77,7 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     if (performance.now() - shownAt < (ctx.room?.solo ? SOLO_GUARD_MS : COOP_GUARD_MS)) return;
     settled = true;
     const card = draft.cards[index];
-    lastPick = { id: card.id, buildSize: ctx.me?.build.length ?? 0 };
+    lastPick = { id: card.id, buildSize: owner()?.build.length ?? 0 };
     ctx.sound(card.rarity === 'epic' || card.rarity === 'capstone' ? 'card-epic' : 'card');
     cards.forEach((el, i) => el.classList.add(i === index ? 'is-picked' : 'is-passed'));
     ctx.actions.send({ type: 'draft-pick', draftId: draft.id, index });
@@ -97,8 +100,9 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     get open() {
       return draft !== null;
     },
-    set(next) {
+    set(next, id = 0) {
       draft = next;
+      ownerId = id;
       settled = false;
       solo.hidden = coop.hidden = true;
       solo.replaceChildren();
@@ -112,7 +116,10 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
         const lines = DRAFT_LINES[next.kind];
         if (single) {
           const title = next.kind === 'skill' ? 'Learn something' : 'Mutate';
-          solo.append(h('header', '', h('h2', '', title), h('p', '', lines[next.id % lines.length])), h('div', 'cards', ...cards), again);
+          const chooser = !ctx.alone && owner();
+          const turn = chooser && h('strong', 'draft-turn', gem(), chooser.name);
+          if (turn && chooser) turn.dataset.gem = chooser.classId;
+          solo.append(h('header', '', turn, h('h2', '', title), h('p', '', lines[next.id % lines.length])), h('div', 'cards', ...cards), again);
         } else {
           coop.append(h('div', 'cards', ...cards), again);
         }

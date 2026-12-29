@@ -5,7 +5,7 @@ import type {
   ClassId, Draft, EnemyKind, FxKind, GameEvent, LevelData, PlayerInput, RunSummary, Snapshot, StageState
 } from '@starbuds/shared';
 
-import { stepDirector, startStage } from './director';
+import { gather, stepDirector, startStage } from './director';
 import { pickDraft, rerollDraft } from './drafts';
 import { stepEnemies } from './enemies';
 import { stepPickups } from './pickups';
@@ -19,11 +19,14 @@ export interface PlayerSetup {
   name: string;
   classId: ClassId;
   ranks: Record<string, number>;
+  /** Shares a screen with everyone else who does, so they cannot wander apart. */
+  couch?: boolean;
 }
 
 export interface WorldOptions {
   seed: number;
   night: number;
+  /** Nobody online: a menu or a draft may stop time. */
   solo: boolean;
   players: PlayerSetup[];
   /** Tests and tools only. */
@@ -41,6 +44,8 @@ export class World {
   readonly seed: number;
   readonly night: number;
   readonly solo: boolean;
+  /** Nobody to pick you up, so you get to do it yourself once. */
+  readonly alone: boolean;
   tick = 0;
   /** Seconds of un-paused play. */
   time = 0;
@@ -73,8 +78,10 @@ export class World {
     this.rng = new Rng(this.seed);
     this.night = options.night;
     this.solo = options.solo;
+    this.alone = options.solo && options.players.length === 1;
     this.loadStage(options.startStage ?? 0);
     for (const setup of options.players) this.addPlayer(setup);
+    gather(this);
   }
 
   /* ----- Room-facing API ----- */

@@ -155,7 +155,7 @@ export class Telemetry {
 
   private about(run: Run): Fields {
     return {
-      run_id: run.id, silo: run.silo, hero: run.hero, mode: run.solo ? 'solo' : 'co-op', players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
+      run_id: run.id, silo: run.silo, hero: run.hero, mode: !run.solo ? 'co-op' : run.players > 1 ? 'couch' : 'solo', players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
     };
   }
 }

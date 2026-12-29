@@ -39,6 +39,8 @@ export class GamepadInput {
   secondary = false;
   dash = false;
   ultimate = false;
+  /** Somebody else's controller: never listen to it. */
+  skip = -1;
   private index = -1;
   private raf = 0;
   private readonly was: boolean[] = [];
@@ -52,7 +54,9 @@ export class GamepadInput {
   constructor(
     private readonly playing: () => boolean,
     private readonly action: (action: InputAction) => void,
-    private readonly active: () => void
+    private readonly active: () => void,
+    /** Listen to this controller and no other. */
+    private readonly only = -1
   ) {
     const { signal } = this.off;
     window.addEventListener('gamepadconnected', () => this.start(), { signal });
@@ -74,10 +78,12 @@ export class GamepadInput {
   private pad(): Gamepad | null {
     if (typeof navigator.getGamepads !== 'function') return null;
     const pads = navigator.getGamepads();
+    if (this.only >= 0) return pads[this.only]?.connected ? pads[this.only] : null;
+    if (this.index === this.skip) this.index = -1;
     const current = this.index >= 0 ? pads[this.index] : null;
     if (current?.connected) return current;
     for (const p of pads) {
-      if (p?.connected && p.buttons.length >= 10) {
+      if (p?.connected && p.index !== this.skip && p.buttons.length >= 10) {
         this.index = p.index;
         return p;
       }

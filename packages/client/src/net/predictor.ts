@@ -1,5 +1,5 @@
 import {
-  CLASSES, DASH_SPEED, DASH_TIME, PLAYER_RADIUS, TICK_DT, circleBlocked, stepMovement, type ClassId, type LevelData, type MoveState, type PlayerAction,
+  CLASSES, DASH_SPEED, DASH_TIME, PLAYER_RADIUS, TICK_DT, circleBlocked, stepMovement, tether, type ClassId, type LevelData, type MoveState, type PlayerAction,
   type PlayerInput, type PlayerSnap
 } from '@starbuds/shared';
 
@@ -58,6 +58,8 @@ export class Predictor {
   private readonly unconfirmed = new Map<PlayerAction, number>();
   private lastInput: PlayerInput | null = null;
   private dashCooldown: number;
+  /** Whoever shares this screen: their newest known position holds the hero back; see couch.ts. */
+  mate: { x: number; y: number } | null = null;
   private lateFor = -1;
   private late = false;
 
@@ -87,6 +89,7 @@ export class Predictor {
     this.lastPrimarySeq = -1000;
     this.unconfirmed.clear();
     this.lastInput = null;
+    this.mate = null;
   }
 
   /** Advance one tick with an input that has just been sent. Returns abilities that begin right now. */
@@ -177,6 +180,7 @@ export class Predictor {
         if (circleBlocked(level, tx, ty, PLAYER_RADIUS)) continue;
         b.x = tx;
         b.y = ty;
+        if (this.mate) tether(level, b, { x, y }, this.mate);
         break;
       }
     }
@@ -219,6 +223,7 @@ export class Predictor {
     this.rechargeDash(b);
     const { x, y } = b;
     const started = stepMovement(level, b, input, moveSpeed, b.charges > 0);
+    if (this.mate) tether(level, b, { x, y }, this.mate);
     b.dashed = started;
     if (started) b.charges -= 1;
     if (b.rush) {

@@ -1,5 +1,5 @@
 import { VIEW_HEIGHT } from '@starbuds/shared';
-import type { ClassId, PlayerSnap, Snapshot } from '@starbuds/shared';
+import type { ClassId, Snapshot } from '@starbuds/shared';
 
 import { bind, bindClass, bindShow, gem, h, pointer } from './dom';
 
@@ -11,6 +11,8 @@ const INSET_BOTTOM = 11.5;
 const PAD_W = 205;
 const PAD_H = 190;
 const KINDS = ['shard', 'shard', 'shard', 'boss', 'rift', 'friend', 'friend', 'friend'] as const;
+
+type Eye = { id: number; x: number; y: number };
 
 interface Arrow {
   show: (on: boolean) => void;
@@ -28,6 +30,7 @@ export class Arrows {
   private halfH = 360;
   private rem = 16;
   private nearest = -1;
+  private view = VIEW_HEIGHT;
   /** Buttons in the corner: arrows go over the top of them. */
   pad = false;
 
@@ -54,7 +57,9 @@ export class Arrows {
     this.rem = rem;
   }
 
-  update(s: Snapshot, me: PlayerSnap, classOf: (id: number) => ClassId): void {
+  /** `me` is the middle of the picture, `view` its height in world units. */
+  update(s: Snapshot, me: Eye, classOf: (id: number) => ClassId, view = VIEW_HEIGHT): void {
+    this.view = view;
     const hunting = s.stage.phase === 'hunt' || s.stage.phase === 'boss';
     // Three equal arrows are three questions. The nearest shard is the answer.
     let nearest = -1;
@@ -98,9 +103,9 @@ export class Arrows {
     for (; slot < KINDS.length; slot += 1) this.arrows[slot].show(false);
   }
 
-  private point(index: number, me: PlayerSnap, x: number, y: number): void {
+  private point(index: number, me: Eye, x: number, y: number): void {
     const arrow = this.arrows[index];
-    const scale = (this.halfH * 2) / VIEW_HEIGHT;
+    const scale = (this.halfH * 2) / this.view;
     const dx = (x - me.x) * scale;
     const dy = (y - me.y) * scale;
     if (Math.abs(dx) < this.halfW * 0.92 && Math.abs(dy) < this.halfH * 0.88) {

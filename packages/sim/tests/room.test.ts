@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Rng, emptyInput, emptyProfile } from '@starbuds/shared';
+import { Rng, TETHER_X, TETHER_Y, emptyInput, emptyProfile, tether } from '@starbuds/shared';
 import type { ClientMessage, Profile, RoomState, ServerMessage, Snapshot } from '@starbuds/shared';
 
 import { InputQueue, Room, cleanName, cleanProfile, parseClientMessage } from '../src/index';
@@ -435,4 +435,57 @@ test('a player whose line dropped does not hold the others at the rift', () => {
   Object.assign(hero, w.stage.rift);
   run(room, 90);
   assert.equal(room.world?.stage.index, 1);
+});
+
+test('couch: a solo room seats two, pauses for either draft, and nobody walks off the shared screen', () => {
+  const room = makeRoom(true);
+  const a = new FakeClient(room, 'A');
+  const b = new FakeClient(room, 'B');
+  assert.throws(() => new FakeClient(room, 'C'), /full/);
+  a.say({ type: 'start' }); // no ready button on a couch
+  assert.equal(b.state.phase, 'playing');
+  const w = room.world;
+  assert.ok(w);
+  assert.ok(w.solo && !w.alone);
+  assert.equal(w.player(a.id)?.winds, 0, 'a friend is there to pick you up');
+  for (let i = 0; i < 1500; i += 1) {
+    a.move(-1, -1);
+    b.move(1, 1);
+    for (const p of w.players) {
+      p.hp = p.stats.maxHp;
+      const d = w.drafts.get(p.id);
+      if (d) w.pickDraft(p.id, d.id, 0);
+    }
+    room.tick(clock + i * 16);
+  }
+  const [p, q] = w.players;
+  assert.ok(Math.abs(p.x - q.x) <= TETHER_X + 0.01 && Math.abs(p.y - q.y) <= TETHER_Y + 0.01, `${p.x - q.x} ${p.y - q.y}`);
+  assert.ok(Math.abs(p.x - q.x) > TETHER_X * 0.8 || Math.abs(p.y - q.y) > TETHER_Y * 0.8, 'they were free to spread out');
+  // The dead do not hold anybody.
+  q.status = 'dead';
+  const before = Math.hypot(p.x - q.x, p.y - q.y);
+  for (let i = 0; i < 90; i += 1) {
+    p.hp = p.stats.maxHp;
+    const d = w.drafts.get(p.id);
+    if (d) w.pickDraft(p.id, d.id, 0);
+    a.move(-1, -1);
+    room.tick(clock + 30_000 + i * 16);
+  }
+  assert.ok(Math.hypot(p.x - q.x, p.y - q.y) >= before);
+});
+
+test('tether: only the one who moves is held, and nobody already too far is pulled', () => {
+  const { room } = party(['A']);
+  const level = room.world?.level;
+  assert.ok(level);
+  const { x, y } = level.spawn;
+  const mover = { x: x + 5, y };
+  tether(level, mover, { x, y }, { x: x + 5 - TETHER_X - 3, y });
+  assert.ok(Math.abs(mover.x - (x + 2)) < 1e-9);
+  const far = { x, y };
+  tether(level, far, { x, y }, { x: x - TETHER_X - 200, y });
+  assert.equal(far.x, x);
+  const inward = { x: x - 4, y };
+  tether(level, inward, { x, y }, { x: x - TETHER_X - 200, y });
+  assert.equal(inward.x, x - 4);
 });
