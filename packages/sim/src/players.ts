@@ -23,7 +23,7 @@ export function createPlayer(w: World, setup: PlayerSetup): Player {
   const ranks: Record<string, number> = {};
   for (const id of Object.keys(META_UPGRADES)) ranks[id] = setup.ranks[id] ?? 0;
   const p: Player = {
-    id: setup.id, name: setup.name, classId: setup.classId, couch: setup.couch === true, ranks,
+    id: setup.id, name: setup.name, classId: setup.classId, screen: setup.screen ?? 0, away: false, ranks,
     x: w.level.spawn.x, y: w.level.spawn.y, vx: 0, vy: 0, dashT: 0, dashX: 0, dashY: 0, dashHeld: false,
     input: emptyInput(), prev: emptyInput(), aim: 0, status: 'alive', action: 'none', actionT: 0, hp: 0,
     shield: 0, shieldT: 0, iframes: 0, level: 1 + ranks.headstart, xp: 0, primaryCd: 0, secondaryCd: 0,
@@ -61,7 +61,10 @@ export function stepPlayers(w: World): void {
     p.mem.shared = tables && inSharedDome(w, p) ? 1 : 0;
     const from = { x: p.x, y: p.y };
     stepAlive(w, p);
-    if (p.couch) for (const mate of w.players) if (mate !== p && mate.couch && mate.status !== 'dead') tether(w.level, p, from, mate);
+    if (!p.screen) continue;
+    for (const mate of w.players) {
+      if (mate !== p && mate.screen === p.screen && mate.status !== 'dead' && !mate.away) tether(w.level, p, from, mate);
+    }
   }
 }
 

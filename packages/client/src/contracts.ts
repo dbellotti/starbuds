@@ -9,7 +9,7 @@
  */
 import type {
   PlayerSnap,
-  ClassId, ClientMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
+  ClassId, ClientMessage, CouchMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
 /* ---------- Settings, persisted in localStorage ---------- */
@@ -53,10 +53,9 @@ export interface RenderFrame {
   localId: number;
   /** The second player at this computer, 0 without one. */
   guestId: number;
+  /** Everybody the picture has to hold: whoever plays here, and all friends when the host keeps them together. */
+  crew: readonly number[];
 }
-
-/** What only the second player needs to hear; they see everything else on the host's screen. */
-export type GuestMessage = Extract<ServerMessage, { type: 'welcome' | 'draft' | 'profile' }>;
 
 export type ConnectionStatus = 'idle' | 'connecting' | 'online' | 'reconnecting' | 'closed';
 
@@ -69,12 +68,12 @@ export interface NetClient {
   send(message: ClientMessage): void;
   /** Call once per animation frame with fresh input. Sends at TICK_RATE and advances prediction. */
   update(input: PlayerInput, nowMs: number, guest?: PlayerInput | null): void;
-  /** The second player at this computer, 0 without one. Solo rooms only, and only from the lobby. */
+  /** The second player at this computer, 0 without one. Added from the lobby only. */
   readonly guestId: number;
   addGuest(name: string, profile: Profile): void;
   dropGuest(): void;
-  sendGuest(message: ClientMessage): void;
-  onGuest(listener: (message: GuestMessage) => void): () => void;
+  sendGuest(message: Exclude<ClientMessage, { type: 'couch' }>): void;
+  onGuest(listener: (message: CouchMessage) => void): () => void;
   /** Null until in a run. */
   frame(nowMs: number): RenderFrame | null;
   /** Events whose moment has arrived on the interpolated timeline. Drained by the call. */
@@ -178,7 +177,7 @@ export interface UiActions {
   joinRoom(name: string, code: string): void;
   leave(): void;
   /** `from` is the player at this computer it comes from; the host unless told otherwise. */
-  send(message: ClientMessage, from?: number): void;
+  send(message: Exclude<ClientMessage, { type: 'couch' }>, from?: number): void;
   changeSettings(settings: Settings): void;
   sound(sound: UiSound): void;
   /** The player's own verdict on the run they just finished. */

@@ -25,6 +25,9 @@ interface Run {
   id: string;
   hero: ClassId;
   solo: boolean;
+  /** Somebody else played at this computer. */
+  couch: boolean;
+  together: boolean;
   players: number;
   host: boolean;
   night: number;
@@ -95,7 +98,7 @@ export class Telemetry {
       this.last = null;
       this.run = {
         id: randomId(), phase: 'intro', build: me.build, silo: Object.values(profile.ranks).reduce((a, b) => a + b, 0),
-        hero: me.classId, solo: room.solo, players: room.players.length, host: me.isHost, night: room.night,
+        hero: me.classId, solo: room.solo, couch: room.players.some((p) => p.couch === localId), together: room.together, players: room.players.length, host: me.isHost, night: room.night,
         seconds: 0, stage: 0, level: 1, frames: 0, slow: 0
       };
       this.runs += 1;
@@ -155,7 +158,7 @@ export class Telemetry {
 
   private about(run: Run): Fields {
     return {
-      run_id: run.id, silo: run.silo, hero: run.hero, mode: !run.solo ? 'co-op' : run.players > 1 ? 'couch' : 'solo', players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
+      run_id: run.id, silo: run.silo, hero: run.hero, mode: run.solo ? (run.couch ? 'couch' : 'solo') : run.couch ? 'couch and co-op' : 'co-op', together: run.together, players: run.players, host: run.host, night: run.night, run_this_visit: this.runs
     };
   }
 }

@@ -57,6 +57,19 @@ class FakeClient implements RoomLink {
   say(message: ClientMessage, now = clock): void {
     this.room.receive(this.id, structuredClone(message), now);
   }
+  /** As the second player at this computer. */
+  couch(message: Extract<ClientMessage, { type: 'couch' }>['message'], now = clock): void {
+    this.say({ type: 'couch', message }, now);
+  }
+  sit(name: string, profile: Partial<Profile> = {}): number {
+    this.couch({ type: 'hello', protocol: 1, name, room: null, profile: { ...emptyProfile(), ...profile }, token: null });
+    const { message } = this.last('couch');
+    assert.ok(message.type === 'welcome', message.type);
+    return message.playerId;
+  }
+  moveGuest(mx: number, my = 0): void {
+    this.couch({ type: 'input', input: { ...emptyInput(), seq: this.seq, mx, my } });
+  }
   move(mx: number, my = 0): void {
     this.seq += 1;
     this.say({ type: 'input', input: { ...emptyInput(), seq: this.seq, mx, my } });
@@ -440,17 +453,16 @@ test('a player whose line dropped does not hold the others at the rift', () => {
 test('couch: a solo room seats two, pauses for either draft, and nobody walks off the shared screen', () => {
   const room = makeRoom(true);
   const a = new FakeClient(room, 'A');
-  const b = new FakeClient(room, 'B');
+  a.sit('B');
   assert.throws(() => new FakeClient(room, 'C'), /full/);
   a.say({ type: 'start' }); // no ready button on a couch
-  assert.equal(b.state.phase, 'playing');
   const w = room.world;
   assert.ok(w);
   assert.ok(w.solo && !w.alone);
   assert.equal(w.player(a.id)?.winds, 0, 'a friend is there to pick you up');
   for (let i = 0; i < 1500; i += 1) {
+    a.moveGuest(1, 1);
     a.move(-1, -1);
-    b.move(1, 1);
     for (const p of w.players) {
       p.hp = p.stats.maxHp;
       const d = w.drafts.get(p.id);
@@ -493,15 +505,125 @@ test('tether: only the one who moves is held, and nobody already too far is pull
 test('couch: each player spends and earns their own stardust', () => {
   const room = makeRoom(true);
   const a = new FakeClient(room, 'A');
-  const b = new FakeClient(room, 'B', { ...emptyProfile(), stardust: 100 });
-  b.say({ type: 'buy-meta', id: 'grain' });
+  a.sit('B', { stardust: 100 });
+  const theirs = (): Profile => {
+    const m = a.all('couch').map((c) => c.message).filter((x) => x.type === 'profile').pop();
+    assert.ok(m?.type === 'profile');
+    return m.profile;
+  };
+  a.couch({ type: 'buy-meta', id: 'grain' });
   a.say({ type: 'buy-meta', id: 'grain' });
-  const bought = b.last('profile').profile;
-  assert.equal(bought.stardust, 60);
-  assert.equal(bought.ranks.grain, 1);
+  assert.equal(theirs().stardust, 60);
+  assert.equal(theirs().ranks.grain, 1);
   assert.equal(a.all('profile').length, 0, 'the host had nothing to spend');
   a.say({ type: 'start' });
   a.say({ type: 'abandon' });
   assert.equal(a.last('profile').profile.runs, 1);
-  assert.equal(b.last('profile').profile.runs, 1);
+  assert.equal(theirs().runs, 1);
+});
+
+test('couch online: two at one computer play with a friend elsewhere, tied to each other and not to the friend', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  const c = new FakeClient(room, 'C');
+  const guest = c.sit('D');
+  assert.deepEqual(a.state.players.map((p) => p.couch), [0, 0, c.id]);
+  assert.deepEqual(room.screenOf(c.id), [c.id, guest]);
+  a.say({ type: 'start' });
+  assert.equal(a.state.phase, 'lobby');
+  assert.match(a.last('error').message, /Waiting for C/);
+  c.couch({ type: 'start' });
+  c.couch({ type: 'ready', ready: true });
+  assert.equal(c.state.players[2].ready, false, 'ready with their host, not by themselves');
+  c.say({ type: 'ready', ready: true });
+  a.say({ type: 'start' });
+  assert.equal(room.world?.players.length, 3);
+  const w = room.world;
+  assert.ok(w);
+  run(room, 700, () => {
+    for (const p of w.players) p.hp = p.stats.maxHp;
+    a.move(1);
+    c.moveGuest(0, 1);
+    c.move(-1);
+  });
+  const [pa, pc, pd] = [a.id, c.id, guest].map((id) => w.player(id));
+  assert.ok(pa && pc && pd);
+  assert.ok(Math.abs(pc.x - pd.x) <= TETHER_X + 0.01);
+  assert.ok(Math.abs(pa.x - pc.x) > TETHER_X * 1.3, `the friend roams: ${pa.x - pc.x}`);
+  assert.equal(c.all('snapshot').length, a.all('snapshot').length, 'one picture per screen, not per player');
+  // Leaving takes both; the friend plays on.
+  c.say({ type: 'abandon' });
+  assert.deepEqual(w.players.map((p) => p.id), [a.id]);
+  assert.equal(c.state.phase, 'lobby');
+  // Back in together.
+  c.say({ type: 'ready', ready: true });
+  assert.equal(w.players.length, 3);
+});
+
+test('couch online: a dropped line takes both and brings both back; hosting never falls to a guest', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  const guest = a.sit('B');
+  const c = new FakeClient(room, 'C');
+  c.say({ type: 'ready', ready: true });
+  a.say({ type: 'start' });
+  run(room, 10);
+  room.disconnect(a.id, a, false, clock);
+  assert.equal(c.state.players.find((p) => p.isHost)?.id, c.id);
+  assert.deepEqual(c.state.players.map((p) => p.connected), [false, false, true]);
+  const back = new FakeClient(room, 'A', {}, a.token);
+  assert.equal(back.id, a.id);
+  const { message } = back.last('couch');
+  assert.ok(message.type === 'welcome' && message.playerId === guest && message.room.phase === 'playing');
+  assert.equal(room.world?.players.length, 3);
+  // Gone for good: both seats go.
+  room.disconnect(back.id, back, true, clock);
+  assert.deepEqual(c.state.players.map((p) => p.id), [c.id]);
+});
+
+test('couch online: a full room says so, a removed guest frees the seat, and one screen seats two', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  const others = ['B', 'C', 'D'].map((n) => new FakeClient(room, n));
+  a.couch({ type: 'hello', protocol: 1, name: 'E', room: null, profile: emptyProfile(), token: null });
+  const { message } = a.last('couch');
+  assert.ok(message.type === 'error' && message.code === 'full');
+  room.disconnect(others[0].id, others[0], true, clock);
+  a.sit('E');
+  a.couch({ type: 'hello', protocol: 1, name: 'F', room: null, profile: emptyProfile(), token: null });
+  assert.equal(a.state.players.length, 4);
+  a.couch(null);
+  assert.equal(a.state.players.length, 3);
+  assert.equal(parseClientMessage({ type: 'couch', message: { type: 'couch', message: null } }), null);
+});
+
+test('stay together: the host ties everybody to one view, but nobody waits for a dead line', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  const b = new FakeClient(room, 'B');
+  b.say({ type: 'set-together', together: true });
+  assert.equal(a.state.together, false, 'only the host decides');
+  a.say({ type: 'set-together', together: true });
+  assert.equal(b.state.together, true);
+  assert.deepEqual(room.screenOf(b.id), [b.id, a.id]);
+  b.say({ type: 'ready', ready: true });
+  a.say({ type: 'start' });
+  const w = room.world;
+  assert.ok(w);
+  const apart = (): number => Math.abs(w.players[0].x - w.players[1].x);
+  const alive = (): void => {
+    for (const p of w.players) p.hp = p.stats.maxHp;
+  };
+  run(room, 500, () => {
+    alive();
+    a.move(1);
+    b.move(-1);
+  });
+  assert.ok(apart() <= TETHER_X + 0.01 && apart() > TETHER_X * 0.8, String(apart()));
+  room.disconnect(b.id, b, false, clock);
+  run(room, 200, () => {
+    alive();
+    a.move(1);
+  });
+  assert.ok(apart() > TETHER_X + 200, String(apart()));
 });

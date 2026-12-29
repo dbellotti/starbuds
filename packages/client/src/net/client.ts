@@ -1,15 +1,16 @@
 import { PROTOCOL_VERSION, emptyInput } from '@starbuds/shared';
 import type {
-  ClientMessage, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
+  ClientMessage, CouchMessage, GameEvent, LevelData, PlayerInput, PlayerSnap, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
-import type { ConnectionStatus, GuestMessage, NetClient, RenderFrame } from '../contracts';
+import type { ConnectionStatus, NetClient, RenderFrame } from '../contracts';
 import { ServerClock, TICK_MS } from './clock';
 import { openSocket, openWorker, type Link, type LinkEvents } from './links';
 import { Predictor } from './predictor';
 import { Timeline } from './timeline';
 
 type Control = Exclude<ServerMessage, { type: 'snapshot' }>;
+type Plain = Exclude<ClientMessage, { type: 'couch' }>;
 type Target = { solo: true } | { solo: false; room: string | null };
 
 const CONNECT_TIMEOUT_MS = 9_000;
@@ -64,6 +65,8 @@ export class GameClient implements NetClient {
   status: ConnectionStatus = 'idle';
   readonly stats = { pingMs: 0, kbps: 0, snapshotHz: 0 };
   readonly predictor = new Predictor();
+  /** For the second player at this computer. */
+  readonly guestPredictor = new Predictor();
   private readonly clock = new ServerClock();
   private readonly timeline = new Timeline();
   private readonly messageListeners = new Set<(message: Control) => void>();
@@ -76,8 +79,9 @@ export class GameClient implements NetClient {
   private token: string | null = null;
   private localId = 0;
   guestId = 0;
+  private crew: number[] = [];
   private guestLatched: PlayerInput = emptyInput();
-  private readonly guestListeners = new Set<(message: GuestMessage) => void>();
+  private readonly guestListeners = new Set<(message: CouchMessage) => void>();
   private room: RoomState | null = null;
   private level: LevelData | null = null;
   private settleJoin: { resolve(): void; reject(error: Error): void } | null = null;
@@ -96,7 +100,7 @@ export class GameClient implements NetClient {
   /** Solo: world tick minus input seq. */
   private tickOffset = 0;
   private latched: PlayerInput = emptyInput();
-  private readonly out: RenderFrame & { ready: boolean } = { snapshot: null as unknown as Snapshot, localId: 0, guestId: 0, ready: false };
+  private readonly out: RenderFrame & { ready: boolean } = { snapshot: null as unknown as Snapshot, localId: 0, guestId: 0, crew: [], ready: false };
   private ownEvents: GameEvent[] = [];
   private meter = { since: 0, bytes: 0, snapshots: 0 };
 
@@ -134,26 +138,48 @@ export class GameClient implements NetClient {
 
   addGuest(name: string, profile: Profile): void {
     if (this.guestId || this.room?.phase === 'playing') return;
-    this.link?.sendGuest?.({ type: 'hello', protocol: PROTOCOL_VERSION, name, room: null, profile, token: null });
+    this.link?.send({ type: 'couch', message: { type: 'hello', protocol: PROTOCOL_VERSION, name, room: null, profile, token: null } });
   }
 
   dropGuest(): void {
-    this.link?.sendGuest?.(null);
+    this.link?.send({ type: 'couch', message: null });
     this.guestId = 0;
   }
 
-  sendGuest(message: ClientMessage): void {
-    if (this.guestId) this.link?.sendGuest?.(message);
+  sendGuest(message: Plain): void {
+    if (this.guestId) this.link?.send({ type: 'couch', message });
   }
 
-  onGuest(listener: (message: GuestMessage) => void): () => void {
+  onGuest(listener: (message: CouchMessage) => void): () => void {
     this.guestListeners.add(listener);
     return () => this.guestListeners.delete(listener);
   }
 
-  private fromGuest(message: ServerMessage): void {
-    if (message.type === 'welcome') this.guestId = message.playerId;
-    if (message.type === 'welcome' || message.type === 'draft' || message.type === 'profile') for (const listener of this.guestListeners) listener(message);
+  private fromGuest(message: CouchMessage): void {
+    if (message.type === 'welcome') {
+      this.guestId = message.playerId;
+      if (this.room) this.applyRoom(this.room);
+    }
+    for (const listener of this.guestListeners) listener(message);
+  }
+
+  private get locals(): number[] {
+    return this.guestId ? [this.localId, this.guestId] : [this.localId];
+  }
+
+  /** The others whose shared screen holds player `id` back, as far as we can tell right now. */
+  private matesOf(id: number): Array<{ x: number; y: number }> {
+    const { room } = this;
+    const newest = this.timeline.latest;
+    if (!room || !newest || (!room.together && !this.guestId)) return [];
+    const out: Array<{ x: number; y: number }> = [];
+    for (const p of newest.players) {
+      if (p.id === id || p.status === 'dead') continue;
+      const here = p.id === this.localId ? this.predictor : p.id === this.guestId ? this.guestPredictor : null;
+      if (here) out.push(here.position ?? p);
+      else if (room.together && room.players.some((r) => r.id === p.id && r.connected)) out.push(p);
+    }
+    return out;
   }
 
   leave(): void {
@@ -187,7 +213,6 @@ export class GameClient implements NetClient {
         profile: this.profile as Profile, token: this.token
       }),
       message: (message) => this.receive(message),
-      guest: (message) => this.fromGuest(message),
       traffic: (bytes) => (this.meter.bytes += bytes),
       lost: () => this.lost()
     };
@@ -282,6 +307,7 @@ export class GameClient implements NetClient {
         }
         this.resetRun();
         this.applyRoom(message.room);
+        this.checkGuest(message.room);
         this.setStatus('online');
         break;
       case 'room':
@@ -295,6 +321,7 @@ export class GameClient implements NetClient {
         this.timeline.clear(true);
         this.clock.reset();
         this.predictor.reset();
+        this.guestPredictor.reset();
         break;
       case 'error':
         if (message.code === 'invalid') break;
@@ -304,6 +331,9 @@ export class GameClient implements NetClient {
         }
         this.emit(message);
         this.end();
+        return;
+      case 'couch':
+        this.fromGuest(message.message);
         return;
       case 'draft':
         break;
@@ -315,11 +345,21 @@ export class GameClient implements NetClient {
     }
   }
 
+  /** After a long drop the room may have given our seats away: we get a new one, a guest has to be added again. */
+  private checkGuest(room: RoomState): void {
+    if (!this.guestId || room.players.some((p) => p.id === this.guestId && p.couch === this.localId)) return;
+    this.guestId = 0;
+    this.fromGuest({ type: 'error', code: 'kicked', message: 'Player 2 lost their seat. Add them again from the lobby.' });
+  }
+
   private applyRoom(room: RoomState): void {
     const wasPlaying = this.room?.phase === 'playing';
     this.room = room;
+    this.crew = room.together ? room.players.filter((p) => p.connected).map((p) => p.id) : this.locals;
     const me = room.players.find((p) => p.id === this.localId);
     if (me) this.predictor.setClass(me.classId);
+    const guest = room.players.find((p) => p.id === this.guestId);
+    if (guest) this.guestPredictor.setClass(guest.classId);
     if ((room.phase === 'playing') !== wasPlaying) this.resetRun();
   }
 
@@ -327,6 +367,7 @@ export class GameClient implements NetClient {
     this.timeline.clear(false);
     this.clock.reset();
     this.predictor.reset();
+    this.guestPredictor.reset();
     this.ownEvents = [];
     this.level = null;
     this.seq = 0;
@@ -344,12 +385,13 @@ export class GameClient implements NetClient {
     const me = s.players.find((p) => p.id === this.localId);
     if (me) {
       this.tickOffset = s.tick - me.ack;
-      const guest = this.guestId ? s.players.find((p) => p.id === this.guestId) : undefined;
-      this.predictor.mate = guest && guest.status !== 'dead' ? guest : null;
       this.predictor.correct(this.level, me, s.paused);
     }
+    const guest = this.guestId ? s.players.find((p) => p.id === this.guestId) : undefined;
+    if (guest) this.guestPredictor.correct(this.level, guest, s.paused);
     this.timeline.push(
-      s, this.localId, (e) => e.type === 'cast' && e.player === this.localId && this.predictor.confirms(e.ability)
+      s, this.locals, (e) => e.type === 'cast'
+        && ((e.player === this.localId && this.predictor.confirms(e.ability)) || (e.player === this.guestId && this.guestPredictor.confirms(e.ability)))
     );
   }
 
@@ -360,6 +402,7 @@ export class GameClient implements NetClient {
     this.lastUpdate = nowMs;
     this.frameTicks += (Math.min(1, dt / TICK_MS) - this.frameTicks) * 0.1;
     this.predictor.settle(dt);
+    this.guestPredictor.settle(dt);
     this.keepAlive();
     this.measure(nowMs);
     if (this.room?.phase !== 'playing' || !this.link || this.status !== 'online') return;
@@ -380,13 +423,21 @@ export class GameClient implements NetClient {
       this.seq += 1;
       const sent: PlayerInput = { ...l, seq: this.seq };
       // The host's input is what makes the worker step, so the guest's has to be there already.
-      if (guest) this.sendGuest({ type: 'input', input: { ...g, seq: this.seq } });
+      const sentGuest: PlayerInput = { ...g, seq: this.seq };
+      if (guest) this.sendGuest({ type: 'input', input: sentGuest });
       this.link.send({ type: 'input', input: sent });
-      for (const c of this.predictor.step(this.level, sent)) {
-        this.ownEvents.push({ type: 'cast', player: this.localId, ability: c.ability, combo: c.combo });
-      }
+      // The same order as in the sim, so that both ends agree who was held back by whom.
+      this.foresee(this.predictor, this.localId, sent);
+      if (guest) this.foresee(this.guestPredictor, this.guestId, sentGuest);
       release(l, input);
       if (guest) release(g, guest);
+    }
+  }
+
+  private foresee(predictor: Predictor, id: number, input: PlayerInput): void {
+    predictor.mates = this.matesOf(id);
+    for (const c of predictor.step(this.level, input)) {
+      this.ownEvents.push({ type: 'cast', player: id, ability: c.ability, combo: c.combo });
     }
   }
 
@@ -408,13 +459,16 @@ export class GameClient implements NetClient {
       present = this.clock.present(nowMs);
       impact = present + Math.min(6, this.stats.pingMs / TICK_MS);
     }
-    const { ax, ay } = this.latched;
-    const snapshot = this.timeline.build({ render, present, impact }, this.localId, (me: PlayerSnap) =>
-      this.predictor.apply(me, alpha, this.seq, ax, ay));
+    const snapshot = this.timeline.build({ render, present, impact }, this.locals, (p: PlayerSnap) => {
+      const guest = p.id === this.guestId;
+      const { ax, ay } = guest ? this.guestLatched : this.latched;
+      (guest ? this.guestPredictor : this.predictor).apply(p, alpha, this.seq, ax, ay);
+    });
     if (!snapshot) return null;
     out.snapshot = snapshot;
     out.localId = this.localId;
     out.guestId = this.guestId;
+    out.crew = this.crew;
     out.ready = true;
     return out;
   }
@@ -429,7 +483,7 @@ export class GameClient implements NetClient {
 
   /* ----- Plumbing ----- */
 
-  send(message: ClientMessage): void {
+  send(message: Plain): void {
     this.link?.send(message);
   }
 

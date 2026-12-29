@@ -61,12 +61,17 @@
 .tip { max-width: 38rem; padding: 0.55rem 1.2rem; text-align: center; background: linear-gradient(104deg, rgb(37 31 62 / 0.94) 0 52%, rgb(28 23 48 / 0.94) 52%); clip-path: polygon(0.6rem 0, 100% 0, 100% calc(100% - 0.6rem), calc(100% - 0.6rem) 100%, 0 100%, 0 0.6rem); animation: rise 0.2s ease-out; }
 
 /* Two at this computer: the middle stays clear, and each has a corner. */
-.couch-side { position: absolute; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
+.couch-side { position: absolute; z-index: 1; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
 .couch-side.is-right { left: auto; right: 1.2rem; justify-items: end; }
 .couch-side:empty { display: none; }
 .is-couch .hud-bottom { bottom: 6.6rem; }
 .is-couch .hud-bottom .tip { max-width: 26rem; }
 .couch-side .build-strip { position: static; width: 25rem; }
+.couch-side .draft-coop, .couch-side .draft-coop .cards { flex-direction: column; gap: 0.45rem; }
+.couch-side .draft-coop { align-items: flex-start; }
+.couch-side.is-right .draft-coop { align-items: flex-end; }
+.couch-side .draft-coop:not([hidden]) ~ .tip { display: none; }
+.couch-side .draft-coop .reroll .btn-face { flex-direction: row; padding: 0.45rem 0.8rem; }
 .couch-side .tip { max-width: 20rem; }
 .couch-side.is-right .build-strip { justify-content: flex-end; }
 .vitals[data-mode='downed'] .health { --fill: #e08a3c; }

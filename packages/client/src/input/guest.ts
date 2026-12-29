@@ -12,6 +12,8 @@ const KEYS: Partial<Record<string, Held>> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   Slash: 'dash', ShiftRight: 'dash', Period: 'secondary', Comma: 'ultimate'
 };
+/** Cards online, where nothing pauses and the arrows are busy. */
+const PLAY: Partial<Record<string, InputAction>> = { Digit7: 'card1', Digit8: 'card2', Digit9: 'card3', Digit0: 'reroll' };
 const MENU: Partial<Record<string, InputAction>> = {
   ArrowUp: 'nav-up', ArrowDown: 'nav-down', ArrowLeft: 'nav-left', ArrowRight: 'nav-right',
   Slash: 'nav-accept', ShiftRight: 'nav-accept', Period: 'reroll', Comma: 'nav-back'
@@ -102,8 +104,13 @@ export class Guest implements GuestInput {
 
   private onKey(e: KeyboardEvent): void {
     const what = KEYS[e.code];
-    if (!what || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLInputElement)) return;
+    const card = PLAY[e.code];
+    if ((!what && !card) || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLInputElement)) return;
     e.preventDefault();
+    if (card || !what) {
+      if (card && !e.repeat) this.action(card);
+      return;
+    }
     if (!this.playing()) {
       const action = MENU[e.code];
       if (action && (!e.repeat || (action.startsWith('nav-') && action !== 'nav-accept' && action !== 'nav-back'))) this.action(action);

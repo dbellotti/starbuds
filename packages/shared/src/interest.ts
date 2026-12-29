@@ -8,14 +8,17 @@ export const INTEREST_Y = 480;
 const isBoss = (kind: string): boolean => (BOSS_KINDS as readonly string[]).includes(kind);
 
 /**
- * What `viewerId` needs to know about. Players, bosses and the stage always survive. The dead see around every
- * living player, since their camera may follow any of them. Unknown viewers get everything.
+ * What the people at one screen need to know about; the first is whose connection it is. Players, bosses and the
+ * stage always survive. Once all of them are dead they see around every living player, since their camera may follow
+ * any of them. Unknown viewers get everything.
  */
-export function cullSnapshot(s: Snapshot, viewerId: number): Snapshot {
-  const viewer = s.players.find((p) => p.id === viewerId);
-  if (!viewer) return s;
+export function cullSnapshot(s: Snapshot, viewerIds: readonly number[]): Snapshot {
+  const viewers = s.players.filter((p) => viewerIds.includes(p.id));
+  if (viewers.length === 0) return s;
+  const mine = (id: number): boolean => viewerIds.includes(id);
   const others = s.players.filter((p) => p.status === 'alive');
-  const eyes = viewer.status === 'dead' && others.length > 0 ? others : [viewer];
+  const present = viewers.filter((p) => p.status !== 'dead');
+  const eyes = present.length > 0 ? present : others.length > 0 ? others : viewers;
   const near = (x: number, y: number, pad = 0): boolean => {
     for (const p of eyes) {
       if (Math.abs(x - p.x) < INTEREST_X + pad && Math.abs(y - p.y) < INTEREST_Y + pad) return true;
@@ -32,7 +35,7 @@ export function cullSnapshot(s: Snapshot, viewerId: number): Snapshot {
     events: condenseEvents(s.events.filter((e) => {
       switch (e.type) {
         case 'hit':
-          return e.source === viewerId || near(e.x, e.y);
+          return mine(e.source) || near(e.x, e.y);
         case 'fx':
           return near(e.x, e.y, e.radius) || near(e.x2, e.y2, e.radius);
         case 'enemy-cast':
@@ -40,11 +43,11 @@ export function cullSnapshot(s: Snapshot, viewerId: number): Snapshot {
         case 'kill':
           return near(e.x, e.y);
         case 'pickup':
-          return e.player === viewerId || near(e.x, e.y);
+          return mine(e.player) || near(e.x, e.y);
         default:
           return true;
       }
-    }), viewer)
+    }), present.length > 0 ? present : viewers)
   };
 }
 
@@ -60,7 +63,7 @@ type Hit = Extract<GameEvent, { type: 'hit' }>;
  * (total damage shown stays exact for the hits that are kept), then the nearest and the viewer's own win.
  * Anything that changes what the player knows (kills, hurts, downs, levels, bosses, shards, rifts) always passes.
  */
-export function condenseEvents(events: GameEvent[], viewer: { id: number; x: number; y: number }): GameEvent[] {
+export function condenseEvents(events: GameEvent[], viewers: ReadonlyArray<{ id: number; x: number; y: number }>): GameEvent[] {
   if (events.length < 24) return events;
   const hits = new Map<string, Hit>();
   const heals = new Map<number, number>();
@@ -89,7 +92,8 @@ export function condenseEvents(events: GameEvent[], viewer: { id: number; x: num
   }
   merged.reverse();
 
-  const far = (x: number, y: number): number => Math.hypot(x - viewer.x, y - viewer.y);
+  const far = (x: number, y: number): number => viewers.reduce((d, v) => Math.min(d, Math.hypot(x - v.x, y - v.y)), Infinity);
+  const mine = (id: number): boolean => viewers.some((v) => v.id === id);
   const dropped = new Set<GameEvent>();
   const cap = (max: number, cost: (e: GameEvent) => number | null): void => {
     const scored: Array<{ e: GameEvent; c: number }> = [];
@@ -101,10 +105,10 @@ export function condenseEvents(events: GameEvent[], viewer: { id: number; x: num
     scored.sort((a, b) => a.c - b.c);
     for (const { e } of scored.slice(max)) dropped.add(e);
   };
-  cap(MAX_HITS, (e) => e.type === 'hit' ? far(e.x, e.y) - (e.source === viewer.id ? 260 : 0) - (e.crit ? 60 : 0) : null);
+  cap(MAX_HITS, (e) => e.type === 'hit' ? far(e.x, e.y) - (mine(e.source) ? 260 : 0) - (e.crit ? 60 : 0) : null);
   // Big things are seen from further away.
-  cap(MAX_FX, (e) => e.type === 'fx' ? far(e.x, e.y) - e.radius * 2 - (e.owner === viewer.id ? 120 : 0) : null);
-  cap(MAX_SMALL, (e) => e.type === 'pickup' ? far(e.x, e.y) - (e.player === viewer.id ? 1000 : 0) : null);
+  cap(MAX_FX, (e) => e.type === 'fx' ? far(e.x, e.y) - e.radius * 2 - (mine(e.owner) ? 120 : 0) : null);
+  cap(MAX_SMALL, (e) => e.type === 'pickup' ? far(e.x, e.y) - (mine(e.player) ? 1000 : 0) : null);
   cap(MAX_SMALL, (e) => e.type === 'enemy-cast' ? far(e.x, e.y) - (isBoss(e.kind) ? 5000 : 0) : null);
   return dropped.size > 0 ? merged.filter((e) => !dropped.has(e)) : merged;
 }

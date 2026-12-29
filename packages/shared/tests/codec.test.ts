@@ -244,12 +244,12 @@ test('interest: far things vanish, bosses, players and own hits do not', () => {
     { type: 'hit', target: 102, x: 2000, y: 2000, amount: 1, crit: false, source: 1 },
     { type: 'hit', target: 102, x: 2000, y: 2000, amount: 1, crit: false, source: 2 }
   ];
-  const one = cullSnapshot(s, 1);
+  const one = cullSnapshot(s, [1]);
   assert.deepEqual(one.enemies.map((e) => e.id), [101, 103]);
   assert.equal(one.players.length, 2);
   assert.equal(one.events.length, 1);
   s.players[0].status = 'dead';
-  assert.deepEqual(cullSnapshot(s, 1).enemies.map((e) => e.id), [102, 103]);
+  assert.deepEqual(cullSnapshot(s, [1]).enemies.map((e) => e.id), [102, 103]);
 });
 
 /** A steering horde: worst realistic case for deltas. */
@@ -327,7 +327,7 @@ for (const [name, spread, budget] of [['spread over the map', 1050, 25], ['all o
     let ms = 0;
     for (let i = 0; i < 300; i += 1) {
       const s = world.step();
-      const seen = cullSnapshot(s, 1);
+      const seen = cullSnapshot(s, [1]);
       const t = performance.now();
       const frame = enc.encode(seen, s.players[0]);
       ms += performance.now() - t;
@@ -365,7 +365,7 @@ test('245 events per tick from four extreme builds stay inside the budget and lo
       return { type: 'kill', kind: e.kind, x: e.x, y: e.y, elite: false, awakened: false, source: 1 };
     });
     s.events.push({ type: 'downed', player: 2 }, { type: 'shard-done', index: 1 }, { type: 'hurt', player: 3, amount: 4, x: 1, y: 1 });
-    const seen = cullSnapshot(s, 1);
+    const seen = cullSnapshot(s, [1]);
     sentKey += s.events.filter((e) => isKey(e) && (e.type !== 'kill' || (Math.abs(e.x - s.players[0].x) < 640 && Math.abs(e.y - s.players[0].y) < 480))).length;
     const frame = enc.encode(seen, s.players[0]);
     bytes += frame.length + 4;
@@ -383,9 +383,23 @@ test('merged hits keep the total and stay in front of the kill they caused', () 
   for (let i = 0; i < 30; i += 1) events.push({ type: 'hit', target: 7, x: i, y: 0, amount: 10, crit: false, source: 1 });
   events.push({ type: 'hit', target: 7, ...at, amount: 10, crit: true, source: 1 });
   events.push({ type: 'kill', kind: 'fox', ...at, elite: false, awakened: false, source: 1 });
-  const out = condenseEvents(events, { id: 1, x: 0, y: 0 });
+  const out = condenseEvents(events, [{ id: 1, x: 0, y: 0 }]);
   assert.equal(out.length, 3);
   assert.deepEqual(out.map((e) => (e.type === 'hit' ? e.amount : 0)), [300, 10, 0]);
   assert.deepEqual(out[1], { type: 'hit', target: 7, ...at, amount: 10, crit: true, source: 1 });
   assert.equal(events[0].type === 'hit' && events[0].amount, 10, 'the shared originals are untouched');
+});
+
+test('interest: two people at one screen are shown what is around either of them', () => {
+  const r = new Rng(4);
+  const s = randomSnapshot(r, 1);
+  s.players = [0, 1000, 3000].map((x, i) => ({ ...player(r, i + 1), x, y: 0, status: 'alive' as const }));
+  s.enemies = [100, 1100, 3100].map((x, i) => ({ ...enemy(r, 101 + i), kind: 'fox' as const, x, y: 0 }));
+  const near = (ids: number[]): number[] => cullSnapshot(s, ids).enemies.map((e) => e.x);
+  assert.deepEqual(near([1]), [100]);
+  assert.deepEqual(near([1, 2]), [100, 1100]);
+  s.players[0].status = 'dead';
+  assert.deepEqual(near([1, 2]), [1100], 'one of them is still standing, so they are not spectating');
+  s.players[1].status = 'dead';
+  assert.deepEqual(near([1, 2]), [3100]);
 });

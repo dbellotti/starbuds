@@ -78,6 +78,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: 'ready', ready: raw.ready === true };
     case 'set-night':
       return { type: 'set-night', night: int(raw.night, 1, MAX_NIGHT) };
+    case 'set-together':
+      return { type: 'set-together', together: raw.together === true };
+    case 'couch': {
+      if (raw.message === null) return { type: 'couch', message: null };
+      const message = isBag(raw.message) && raw.message.type !== 'couch' ? parseClientMessage(raw.message) : null;
+      return message && message.type !== 'couch' ? { type: 'couch', message } : null;
+    }
     case 'draft-pick':
       return { type: 'draft-pick', draftId: int(raw.draftId, 0, 2 ** 31), index: int(raw.index, -1, 9, -1) };
     case 'draft-reroll':

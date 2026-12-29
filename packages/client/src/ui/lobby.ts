@@ -66,6 +66,10 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   nightBox.querySelector('.prev')?.addEventListener('click', () => changeNight(-1));
   nightBox.querySelector('.next')?.addEventListener('click', () => changeNight(1));
 
+  const tieLabel = h('span', '', '');
+  const setTie = bindText(tieLabel);
+  const tie = ctx.button(tieLabel, () => ctx.actions.send({ type: 'set-together', together: ctx.room?.together !== true }), 'tie');
+
   const dust = h('span', 'dust', '');
   const silo = ctx.button([h('span', '', 'The Silo'), dust], () => ctx.open('silo'), 'silo-button');
   const goLabel = h('span', '', '');
@@ -102,7 +106,7 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     h('header', 'lobby-top', heading, codeBox, h('div', 'lobby-links', howto, settings, leave)),
     h('div', 'lobby-classes', ...cards.map((c) => c.el)),
     detail,
-    h('aside', 'lobby-side', partyBox, couchBox, recordBox, nightBox, silo, go)
+    h('aside', 'lobby-side', partyBox, couchBox, recordBox, tie, nightBox, silo, go)
   );
 
   function classCard(id: ClassId): { id: ClassId; el: HTMLElement; mine: (on: boolean) => void; pickers: HTMLElement } {
@@ -165,8 +169,8 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   }
 
   /** Friends are already out there. The host is only ever marked ready while in a run; see sim/room.ts. */
-  const underway = (): boolean => (ctx.room?.players ?? []).some((p) => p.id !== ctx.localId && (p.build.length > 0 || (p.isHost && p.ready)));
-  const othersReady = (): boolean => ctx.room?.solo === true || (ctx.room?.players ?? []).every((p) => p.id === ctx.localId || p.ready || !p.connected);
+  const underway = (): boolean => (ctx.room?.players ?? []).some((p) => p.id !== ctx.localId && p.couch !== ctx.localId && (p.build.length > 0 || (p.isHost && p.ready)));
+  const othersReady = (): boolean => ctx.room?.solo === true || (ctx.room?.players ?? []).every((p) => p.id === ctx.localId || p.couch === ctx.localId || p.ready || !p.connected);
 
   function onGo(): void {
     const { room, me } = ctx;
@@ -191,7 +195,8 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     const state = !p.connected ? p.isHost ? 'Host, away' : 'Away' : p.build.length > 0 || (p.isHost && p.ready && p.id !== ctx.localId) ? 'Out there' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Choosing';
     const row = h(
       'li', p.ready || p.isHost ? 'is-ready' : '', ctx.portrait(p.classId, 2.6),
-      h('div', '', h('strong', 'who', p.name), h('span', 'dim', CLASSES[p.classId].hero)), h('span', 'state', state)
+      h('div', '', h('strong', 'who', p.name), h('span', 'dim', CLASSES[p.classId].hero)),
+      h('span', 'state', p.couch && p.connected ? p.couch === ctx.localId ? 'Here' : 'Same screen' : state)
     );
     row.dataset.gem = p.classId;
     row.classList.toggle('is-gone', !p.connected);
@@ -206,11 +211,17 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     setCode(room.code);
     partyBox.hidden = room.solo;
     recordBox.hidden = !room.solo || ctx.guest !== 'none';
-    couchBox.hidden = !room.solo;
+    couchBox.hidden = ctx.guest === 'none' && room.players.length >= (room.solo ? 2 : MAX_PLAYERS);
+    couchBox.classList.toggle('is-online', !room.solo);
+    tie.hidden = room.solo;
+    setTie(room.together ? 'All on one screen' : 'Everyone roams free');
+    tie.title = room.together ? 'You all share one view, and its edge stops you.' : 'Friends on other computers go where they like.';
+    setDisabled(tie, !ctx.isHost);
     couchBox.classList.toggle('is-idle', ctx.guest === 'none');
     askName(ctx.guest === 'waiting');
     setCouchLine(COUCH_LINES[ctx.guest]);
-    couchSilo.hidden = !ctx.guestPlayer;
+    // Online the column is full, and The Silo has a tab for each of them anyway.
+    couchSilo.hidden = !ctx.guestPlayer || !room.solo;
     couchSiloDust.replaceChildren(gem(), String(ctx.guestProfile.stardust));
     setCouchLabel(ctx.guest === 'none' ? 'Add player 2 here' : ctx.guest === 'waiting' ? 'Never mind' : `Remove ${ctx.guestPlayer?.name ?? 'player 2'}`);
 

@@ -149,8 +149,27 @@ export async function startApp(): Promise<void> {
       ui.setDraft(message.draft, net.guestId);
       return;
     }
+    if (message.type === 'error') {
+      ui.showError(message.message);
+      dropGuest();
+      return;
+    }
+    if (message.type === 'welcome') guestName = message.room.players.find((p) => p.id === message.playerId)?.name ?? guestName;
     saveGuest(guestName, message.profile);
-    if (input.guest) ui.setGuest(input.guest.device, net.guestId, guestName, message.profile);
+    if (input.guest) {
+      ui.setGuest(input.guest.device, net.guestId, guestName, message.profile);
+      return;
+    }
+    // The page was reloaded mid-game. Their seat was kept, but nobody has said yet what they are holding.
+    if (message.type !== 'welcome') return;
+    const { profile: theirs } = message;
+    ui.showError(`${guestName}: press A on your controller, or Enter for the arrow keys, to carry on.`);
+    input.awaitGuest((how) => {
+      audio.ui('ready');
+      ui.setGuest(how, net.guestId, guestName, theirs);
+      if (room) ui.setRoom(room, localId);
+    });
+    ui.setGuest('waiting', net.guestId, guestName, theirs);
   });
 
   net.onStatus((status) => {
@@ -275,7 +294,7 @@ export async function startApp(): Promise<void> {
       });
       audio.setIntensity(intensityOf(frame));
       audio.setHealth(me ? me.hp / me.maxHp : 1);
-      audio.setMuffled(frame.snapshot.paused || me?.status !== 'alive');
+      audio.setMuffled(frame.snapshot.paused || (me?.status !== 'alive' && guest?.status !== 'alive'));
     } else {
       renderer.renderMenu(dt, room ? 'lobby' : 'title');
       audio.setIntensity(0.3);

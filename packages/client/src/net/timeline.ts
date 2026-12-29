@@ -89,10 +89,10 @@ export class Timeline {
   }
 
   /**
-   * `isEcho` filters out the local player's casts that were already shown. What the local player did or felt is
+   * `isEcho` filters out casts by the players here that were already shown. What they did or felt is
    * released at once; the rest of the world waits for its moment on the timeline.
    */
-  push(s: Snapshot, localId: number, isEcho: (e: GameEvent) => boolean): void {
+  push(s: Snapshot, locals: readonly number[], isEcho: (e: GameEvent) => boolean): void {
     const last = this.latest;
     if (last && s.tick < last.tick) this.clear(true);
     this.frames.push({
@@ -103,7 +103,7 @@ export class Timeline {
     const later: GameEvent[] = [];
     s.events.forEach((e, i) => {
       if (isEcho(e)) return;
-      if (!isOwn(e, localId)) {
+      if (!isOwn(e, locals)) {
         later.push(e);
         return;
       }
@@ -138,8 +138,8 @@ export class Timeline {
     return out;
   }
 
-  /** The view is reused by the next call. Null before the first snapshot. `local` fills in the predicted player. */
-  build(times: ViewTimes, localId: number, local: (out: PlayerSnap) => void): Snapshot | null {
+  /** The view is reused by the next call. Null before the first snapshot. `local` fills in a predicted player. */
+  build(times: ViewTimes, locals: readonly number[], local: (out: PlayerSnap) => void): Snapshot | null {
     const { frames, view } = this;
     if (frames.length === 0) return null;
     let i = frames.length - 1;
@@ -163,7 +163,7 @@ export class Timeline {
     this.players.begin();
     for (const p of newest.s.players) {
       const out = this.players.add(p);
-      if (p.id === localId) {
+      if (locals.includes(p.id)) {
         local(out);
         continue;
       }
@@ -187,23 +187,25 @@ export class Timeline {
       out.aim = mixAngle(e.aim, to.aim, t);
     }
 
-    this.buildProjectiles(a, newest, times, localId);
-    this.buildZones(a, b, newest, t, since, times, localId);
+    this.buildProjectiles(a, newest, times, locals);
+    this.buildZones(a, b, newest, t, since, times, locals);
 
-    // Things that hang on the local player must hang on the predicted one.
-    const me = view.players.find((p) => p.id === localId);
-    const meA = a.players.get(localId);
-    const meB = b.players.get(localId);
-    const dx = me && meA && meB ? me.x - mix(meA.x, meB.x, t) : 0;
-    const dy = me && meA && meB ? me.y - mix(meA.y, meB.y, t) : 0;
+    // Things that hang on a predicted player must hang on where they are drawn.
+    const shift = locals.map((id) => {
+      const me = view.players.find((p) => p.id === id);
+      const from = a.players.get(id);
+      const to = b.players.get(id);
+      return me && from && to ? { id, x: me.x - mix(from.x, to.x, t), y: me.y - mix(from.y, to.y, t) } : { id, x: 0, y: 0 };
+    });
     this.orbitals.begin();
     for (const o of a.s.orbitals) {
       const out = this.orbitals.add(o);
       const to = b.orbitals.get(o.id);
       if (to) this.glide(out, o, to, t, gap);
-      if (o.owner === localId) {
-        out.x += dx;
-        out.y += dy;
+      for (const by of shift) {
+        if (by.id !== o.owner) continue;
+        out.x += by.x;
+        out.y += by.y;
       }
     }
 
@@ -222,11 +224,11 @@ export class Timeline {
     out.y = mix(a.y, b.y, t);
   }
 
-  private buildProjectiles(a: Frame, newest: Frame, times: ViewTimes, localId: number): void {
+  private buildProjectiles(a: Frame, newest: Frame, times: ViewTimes, locals: readonly number[]): void {
     this.projectiles.begin();
     const { paused } = newest.s;
     for (const p of newest.s.projectiles) {
-      const own = !p.hostile && p.owner === localId;
+      const own = !p.hostile && locals.includes(p.owner);
       if (!own && !p.hostile) continue;
       let tick = own ? times.present : times.impact;
       if (!own) {
@@ -237,7 +239,7 @@ export class Timeline {
       this.placeShot(this.projectiles.add(p), p, paused ? newest.s.tick : tick);
     }
     for (const p of a.s.projectiles) {
-      if (p.hostile || p.owner === localId) continue;
+      if (p.hostile || locals.includes(p.owner)) continue;
       this.placeShot(this.projectiles.add(p), p, times.render);
     }
     if (this.firstDrawn.size > 400) {
@@ -281,19 +283,19 @@ export class Timeline {
     if (before && old) out.z = Math.max(0, from.z + ((from.z - old.z) / Math.max(1, at - before.s.tick)) * ahead);
   }
 
-  private buildZones(a: Frame, b: Frame, newest: Frame, t: number, since: number, times: ViewTimes, localId: number): void {
+  private buildZones(a: Frame, b: Frame, newest: Frame, t: number, since: number, times: ViewTimes, locals: readonly number[]): void {
     this.zones.begin();
     const { paused } = newest.s;
-    const me = this.view.players.find((p) => p.id === localId);
-    const server = newest.players.get(localId);
     for (const z of newest.s.zones) {
-      const own = !z.hostile && z.owner === localId;
+      const own = !z.hostile && locals.includes(z.owner);
       if (!own && !z.hostile) continue;
       const out = this.zones.add(z);
       if (paused) continue;
       const ahead = clamp((own ? times.present : times.impact) - newest.s.tick, 0, 9);
       out.t = Math.min(z.t + ahead * TICK_DT, Math.max(z.t, z.life));
-      if (own && me && server && Math.abs(z.x - server.x) + Math.abs(z.y - server.y) < 2) {
+      const me = own ? this.view.players.find((p) => p.id === z.owner) : undefined;
+      const server = newest.players.get(z.owner);
+      if (me && server && Math.abs(z.x - server.x) + Math.abs(z.y - server.y) < 2) {
         out.x = me.x;
         out.y = me.y;
         continue;
@@ -311,7 +313,7 @@ export class Timeline {
       out.radius = Math.max(0, z.radius + (z.radius - old.radius) * step);
     }
     for (const z of a.s.zones) {
-      if (z.hostile || z.owner === localId) continue;
+      if (z.hostile || locals.includes(z.owner)) continue;
       const out = this.zones.add(z);
       out.t = z.t + since;
       const to = b.zones.get(z.id);
@@ -323,13 +325,13 @@ export class Timeline {
   }
 }
 
-function isOwn(e: GameEvent, localId: number): boolean {
+function isOwn(e: GameEvent, locals: readonly number[]): boolean {
   switch (e.type) {
     case 'hit':
     case 'kill':
-      return e.source === localId;
+      return locals.includes(e.source);
     case 'fx':
-      return e.owner === localId;
+      return locals.includes(e.owner);
     case 'cast':
     case 'hurt':
     case 'heal':
@@ -339,7 +341,7 @@ function isOwn(e: GameEvent, localId: number): boolean {
     case 'downed':
     case 'revived':
     case 'died':
-      return e.player === localId;
+      return locals.includes(e.player);
     default:
       return false;
   }

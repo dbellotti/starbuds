@@ -215,11 +215,12 @@ class WorldRenderer implements GameRenderer {
     this.effects.guestId = guestId;
     const couch = snapshot.players.filter((p) => (p.id === localId || p.id === guestId) && p.status !== 'dead');
     if (hero) {
-      const shares = couch.length > 1;
-      const at = shares ? couchCentre(couch) : hero;
+      const crew = snapshot.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
+      const shares = crew.length > 1;
+      const at = shares ? couchCentre(crew) : hero;
       if (this.needsSnap) this.rig.snap(at.x, at.y);
       this.needsSnap = false;
-      this.rig.follow(at.x, at.y, hero.aim, step, shares ? couchSpan(couch, this.rig.aspect) : 0);
+      this.rig.follow(at.x, at.y, hero.aim, step, shares ? couchSpan(crew, this.rig.aspect) : 0);
     }
     this.openView(hero, couch.find((p) => p !== hero), snapshot);
     for (let i = 0; i < 4; i += 1) {

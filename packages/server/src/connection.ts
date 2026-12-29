@@ -55,7 +55,7 @@ export class Connection implements RoomLink {
       this.ws.send(JSON.stringify(message));
       return;
     }
-    const seen = cullSnapshot(message.snapshot, this.playerId);
+    const seen = cullSnapshot(message.snapshot, this.room?.screenOf(this.playerId) ?? [this.playerId]);
     this.ws.send(this.encoder.encode(seen, seen.players.find((p) => p.id === this.playerId)));
   }
 

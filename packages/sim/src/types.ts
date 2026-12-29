@@ -34,8 +34,10 @@ export interface Player extends MoveState {
   id: number;
   name: string;
   classId: ClassId;
-  /** Shares a screen; see `PlayerSetup.couch`. */
-  couch: boolean;
+  /** See `PlayerSetup.screen`. */
+  screen: number;
+  /** Their connection is down: nobody has to wait for them. Set by the room. */
+  away: boolean;
   input: PlayerInput;
   prev: PlayerInput;
   aim: number;
