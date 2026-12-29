@@ -1,15 +1,15 @@
-import { CLASS_IDS, emptyInput, emptyProfile } from '@starbuds/shared';
-import type { ClassId, Draft, GameEvent, PlayerInput, RoomState } from '@starbuds/shared';
+import { emptyInput } from '@starbuds/shared';
+import type { ClassId, GameEvent, PlayerInput, RoomState } from '@starbuds/shared';
 
 import { createAudio } from './audio';
 import { sceneOf } from './audio/scene';
-import type { InputAction, RenderFrame, UiActions } from './contracts';
+import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
 import { holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
-import { loadProfile, loadSettings, saveProfile, saveSettings } from './storage';
+import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
 
@@ -36,8 +36,7 @@ export async function startApp(): Promise<void> {
 
   let room: RoomState | null = null;
   let localId = 0;
-  let hostDraft: Draft | null = null;
-  let guestDraft: Draft | null = null;
+  let guestName = lastGuest();
   /** Set when the host has already told the player why the session is ending. */
   let explained = false;
 
@@ -52,7 +51,6 @@ export async function startApp(): Promise<void> {
   const dropGuest = (): void => {
     input.dropGuest();
     net.dropGuest();
-    hostDraft = guestDraft = null;
     ui.setGuest('none', 0);
   };
 
@@ -60,7 +58,6 @@ export async function startApp(): Promise<void> {
     dropGuest();
     room = null;
     localId = 0;
-    ui.setDraft(null);
     ui.setRoom(null, 0);
     setUrlRoom(null);
     ui.showTitle(null);
@@ -76,7 +73,9 @@ export async function startApp(): Promise<void> {
   };
 
   const actions: UiActions = {
-    startSolo: (name) => connect(net.startSolo(name, profile)),
+    startSolo: (name, couch) => connect(net.startSolo(name, profile).then(() => {
+      if (couch) actions.guest(true);
+    })),
     createRoom: (name) => connect(net.joinOnline(name, null, profile)),
     joinRoom: (name, code) => connect(net.joinOnline(name, code.toUpperCase(), profile)),
     leave: () => {
@@ -84,13 +83,15 @@ export async function startApp(): Promise<void> {
       net.leave();
       backToTitle();
     },
-    send: (message) => {
+    send: (message, from = localId) => {
+      if (from !== localId) {
+        net.sendGuest(message);
+        return;
+      }
       if (message.type === 'abandon') telemetry.quit();
-      const mine = !('draftId' in message) || message.draftId !== guestDraft?.id;
-      if (mine && message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
-      if (mine && message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
-      if ('draftId' in message && message.draftId === guestDraft?.id) net.sendGuest(message);
-      else net.send(message);
+      if (message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
+      if (message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
+      net.send(message);
     },
     changeSettings: (next) => {
       if (settings.shareStats && !next.shareStats) forgetBrowser();
@@ -106,13 +107,14 @@ export async function startApp(): Promise<void> {
       if (wanted) {
         input.awaitGuest((how) => {
           audio.ui('ready');
-          // A rough first version: they borrow the host's Silo upgrades, and keep nothing.
-          net.addGuest('Player 2', { ...emptyProfile(), ranks: { ...profile.ranks } });
-          ui.setGuest(how, net.guestId);
+          guestName = guestName.trim().replace(/\s+/g, ' ') || 'Player 2';
+          net.addGuest(guestName, loadGuest(guestName));
+          ui.setGuest(how, 0, guestName);
         });
-        ui.setGuest('waiting', 0);
+        ui.setGuest('waiting', 0, guestName);
       } else dropGuest();
-    }
+    },
+    nameGuest: (name) => (guestName = name)
   };
 
   ui.mount(root, actions, renderer);
@@ -133,38 +135,22 @@ export async function startApp(): Promise<void> {
   window.addEventListener('resize', () => renderer.resize());
   holdScreen();
   input.onAction((action, guest) => {
-    if (guest && !guestAction(action)) return;
     if (action === 'ping' && !ui.capturesInput) {
+      if (guest) return;
       const at = lastAim;
       net.send({ type: 'ping-world', x: at.x, y: at.y });
       return;
     }
-    ui.handleAction(action);
+    ui.handleAction(action, guest);
   });
 
-  /** Player 2 picks an animal with left and right. In a run their buttons work the same menus as the host's. */
-  function guestAction(action: InputAction): boolean {
-    if (ui.picking) {
-      const mine = room?.players.find((p) => p.id === net.guestId);
-      const turn = action === 'nav-right' ? 1 : action === 'nav-left' ? -1 : 0;
-      if (mine && turn) {
-        audio.ui('click');
-        net.sendGuest({ type: 'pick-class', classId: CLASS_IDS[(CLASS_IDS.indexOf(mine.classId) + turn + CLASS_IDS.length) % CLASS_IDS.length] });
-      }
-      return false;
+  net.onGuest((message) => {
+    if (message.type === 'draft') {
+      ui.setDraft(message.draft, net.guestId);
+      return;
     }
-    return ui.capturesInput || action === 'pause';
-  }
-
-  /** One hand of cards at a time, the host's first: the game waits for both. */
-  function showDrafts(): void {
-    if (hostDraft) ui.setDraft(hostDraft, localId);
-    else ui.setDraft(guestDraft, net.guestId);
-  }
-
-  net.onGuestDraft((draft) => {
-    guestDraft = draft;
-    if (!hostDraft) showDrafts();
+    saveGuest(guestName, message.profile);
+    if (input.guest) ui.setGuest(input.guest.device, net.guestId, guestName, message.profile);
   });
 
   net.onStatus((status) => {
@@ -192,8 +178,7 @@ export async function startApp(): Promise<void> {
         renderer.loadLevel(message.level);
         break;
       case 'draft':
-        hostDraft = message.draft;
-        showDrafts();
+        ui.setDraft(message.draft, localId);
         telemetry.offered(message.draft);
         break;
       case 'profile':

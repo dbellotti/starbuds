@@ -3,7 +3,7 @@ import { CLASSES, META_IDS, META_UPGRADES, MUTATIONS } from '@starbuds/shared';
 import type { Settings } from '../contracts';
 import { key } from './controls';
 import type { Control } from './controls';
-import { modal, setDisabled } from './ctx';
+import { modal, setDisabled, whoTabs } from './ctx';
 import type { Ctx } from './ctx';
 import { gem, h } from './dom';
 import { focusable, setAdjust } from './nav';
@@ -201,74 +201,76 @@ export function createLeave(ctx: Ctx): Overlay {
 
 export function createSilo(ctx: Ctx): Overlay {
   const dust = h('span', 'dust', '');
+  const tabs = whoTabs(ctx, () => refresh());
   const items = META_IDS.map((id) => {
     const def = META_UPGRADES[id];
     const pips = h('span', 'pips', ...def.costs.map(() => h('i')));
     const cost = h('span', 'cost', '');
     const item = focusable(h('button', 'silo-item panel', ctx.icon(id, 3.6), h('span', 'silo-text', h('strong', '', def.name), h('span', '', def.description), pips), cost));
     item.type = 'button';
-    ctx.wire(item, () => ctx.actions.send({ type: 'buy-meta', id }), 'buy');
+    ctx.wire(item, () => ctx.actions.send({ type: 'buy-meta', id }, ctx.viewed?.id), 'buy');
     return {
       item,
       refresh() {
-        const rank = ctx.profile.ranks[id] ?? 0;
+        const { ranks, stardust } = ctx.profileOf(ctx.viewed?.id ?? 0);
+        const rank = ranks[id] ?? 0;
         const price = def.costs[rank];
         [...pips.children].forEach((pip, i) => pip.classList.toggle('is-on', i < rank));
         cost.replaceChildren(...(price === undefined ? ['Full'] : [gem(), String(price)]));
         item.classList.toggle('is-full', price === undefined);
-        item.classList.toggle('is-poor', price !== undefined && price > ctx.profile.stardust);
-        setDisabled(item, price === undefined || price > ctx.profile.stardust);
+        item.classList.toggle('is-poor', price !== undefined && price > stardust);
+        setDisabled(item, price === undefined || price > stardust);
       }
     };
   });
+  items[0].item.dataset.first = '';
   const el = modal(
-    'The Silo', 'silo', h('div', 'silo-head', h('p', '', 'Stardust in, better animals out. Kept between runs.'), dust),
+    'The Silo', 'silo', tabs.el, h('div', 'silo-head', h('p', '', 'Stardust in, better animals out. Kept between runs.'), dust),
     h('div', 'silo-grid', ...items.map((i) => i.item)), closeRow(ctx)
   );
-  return {
-    el,
-    refresh() {
-      dust.replaceChildren(gem(), String(ctx.profile.stardust));
-      for (const i of items) i.refresh();
-    }
-  };
+  function refresh(): void {
+    tabs.refresh();
+    dust.replaceChildren(gem(), String(ctx.profileOf(ctx.viewed?.id ?? 0).stardust));
+    for (const i of items) i.refresh();
+  }
+  return { el, refresh };
 }
 
 /* ---------- Build overview ---------- */
 
 export function createBuild(ctx: Ctx): Overlay {
   const body = h('div', 'build-body');
-  const el = modal('Your build', 'build', body, closeRow(ctx, 'Back to it'));
-  return {
-    el,
-    refresh() {
-      const me = ctx.me;
-      if (!me) return;
-      const def = CLASSES[me.classId];
-      const stacks = stacksOf(me.build);
-      el.dataset.gem = me.classId;
+  const tabs = whoTabs(ctx, () => refresh());
+  const el = modal('Your build', 'build', tabs.el, body, closeRow(ctx, 'Back to it'));
+  function refresh(): void {
+    const me = ctx.viewed;
+    if (!me) return;
+    tabs.refresh();
+    const def = CLASSES[me.classId];
+    const stacks = stacksOf(me.build);
+    el.dataset.gem = me.classId;
 
-      const branches = def.branches.map((b) => {
-        const next = b.nodes.findIndex((node) => !stacks.has(node.id));
-        return h('section', 'tree', h('h3', '', b.name), h('p', 'dim', b.blurb), h('ol', '', ...b.nodes.map((node, i) => h(
-          'li', `${stacks.has(node.id) ? 'is-taken' : i === next ? 'is-next' : 'is-locked'}${node.tier === 5 ? ' is-capstone' : ''}`,
-          h('span', 'node', ctx.icon(node.id, 2.5)), h('div', '', h('strong', '', node.name), h('p', '', node.description))
-        ))));
-      });
+    const branches = def.branches.map((b) => {
+      const next = b.nodes.findIndex((node) => !stacks.has(node.id));
+      return h('section', 'tree', h('h3', '', b.name), h('p', 'dim', b.blurb), h('ol', '', ...b.nodes.map((node, i) => h(
+        'li', `${stacks.has(node.id) ? 'is-taken' : i === next ? 'is-next' : 'is-locked'}${node.tier === 5 ? ' is-capstone' : ''}`,
+        h('span', 'node', ctx.icon(node.id, 2.5)), h('div', '', h('strong', '', node.name), h('p', '', node.description))
+      ))));
+    });
 
-      const mutations = [...stacks].filter(([id]) => MUTATIONS[id]);
-      const list = mutations.length === 0
-        ? h('p', 'dim', 'No mutations yet. You are suspiciously normal.')
-        : h('ul', 'mutations', ...mutations.map(([id, n]) => {
-          const item = h('li', `rarity-${MUTATIONS[id].rarity}`, ctx.icon(id, 1.7), h('span', '', MUTATIONS[id].name), h('b', '', n > 1 ? `×${n}` : ''));
-          item.title = MUTATIONS[id].description;
-          return item;
-        }));
-      const stats = h('dl', 'stat-list', ...statLines(me.classId, me.build, ctx.profile).flatMap(([name, value]) => [h('dt', '', name), h('dd', '', value)]));
-      body.replaceChildren(
-        h('div', 'trees', ...branches),
-        h('aside', 'build-side', h('h3', '', 'Mutations'), list, h('h3', '', 'Totals'), stats)
-      );
-    }
-  };
+    const mutations = [...stacks].filter(([id]) => MUTATIONS[id]);
+    const list = mutations.length === 0
+      ? h('p', 'dim', 'No mutations yet. You are suspiciously normal.')
+      : h('ul', 'mutations', ...mutations.map(([id, n]) => {
+        const item = h('li', `rarity-${MUTATIONS[id].rarity}`, ctx.icon(id, 1.7), h('span', '', MUTATIONS[id].name), h('b', '', n > 1 ? `×${n}` : ''));
+        item.title = MUTATIONS[id].description;
+        return item;
+      }));
+    const stats = h('dl', 'stat-list', ...statLines(me.classId, me.build, ctx.profileOf(me.id)).flatMap(([name, value]) => [h('dt', '', name), h('dd', '', value)]));
+    body.replaceChildren(
+      h('div', 'trees', ...branches),
+      h('aside', 'build-side', h('h3', '', 'Mutations'), list, h('h3', '', 'Totals'), stats)
+    );
+  }
+  return { el, refresh };
 }

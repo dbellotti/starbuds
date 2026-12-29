@@ -13,7 +13,8 @@ const KEYS: Partial<Record<string, Held>> = {
   Slash: 'dash', ShiftRight: 'dash', Period: 'secondary', Comma: 'ultimate'
 };
 const MENU: Partial<Record<string, InputAction>> = {
-  ArrowUp: 'nav-up', ArrowDown: 'nav-down', ArrowLeft: 'nav-left', ArrowRight: 'nav-right'
+  ArrowUp: 'nav-up', ArrowDown: 'nav-down', ArrowLeft: 'nav-left', ArrowRight: 'nav-right',
+  Slash: 'nav-accept', ShiftRight: 'nav-accept', Period: 'reroll', Comma: 'nav-back'
 };
 
 /** Keys the host gives up while a guest plays on this keyboard. */
@@ -105,7 +106,7 @@ export class Guest implements GuestInput {
     e.preventDefault();
     if (!this.playing()) {
       const action = MENU[e.code];
-      if (action) this.action(action);
+      if (action && (!e.repeat || (action.startsWith('nav-') && action !== 'nav-accept' && action !== 'nav-back'))) this.action(action);
       return;
     }
     if (e.repeat) return;

@@ -5,6 +5,9 @@ import { DEFAULT_SETTINGS, type Settings } from './contracts';
 
 const PROFILE_KEY = 'starbuds.profile';
 const SETTINGS_KEY = 'starbuds.settings';
+/** Friends who play at this computer: the last one's name, and progress for each name. */
+const GUEST_KEY = 'starbuds.guest';
+const guestKey = (name: string): string => `${GUEST_KEY}.${name.toLowerCase()}`;
 const QUALITIES: readonly unknown[] = ['auto', 'low', 'medium', 'high'];
 
 type Bag = Record<string, unknown>;
@@ -59,5 +62,14 @@ export function cleanSettings(raw: Bag): Settings {
 
 export const loadProfile = (): Profile => cleanProfile(read(PROFILE_KEY));
 export const saveProfile = (profile: Profile): void => write(PROFILE_KEY, profile);
+export const loadGuest = (name: string): Profile => cleanProfile(read(guestKey(name)));
+export function saveGuest(name: string, profile: Profile): void {
+  write(guestKey(name), profile);
+  write(GUEST_KEY, { name });
+}
+export function lastGuest(): string {
+  const { name } = read(GUEST_KEY);
+  return typeof name === 'string' ? name : '';
+}
 export const loadSettings = (): Settings => cleanSettings(read(SETTINGS_KEY));
 export const saveSettings = (settings: Settings): void => write(SETTINGS_KEY, settings);

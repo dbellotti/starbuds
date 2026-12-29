@@ -1,3 +1,4 @@
+import { CLASS_IDS } from '@starbuds/shared';
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
 import type { ConnectionStatus, GameRenderer, GuestState, GameUi, InputAction, RenderFrame, Settings, UiActions } from '../contracts';
@@ -61,7 +62,7 @@ class Ui implements GameUi {
     installFont();
     this.root = h('div', 'ui');
     this.root.dataset.device = isPhone() ? 'touch' : 'kbm';
-    this.ctx = new Ctx(actions, renderer, (name) => this.open(name), () => this.back());
+    this.ctx = new Ctx(actions, renderer, (name, whose) => this.open(name, whose), () => this.back());
     this.title = createTitle(this.ctx);
     this.views = { title: this.title.el } as Record<View, HTMLElement>;
     this.shade.hidden = this.banner.hidden = true;
@@ -141,14 +142,16 @@ class Ui implements GameUi {
     this.draft.set(draft, playerId);
   }
 
-  setGuest(state: GuestState, id: number): void {
-    this.ctx.guest = state;
-    this.ctx.guestId = id;
-    if (this.ctx.room) this.lobby?.refresh();
-  }
-
-  get picking(): boolean {
-    return this.view === 'lobby' && this.stack.length === 0;
+  setGuest(state: GuestState, id: number, name?: string, profile?: Profile): void {
+    const { ctx } = this;
+    ctx.guest = state;
+    ctx.guestId = id;
+    if (name !== undefined) ctx.guestName = name;
+    if (profile) ctx.guestProfile = profile;
+    if (!id) this.draft?.clear();
+    if (!ctx.room) return;
+    this.lobby?.refresh();
+    this.refreshOverlay();
   }
 
   showError(message: string): void {
@@ -172,9 +175,12 @@ class Ui implements GameUi {
     return this.view !== 'playing' || this.stack.length > 0 || this.soloDraft;
   }
 
-  handleAction(action: InputAction): void {
+  handleAction(action: InputAction, guest = false): void {
+    if (guest && this.guestAction(action)) return;
     const now = performance.now();
-    if (now - this.lastKeyAt > 60) this.setDevice('pad', true);
+    // Prompts follow what the host holds; the second player has their own.
+    if (guest) this.root.dataset.keys = 'on';
+    else if (now - this.lastKeyAt > 60) this.setDevice('pad', true);
     else this.setDevice('kbm', true);
     const playing = this.view === 'playing';
 
@@ -194,7 +200,7 @@ class Ui implements GameUi {
     if (action === 'build') {
       if (!playing) return;
       if (this.top === 'build') this.back();
-      else if (this.stack.length === 0) this.open('build');
+      else if (this.stack.length === 0) this.open('build', guest ? this.ctx.guestId : this.ctx.localId);
       this.ctx.sound('click');
       return;
     }
@@ -223,6 +229,29 @@ class Ui implements GameUi {
 
   /* ---------- Internals ---------- */
 
+  /** What the second player's buttons do when they are not simply sharing the menu that is open. True if that is all. */
+  private guestAction(action: InputAction): boolean {
+    const { ctx } = this;
+    if (this.stack.length > 0) return false;
+    if (this.view === 'lobby') {
+      const mine = ctx.guestPlayer;
+      const turn = action === 'nav-right' ? 1 : action === 'nav-left' ? -1 : 0;
+      if (mine && turn) {
+        ctx.sound('click');
+        const at = CLASS_IDS.indexOf(mine.classId) + turn + CLASS_IDS.length;
+        ctx.actions.send({ type: 'pick-class', classId: CLASS_IDS[at % CLASS_IDS.length] }, mine.id);
+      } else if (mine && action === 'nav-up') {
+        ctx.sound('click');
+        this.open('silo', mine.id);
+      }
+      return true;
+    }
+    if (action === 'pause' || action === 'build') return false;
+    if (!this.soloDraft) return this.view !== 'summary';
+    this.draft.guest(action);
+    return true;
+  }
+
   /** Alone, nothing should bite you while you look elsewhere. */
   private away(): void {
     if (this.view === 'playing' && this.ctx.room?.solo && this.stack.length === 0 && !this.soloDraft) this.open('pause');
@@ -239,7 +268,7 @@ class Ui implements GameUi {
   private get scope(): HTMLElement {
     const top = this.top;
     if (top) return this.overlays.get(top)?.el ?? this.shade;
-    return this.soloDraft ? this.draft.solo : this.views[this.view ?? 'title'];
+    return this.soloDraft ? this.draft.scope : this.views[this.view ?? 'title'];
   }
 
   /** Everything past the title is built on first use, so the title appears sooner. */
@@ -248,7 +277,7 @@ class Ui implements GameUi {
     const { ctx } = this;
     this.lobby = createLobby(ctx);
     this.draft = createDraft(ctx, () => {
-      if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.solo);
+      if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.scope);
     });
     this.hud = createHud(ctx, this.draft.coop);
     this.hud.setTouch(this.root.dataset.device === 'touch');
@@ -266,12 +295,13 @@ class Ui implements GameUi {
     this.view = view;
     for (const [name, el] of Object.entries(this.views)) el.hidden = name !== view;
     this.root.dataset.view = view;
-    if (view !== 'playing') this.draft?.set(null);
+    if (view !== 'playing') this.draft?.clear();
     if (view === 'title') this.title.resize();
   }
 
-  private open(name: OverlayName): void {
+  private open(name: OverlayName, whose = this.ctx.localId): void {
     if (this.stack.some((o) => o.name === name)) return;
+    this.ctx.viewing = whose;
     let overlay = this.overlays.get(name);
     if (!overlay) {
       overlay = this.makers[name](this.ctx);

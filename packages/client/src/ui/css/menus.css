@@ -228,7 +228,13 @@
 .couch-box p { font-size: 0.95rem; }
 .couch-box.is-idle { padding: 0; }
 .couch-box.is-idle p, .couch-box.is-idle::before, .couch-box.is-idle::after { display: none; }
+.couch-box .field input { width: 100%; }
+.couch-box .silo-button { margin: 0; }
 .draft-turn { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; color: var(--gem); margin-bottom: 0.3rem; }
+.who-tabs { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; }
+.who-tabs[hidden] { display: none; }
+.who-tabs .btn:not(.is-on) { opacity: 0.5; }
+.who-tabs .btn-face { gap: 0.5rem; }
 
 /* Below the size where type stops shrinking, the class picker keeps what you choose with and drops the reading. */
 @media (max-width: 980px), (max-height: 560px) {

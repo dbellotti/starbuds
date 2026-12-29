@@ -19,7 +19,7 @@ let playerId = 0;
 // Both look at the same screen, so the guest only needs what is theirs alone.
 const guestLink: RoomLink = {
   send: (message) => {
-    if (message.type === 'welcome' || message.type === 'draft') scope.postMessage({ couch: message });
+    if (message.type === 'welcome' || message.type === 'draft' || message.type === 'profile') scope.postMessage({ couch: message });
   }
 };
 let guestId = 0;
