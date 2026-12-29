@@ -6,7 +6,7 @@ import { killEnemy } from './combat';
 import { queueDraft } from './drafts';
 import { HEART_RANGE } from './enemies/heart';
 import { findSpot, mindOf } from './enemies/kit';
-import { spawnEnemy } from './enemies/spawn';
+import { firstFarm, spawnEnemy } from './enemies/spawn';
 import { spawnElite, spawnGroup, spawnPoint } from './enemies/waves';
 import { spawnPickup } from './pickups';
 import { healPlayer } from './players';
@@ -188,9 +188,10 @@ function spawnWaves(w: World, scale: number): void {
   const { threat } = w.stage;
   const clock = w.mem.clock ?? 0;
   const gentle = clock < GENTLE_SECONDS && w.stage.index === 0;
-  const crowd = 1 + 1.25 * Math.max(0, w.players.length - 1);
+  const easy = firstFarm(w);
+  const crowd = 1 + (easy ? 0.8 : 1.25) * Math.max(0, w.players.length - 1);
   const surge = w.mem.surge ? 1.7 : 1;
-  const warm = w.stage.index === 0 ? Math.min(1, 0.5 + 0.5 * (clock - GENTLE_SECONDS) / (WARMUP_SECONDS - GENTLE_SECONDS)) : 1;
+  const warm = w.stage.index === 0 ? Math.min(1, 0.5 + 0.5 * (clock - GENTLE_SECONDS) / ((easy ? 1.5 : 1) * WARMUP_SECONDS - GENTLE_SECONDS)) : 1;
   const rate = gentle ? 0.9 : (2.4 + threat * 2.9) * pacing(clock) * surge * warm;
   w.mem.budget = Math.min(w.mem.budget + rate * crowd * scale * TICK_DT, 20 + threat * 11);
 

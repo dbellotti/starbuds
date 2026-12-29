@@ -24,7 +24,8 @@ export interface TitleScreen {
   resize(): void;
 }
 
-export function createTitle(ctx: Ctx): TitleScreen {
+/** `straightIn`: the next lobby should start its run at once. */
+export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
   const suggestion = NAMES[Math.floor(Math.random() * NAMES.length)];
   let joinCode: string | null = null;
   let entering = false;
@@ -54,7 +55,13 @@ export function createTitle(ctx: Ctx): TitleScreen {
   };
 
   const join = ctx.button('Join', () => ctx.actions.joinRoom(playerName(), joinCode ?? ''), 'primary big join-direct');
-  const solo = ctx.button('Play solo', () => ctx.actions.startSolo(playerName()), 'big solo');
+  /** First visit: a fight first, and choosing an animal once that means something. */
+  const now = ctx.button('Play now', () => {
+    straightIn();
+    ctx.actions.startSolo(playerName());
+  }, 'primary big now');
+  const soloLabel = h('span', '', '');
+  const solo = ctx.button(soloLabel, () => ctx.actions.startSolo(playerName()), 'big solo');
   const couch = ctx.button('Play together here', () => ctx.actions.startSolo(playerName(), true), 'big couch');
   const host = ctx.button('Host a room', () => ctx.actions.createRoom(playerName()), 'big');
   const openCode = ctx.button('Join with a code', () => setEntering(true), 'big');
@@ -77,14 +84,14 @@ export function createTitle(ctx: Ctx): TitleScreen {
     ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
   const busy = h('p', 'title-busy', 'Knocking on the barn door...');
-  const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, solo, couch, host, openCode, codeRow), small, busy);
+  const menu = h('div', 'title-menu', name.el, h('div', 'title-main', join, now, solo, couch, host, openCode, codeRow), small, busy);
   const el = h(
     'section', 'screen title', h('div', 'title-shade'),
     h('div', 'title-column', h('h1', 'logo', logo, bud), h('p', 'title-line', 'The meteor hit the farm. The animals have opinions now.'), loading, menu)
   );
   menu.hidden = busy.hidden = true;
 
-  name.submit = () => (joinCode ? join : solo).click();
+  name.submit = () => (joinCode ? join : now.hidden ? solo : now).click();
   code.submit = submitCode;
 
   function submitCode(): void {
@@ -106,8 +113,12 @@ export function createTitle(ctx: Ctx): TitleScreen {
     join.hidden = !joinCode || entering;
     solo.hidden = couch.hidden = host.hidden = openCode.hidden = entering;
     codeRow.hidden = !entering;
-    solo.classList.toggle('primary', !joinCode);
-    solo.toggleAttribute('data-first', !joinCode);
+    const fresh = !joinCode && ctx.profile.runs === 0;
+    now.hidden = !fresh || entering;
+    soloLabel.textContent = fresh ? 'Pick an animal' : 'Play solo';
+    now.toggleAttribute('data-first', fresh);
+    solo.classList.toggle('primary', !joinCode && !fresh);
+    solo.toggleAttribute('data-first', !joinCode && !fresh);
     join.toggleAttribute('data-first', !!joinCode);
   }
 
@@ -145,7 +156,7 @@ export function createTitle(ctx: Ctx): TitleScreen {
     setBusy(on) {
       busy.hidden = !on;
       menu.classList.toggle('is-busy', on);
-      for (const b of [join, solo, couch, host, openCode, go]) b.setAttribute('aria-disabled', String(on));
+      for (const b of [join, now, solo, couch, host, openCode, go]) b.setAttribute('aria-disabled', String(on));
     },
     resize() {
       const width = logo.clientWidth * (window.devicePixelRatio || 1);

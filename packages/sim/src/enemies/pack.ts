@@ -6,6 +6,7 @@ import {
   act, blinkTo, chase, dist, face, findSpot, halt, hurt, lead, lob, mayAttack, mindOf, orbit, puddle, push, ram,
   shoot, strike, telegraph, windup, type Target
 } from './kit';
+import { poisonFactor } from './spawn';
 
 /* ----- Crow: a nuisance alone, a problem in numbers. Swoops, pecks, flaps off. ----- */
 
@@ -96,7 +97,7 @@ export function stepSkunk(w: World, e: Enemy, t: Target): void {
     e.mem.trail = 0.8;
     let puddles = 0;
     for (const z of w.zones) if (z.kind === 'poison') puddles += 1;
-    if (puddles < MAX_PUDDLES) puddle(w, e, 'poison', e.x, e.y, 19 * e.scale, 3.4, e.damage * 0.45);
+    if (puddles < MAX_PUDDLES) puddle(w, e, 'poison', e.x, e.y, 19 * e.scale, 3.4, e.damage * poisonFactor(w));
   }
   if (e.action === 'windup') {
     halt(e);
@@ -105,7 +106,7 @@ export function stepSkunk(w: World, e: Enemy, t: Target): void {
     act(e, 'attack');
     const at = lead(w, t, 0.95);
     lob(w, e, 'glob', at.x, at.y, 0.95, 36, 1, () => {
-      puddle(w, e, 'poison', at.x, at.y, 32, 3, e.damage * 0.45);
+      puddle(w, e, 'poison', at.x, at.y, 32, 3, e.damage * poisonFactor(w));
     });
     return;
   }

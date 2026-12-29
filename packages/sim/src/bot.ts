@@ -20,9 +20,15 @@ export interface BotSkill {
   tempo: number;
   /** Take cards at random: how card strength is measured without the bot's own taste in the way. */
   randomDraft?: boolean;
+  /** 0..1 share of puddles, fires and other lasting ground it walks into without a thought. */
+  heedless?: number;
+  /** Heads for the shards this many times sooner than is wise. */
+  rush?: number;
 }
 
-export const BOT_SKILL: Record<'novice' | 'decent' | 'expert', BotSkill> = {
+export const BOT_SKILL: Record<'newcomer' | 'novice' | 'decent' | 'expert', BotSkill> = {
+  /** Fitted to the first real players: few of them left the farm, and most fell inside three minutes. */
+  newcomer: { reaction: 0.65, attention: 0.32, aimError: 0.34, tempo: 15, heedless: 0.7, rush: 1.7, randomDraft: true },
   novice: { reaction: 0.5, attention: 0.4, aimError: 0.24, tempo: 11 },
   decent: { reaction: 0.38, attention: 0.62, aimError: 0.14, tempo: 7 },
   expert: { reaction: 0.22, attention: 0.92, aimError: 0.05, tempo: 3 }
@@ -89,7 +95,7 @@ export function botInput(w: World, playerId: number, skill: BotSkill = BOT_SKILL
 
   const threats = noticed(w, p, skill);
   const foe = pickFoe(w, p);
-  const goal = pickGoal(w, p, foe);
+  const goal = pickGoal(w, p, foe, skill.rush);
   steer(w, p, m, input, goal, foe, threats, skill);
   aim(w, p, input, foe, skill);
   if (input.dash && p.dashHeld) input.dash = false;
@@ -157,7 +163,7 @@ interface Goal {
   urge: number;
 }
 
-function pickGoal(w: World, p: Player, foe: Enemy | null): Goal | null {
+function pickGoal(w: World, p: Player, foe: Enemy | null, rush = 1): Goal | null {
   const { stage } = w;
   for (const mate of w.players) {
     if (mate.status === 'downed' && mate.bleedout > 1) {
@@ -185,7 +191,7 @@ function pickGoal(w: World, p: Player, foe: Enemy | null): Goal | null {
   // Levels are worth having: farm between shards instead of rushing an underpowered build to the boss.
   const taken = stage.shards.reduce((n, s) => n + (s.done ? 1 : 0), 0);
   const elapsed = STAGE_SECONDS - stage.timer;
-  if (stage.phase === 'hunt' && elapsed < FARM_UNTIL[taken] && !stage.shards.some((s) => s.active)) {
+  if (stage.phase === 'hunt' && elapsed < FARM_UNTIL[taken] / rush && !stage.shards.some((s) => s.active)) {
     let mote = null;
     let near = 300;
     for (const item of w.pickups) {
@@ -248,6 +254,7 @@ function noticed(w: World, p: Player, skill: BotSkill): Zone[] {
     if (Math.abs(z.x - p.x) > reach || Math.abs(z.y - p.y) > reach) continue;
     if (z.t < skill.reaction && z.life > skill.reaction) continue;
     if (noise(z.id, p.id) > skill.attention && z.kind.startsWith('warn')) continue;
+    if (!z.kind.startsWith('warn') && noise(z.id, p.id + 77) < (skill.heedless ?? 0)) continue;
     out.push(z);
   }
   return out;

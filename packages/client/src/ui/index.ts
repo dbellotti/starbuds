@@ -63,7 +63,10 @@ class Ui implements GameUi {
     this.root = h('div', 'ui');
     this.root.dataset.device = isPhone() ? 'touch' : 'kbm';
     this.ctx = new Ctx(actions, renderer, (name, whose) => this.open(name, whose), () => this.back());
-    this.title = createTitle(this.ctx);
+    this.title = createTitle(this.ctx, () => {
+      this.build();
+      this.lobby.startWhenPossible();
+    });
     this.views = { title: this.title.el } as Record<View, HTMLElement>;
     this.shade.hidden = this.banner.hidden = true;
     this.banner.setAttribute('role', 'status');
@@ -94,6 +97,7 @@ class Ui implements GameUi {
   showTitle(joinCode: string | null): void {
     this.ctx.room = null;
     this.closeAll();
+    this.lobby?.startWhenPossible(false);
     this.title.setBusy(false);
     this.title.show(joinCode);
     this.switchTo('title');
