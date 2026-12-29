@@ -58,7 +58,7 @@
 .xp { position: absolute; left: 0; right: 0; bottom: 0; height: 0.36rem; background: rgb(15 11 25 / 0.75); --fill: var(--gem); }
 .xp i { position: absolute; inset: 0; transform-origin: left; }
 .build-strip { position: absolute; left: 1rem; bottom: 1.1rem; display: flex; flex-wrap: wrap-reverse; gap: 0.28rem; width: 18rem; }
-.tip { max-width: 38rem; padding: 0.55rem 1.2rem; text-align: center; background: linear-gradient(104deg, rgb(37 31 62 / 0.94) 0 52%, rgb(28 23 48 / 0.94) 52%); clip-path: polygon(0.6rem 0, 100% 0, 100% calc(100% - 0.6rem), calc(100% - 0.6rem) 100%, 0 100%, 0 0.6rem); animation: rise 0.2s ease-out; }
+.tip { max-width: 34rem; padding: 0.3rem 0.9rem; font-size: 0.95rem; text-align: center; background: rgb(28 23 48 / 0.55); text-shadow: 0 0 0.25rem var(--ink), 0 0.1rem 0 var(--ink); clip-path: polygon(0.4rem 0, 100% 0, 100% calc(100% - 0.4rem), calc(100% - 0.4rem) 100%, 0 100%, 0 0.4rem); animation: rise 0.2s ease-out; }
 
 /* Two at this computer: the middle stays clear, and each has a corner. */
 .couch-side { position: absolute; z-index: 1; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
