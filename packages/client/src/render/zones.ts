@@ -4,7 +4,7 @@ import { concern, reach } from './calm';
 import { Shape } from './decals';
 import { HOSTILE, HOSTILE_HOT, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
-import { lightning, rand, trickle, veil, type Brush } from './stage';
+import { lightning, rand, share, trickle, veil, type Brush } from './stage';
 
 const WHITE: Rgb = [1, 1, 1];
 const VOID: Rgb = [0.03, 0.01, 0.06];
@@ -17,11 +17,17 @@ const STINK: Rgb = rgb(0x8c3d6b);
 const BRUISE: Rgb = rgb(0xa32c62);
 
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'gravity', 'cracked']);
+const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
 
 export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, heroes: ReadonlyArray<{ x: number; y: number }>): void {
   // Friendly first, so a telegraph is never buried under our own fireworks.
-  veil(b, b.calm);
-  for (const z of zones) if (!z.hostile) drawZone(b, z, colorOf(z.owner));
+  for (const z of zones) {
+    if (z.hostile) continue;
+    // Shelter is an invitation, so a friend's is as clear as your own.
+    const k = SHELTERS.has(z.kind) ? 1 : share(b, z.owner);
+    veil(b, b.calm * k, b.calm * k, k);
+    drawZone(b, z, colorOf(z.owner));
+  }
   veil(b, 1);
   // What lingers goes under what is about to land.
   for (let pass = 0; pass < 2; pass += 1) {

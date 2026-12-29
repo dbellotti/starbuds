@@ -2,7 +2,7 @@ import {
   CLASS_IDS, MAX_NIGHT, MAX_PLAYERS, META_UPGRADES, SNAPSHOT_EVERY, xpForLevel
 } from '@starbuds/shared';
 import type {
-  ClassId, ClientMessage, Draft, GameEvent, Profile, RoomPlayer, RoomState, RunSummary, ServerMessage, Snapshot
+  ClassId, ClientMessage, CouchMessage, Draft, GameEvent, PlayerInput, Profile, RoomPlayer, RoomState, RunSummary, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
 import { InputQueue } from './inputQueue';
@@ -41,6 +41,8 @@ interface Seat {
   token: string;
   profile: Profile;
   link: RoomLink | null;
+  /** Set for a second player at somebody's computer: they come, go and get ready with that person. */
+  owner: Seat | null;
   lostAt: number;
   /** Gone long enough that somebody present should be host instead. */
   lapsed: boolean;
@@ -60,6 +62,8 @@ interface Seat {
 
 /** People on one keyboard and its controllers. */
 const COUCH_SEATS = 2;
+/** With `together` on, everybody has this screen number. Seat ids start at 1 and stay below it. */
+const ONE_SCREEN = 99;
 const RECLAIM_MS = 60_000;
 /** Sending the invite from a phone puts the browser to sleep. The room has to outlast a chat about it. */
 const FOUNDER_RECLAIM_MS = 10 * 60_000;
@@ -68,6 +72,8 @@ const LOST_SHIELD_MS = 10_000;
 /** Let the last blow, or the last stand, play out before the summary. */
 const OUTCOME_TICKS = 75;
 const MAX_PENDING_EVENTS = 1500;
+/** What a second player may ask for themselves. */
+const GUEST_MAY = new Set<ClientMessage['type']>(['pick-class', 'draft-pick', 'draft-reroll', 'ping-world', 'buy-meta']);
 
 /**
  * Lobby, run and summary for one group of friends, or for one solo player. Used unchanged by the server and by
@@ -83,6 +89,7 @@ export class Room {
   private founder: string | null = null;
   private opened = false;
   private night = 1;
+  private together = false;
   private outcomeTicks = 0;
 
   constructor(private readonly options: RoomOptions) {
@@ -107,7 +114,7 @@ export class Room {
   }
 
   join(link: RoomLink, hello: Hello): JoinResult {
-    const known = hello.token ? this.seats.find((s) => s.token === hello.token) : undefined;
+    const known = hello.token ? this.seats.find((s) => s.token === hello.token && !s.owner) : undefined;
     const founding = !this.opened || (this.founder !== null && hello.token === this.founder);
     this.opened = true;
     let seat = known;
@@ -118,14 +125,11 @@ export class Room {
       this.seats.push(seat);
     }
     const old = seat.link;
-    seat.link = link;
-    seat.lapsed = false;
+    this.attach(seat, link);
     if (old && old !== link) old.replaced?.();
-    if (!seat.inRun) seat.ready = false;
-    seat.input.reset();
-    seat.levelVersion = 0;
-    seat.draft = null;
-    seat.events = [];
+    // Whoever sat next to them comes back with them.
+    const guests = this.guestsOf(seat);
+    for (const guest of guests) this.attachGuest(guest, link);
     if (founding) {
       this.founder = seat.token;
       this.setHost(seat);
@@ -133,8 +137,76 @@ export class Room {
     this.toSeat(seat, {
       type: 'welcome', playerId: seat.id, token: seat.token, room: this.stateFor(seat), profile: seat.profile
     });
+    for (const guest of guests) this.welcomeGuest(guest);
     this.broadcast(seat);
     return { ok: true, playerId: seat.id };
+  }
+
+  private attach(seat: Seat, link: RoomLink): void {
+    seat.link = link;
+    seat.lapsed = false;
+    if (!seat.inRun) seat.ready = false;
+    seat.input.reset();
+    seat.levelVersion = 0;
+    seat.draft = null;
+    seat.events = [];
+  }
+
+  private attachGuest(guest: Seat, link: RoomLink): void {
+    this.attach(guest, {
+      send: (message) => {
+        if (forCouch(message)) link.send({ type: 'couch', message });
+      }
+    });
+  }
+
+  private welcomeGuest(guest: Seat): void {
+    this.toSeat(guest, {
+      type: 'welcome', playerId: guest.id, token: '', room: this.stateFor(guest), profile: guest.profile
+    });
+  }
+
+  private guestsOf(seat: Seat): Seat[] {
+    return this.seats.filter((s) => s.owner === seat);
+  }
+
+  /** Everyone whose surroundings a player's screen has to show, themselves first. */
+  screenOf(playerId: number): number[] {
+    const seat = this.seat(playerId);
+    if (!seat) return [playerId];
+    const others = this.together ? this.seats.filter((s) => s !== seat) : this.guestsOf(seat);
+    return [seat.id, ...others.map((s) => s.id)];
+  }
+
+  /** A message from the second player at somebody's computer. */
+  private receiveCouch(owner: Seat, message: Extract<ClientMessage, { type: 'couch' }>['message'], now: number): void {
+    const [guest] = this.guestsOf(owner);
+    if (message === null) {
+      if (!guest) return;
+      this.dropSeat(guest);
+      this.broadcast();
+    } else if (message.type === 'hello') {
+      if (guest || owner.inRun || !owner.link) return;
+      if (this.seats.length >= this.capacity) this.evictLost();
+      if (this.seats.length >= this.capacity) {
+        this.toSeat(owner, { type: 'couch', message: { type: 'error', code: 'full', message: 'That room is full.' } });
+        return;
+      }
+      const seat = this.createSeat(message);
+      seat.owner = owner;
+      this.seats.push(seat);
+      this.attachGuest(seat, owner.link);
+      this.welcomeGuest(seat);
+      this.broadcast();
+    } else if (guest) {
+      if (message.type === 'input') this.takeInput(guest, message.input, now);
+      // Starting, leaving and the night are up to the person whose computer it is.
+      else if (GUEST_MAY.has(message.type) && guest.commandLimit.take(now)) this.handle(guest, message, now);
+    }
+  }
+
+  private takeInput(seat: Seat, input: PlayerInput, now: number): void {
+    if (seat.inRun && seat.inputLimit.take(now)) seat.input.push(input);
   }
 
   /** The socket closed. `left`: on purpose, so the seat is given up at once. */
@@ -142,9 +214,11 @@ export class Room {
     const seat = this.seat(playerId);
     // A reconnect may already have replaced this link.
     if (!seat || seat.link !== link) return;
-    seat.link = null;
-    seat.lostAt = now;
-    seat.input.reset();
+    for (const s of [seat, ...this.guestsOf(seat)]) {
+      s.link = null;
+      s.lostAt = now;
+      s.input.reset();
+    }
     if (left) {
       if (seat.token === this.founder) this.founder = null;
       this.dropSeat(seat);
@@ -157,7 +231,7 @@ export class Room {
   sweep(now: number): void {
     const before = this.hostId;
     for (const s of this.seats) if (!s.link && now - s.lostAt > RECLAIM_MS) s.lapsed = true;
-    const gone = this.seats.filter((s) => s.lapsed && (s.inRun || s.token !== this.founder || now - s.lostAt > FOUNDER_RECLAIM_MS));
+    const gone = this.seats.filter((s) => !s.owner && s.lapsed && (s.inRun || s.token !== this.founder || now - s.lostAt > FOUNDER_RECLAIM_MS));
     for (const seat of gone) this.dropSeat(seat);
     this.migrateHost();
     if (gone.length > 0 || this.hostId !== before) this.broadcast();
@@ -173,7 +247,11 @@ export class Room {
     const message = parseClientMessage(raw);
     if (!message) return;
     if (message.type === 'input') {
-      if (seat.inRun && seat.inputLimit.take(now)) seat.input.push(message.input);
+      this.takeInput(seat, message.input, now);
+      return;
+    }
+    if (message.type === 'couch') {
+      if (message.message?.type === 'input' || seat.commandLimit.take(now)) this.receiveCouch(seat, message.message, now);
       return;
     }
     if (!seat.commandLimit.take(now)) return;
@@ -195,16 +273,20 @@ export class Room {
         if (seat.inRun) return;
         seat.ready = message.ready;
         if (message.ready) seat.summary = null;
-        if (world && message.ready) this.dropIn(seat);
+        if (world && message.ready) this.dropInAll(seat);
         break;
       case 'set-night':
         if (!isHost || world) return;
         this.night = Math.min(message.night, seat.profile.nightUnlocked);
         break;
+      case 'set-together':
+        if (!isHost || world || this.solo) return;
+        this.together = message.together;
+        break;
       case 'start':
         if (world) {
           if (seat.inRun) return;
-          this.dropIn(seat);
+          this.dropInAll(seat);
           break;
         }
         if (!isHost) return;
@@ -228,17 +310,18 @@ export class Room {
         return;
       case 'back-to-lobby':
         if (!seat.summary) return;
-        seat.summary = null;
+        for (const s of [seat, ...this.guestsOf(seat)]) s.summary = null;
         break;
       case 'abandon':
         if (!world || !seat.inRun) return;
         if (isHost) this.finish(world);
-        else this.leaveRun(seat, world);
+        else for (const s of [...this.guestsOf(seat), seat]) if (s.inRun) this.leaveRun(s, world);
         break;
       case 'pause':
         if (world && this.solo) world.userPaused = message.paused;
         return;
       case 'hello':
+      case 'couch':
         return;
     }
     this.broadcast();
@@ -253,14 +336,12 @@ export class Room {
     for (const seat of this.seats) {
       if (!seat.inRun) continue;
       world.setInput(seat.id, seat.input.next());
-      if (!seat.link && now - seat.lostAt < LOST_SHIELD_MS) {
-        const player = world.player(seat.id);
-        if (player) player.iframes = Math.max(player.iframes, 0.1);
-      }
+      const body = world.player(seat.id);
+      if (body) body.away = !seat.link;
+      if (body && !seat.link && now - seat.lostAt < LOST_SHIELD_MS) body.iframes = Math.max(body.iframes, 0.1);
       // The rift waits for everybody standing. Someone whose line is dead is carried in, or the others would sit there for a minute.
       if (!seat.link && world.stage.rift) {
-        const player = world.player(seat.id);
-        if (player) Object.assign(player, { x: world.stage.rift.x, y: world.stage.rift.y });
+        if (body) Object.assign(body, { x: world.stage.rift.x, y: world.stage.rift.y });
       }
     }
     world.step();
@@ -270,10 +351,11 @@ export class Room {
     for (const e of events) if (e.type === 'card-taken') builds = true;
     for (const seat of this.seats) {
       if (!seat.link || !seat.inRun) continue;
+      this.syncDraft(seat);
+      if (seat.owner) continue;
       for (const e of events) seat.events.push(e);
       // Only a badly stalled client gets here; what it loses is old sparks.
       if (seat.events.length > MAX_PENDING_EVENTS) seat.events = shed(seat.events);
-      this.syncDraft(seat);
     }
     if (builds) this.broadcast();
     if (this.solo || world.tick % SNAPSHOT_EVERY === 0) this.sendSnapshots(world);
@@ -290,7 +372,7 @@ export class Room {
   private sendSnapshots(world: World): void {
     let shared: Snapshot | null = null;
     for (const seat of this.seats) {
-      if (!seat.link || !seat.inRun) continue;
+      if (!seat.link || !seat.inRun || seat.owner) continue;
       if (seat.link.ready && !seat.link.ready()) continue;
       if (seat.levelVersion !== world.levelVersion) {
         seat.levelVersion = world.levelVersion;
@@ -321,8 +403,8 @@ export class Room {
 
   private start(host: Seat): boolean {
     const crew = this.seats.filter((s) => s.link);
-    // Whoever shares the screen can see the button being pressed.
-    const waiting = this.solo ? undefined : crew.find((s) => s !== host && !s.ready);
+    // Whoever shares a screen can see the button being pressed there.
+    const waiting = crew.find((s) => s !== host && !s.owner && !s.ready);
     if (waiting) {
       this.toSeat(host, { type: 'error', code: 'invalid', message: `Waiting for ${waiting.name} to be ready.` });
       return false;
@@ -330,11 +412,20 @@ export class Room {
     this.night = Math.min(this.night, host.profile.nightUnlocked);
     this.world = new World({
       seed: this.options.makeSeed(), night: this.night, solo: this.solo,
-      players: crew.map((s) => ({ id: s.id, name: s.name, classId: s.classId, ranks: { ...s.profile.ranks }, couch: this.solo && crew.length > 1 }))
+      players: crew.map((s) => ({ id: s.id, name: s.name, classId: s.classId, ranks: { ...s.profile.ranks }, screen: this.screenNumber(s) }))
     });
     this.outcomeTicks = 0;
     for (const seat of crew) this.enterRun(seat);
     return true;
+  }
+
+  /** Everyone counts as sharing with their guests; for somebody on their own that ties them to nobody. */
+  private screenNumber(seat: Seat): number {
+    return this.together ? ONE_SCREEN : (seat.owner ?? seat).id;
+  }
+
+  private dropInAll(seat: Seat): void {
+    for (const s of [seat, ...this.guestsOf(seat)]) this.dropIn(s);
   }
 
   private enterRun(seat: Seat): void {
@@ -352,7 +443,7 @@ export class Room {
     if (!world || world.outcome || seat.inRun) return;
     const mates = [...world.players];
     const player = world.addPlayer({
-      id: seat.id, name: seat.name, classId: seat.classId, ranks: { ...seat.profile.ranks }
+      id: seat.id, name: seat.name, classId: seat.classId, ranks: { ...seat.profile.ranks }, screen: this.screenNumber(seat)
     });
     const mate = mates.find((p) => p.status === 'alive') ?? mates[0];
     if (mate) {
@@ -434,7 +525,7 @@ export class Room {
     const taken = new Set(this.seats.map((s) => s.classId));
     return {
       id, name: cleanName(hello.name), classId: CLASS_IDS.find((c) => !taken.has(c)) ?? CLASS_IDS[0], ready: false,
-      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, lostAt: 0, lapsed: false,
+      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, owner: null, lostAt: 0, lapsed: false,
       input: new InputQueue(), inRun: false, summary: null, events: [], levelVersion: 0, draft: null,
       inputLimit: new RateLimit(90, 120), commandLimit: new RateLimit(15, 40), pingLimit: new RateLimit(2, 4)
     };
@@ -442,11 +533,12 @@ export class Room {
 
   /** In the lobby a seat held for someone who dropped gives way to someone who is here. Never mid-run. */
   private evictLost(): void {
-    const lost = this.seats.filter((s) => !s.link && !s.inRun && (s.lapsed || s.token !== this.founder)).sort((a, b) => a.lostAt - b.lostAt)[0];
+    const lost = this.seats.filter((s) => !s.owner && !s.link && !s.inRun && (s.lapsed || s.token !== this.founder)).sort((a, b) => a.lostAt - b.lostAt)[0];
     if (lost) this.dropSeat(lost);
   }
 
   private dropSeat(seat: Seat): void {
+    for (const guest of this.guestsOf(seat)) this.dropSeat(guest);
     this.seats = this.seats.filter((s) => s !== seat);
     if (!seat.inRun || !this.world) return;
     this.world.removePlayer(seat.id);
@@ -461,7 +553,7 @@ export class Room {
   /** A host who drops out of the lobby for a moment is still the host. Mid-run somebody present has to be. */
   private migrateHost(): void {
     if (this.seats.some((s) => s.id === this.hostId && (s.link || (!this.world && !s.lapsed)))) return;
-    const next = this.seats.find((s) => s.link && s.inRun) ?? this.seats.find((s) => s.link);
+    const next = this.seats.find((s) => s.link && s.inRun && !s.owner) ?? this.seats.find((s) => s.link && !s.owner);
     if (next) this.setHost(next);
   }
 
@@ -477,17 +569,18 @@ export class Room {
       phase: viewer.inRun ? 'playing' : viewer.summary ? 'summary' : 'lobby',
       solo: this.solo,
       night: this.night,
+      together: this.together,
       summary: viewer.summary,
       players: this.seats.map((s): RoomPlayer => ({
-        id: s.id, name: s.name, classId: s.classId, ready: s.ready || s.inRun, connected: s.link !== null,
-        isHost: s.id === this.hostId, build: [...(this.world?.player(s.id)?.buildOrder ?? [])]
+        id: s.id, name: s.name, classId: s.classId, ready: (s.owner ?? s).ready || s.inRun, connected: s.link !== null,
+        isHost: s.id === this.hostId, couch: s.owner?.id ?? 0, build: [...(this.world?.player(s.id)?.buildOrder ?? [])]
       }))
     };
   }
 
   private broadcast(except?: Seat): void {
     for (const seat of this.seats) {
-      if (seat.link && seat !== except) this.toSeat(seat, { type: 'room', room: this.stateFor(seat) });
+      if (seat.link && !seat.owner && seat !== except) this.toSeat(seat, { type: 'room', room: this.stateFor(seat) });
     }
   }
 
@@ -495,6 +588,9 @@ export class Room {
     seat.link?.send(message);
   }
 }
+
+const forCouch = (message: ServerMessage): message is CouchMessage =>
+  message.type === 'welcome' || message.type === 'draft' || message.type === 'profile' || message.type === 'error';
 
 /** Drops the oldest cosmetic half and keeps everything that changes what the player knows. */
 function shed(events: GameEvent[]): GameEvent[] {

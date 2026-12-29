@@ -247,8 +247,8 @@ class Ui implements GameUi {
       return true;
     }
     if (action === 'pause' || action === 'build') return false;
-    if (!this.soloDraft) return this.view !== 'summary';
-    this.draft.guest(action);
+    if (this.view === 'summary') return false;
+    if (this.draft.open) this.draft.guest(action);
     return true;
   }
 
@@ -279,7 +279,7 @@ class Ui implements GameUi {
     this.draft = createDraft(ctx, () => {
       if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.scope);
     });
-    this.hud = createHud(ctx, this.draft.coop);
+    this.hud = createHud(ctx, this.draft.coop, this.draft.guestCoop);
     this.hud.setTouch(this.root.dataset.device === 'touch');
     this.summary = createSummary(ctx, () => {
       this.lobby.startWhenPossible();

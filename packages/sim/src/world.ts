@@ -19,8 +19,8 @@ export interface PlayerSetup {
   name: string;
   classId: ClassId;
   ranks: Record<string, number>;
-  /** Shares a screen with everyone else who does, so they cannot wander apart. */
-  couch?: boolean;
+  /** People with the same number here share a screen, so they cannot wander apart. 0: a screen of their own. */
+  screen?: number;
 }
 
 export interface WorldOptions {

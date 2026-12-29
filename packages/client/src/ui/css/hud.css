@@ -58,15 +58,20 @@
 .xp { position: absolute; left: 0; right: 0; bottom: 0; height: 0.36rem; background: rgb(15 11 25 / 0.75); --fill: var(--gem); }
 .xp i { position: absolute; inset: 0; transform-origin: left; }
 .build-strip { position: absolute; left: 1rem; bottom: 1.1rem; display: flex; flex-wrap: wrap-reverse; gap: 0.28rem; width: 18rem; }
-.tip { max-width: 38rem; padding: 0.55rem 1.2rem; text-align: center; background: linear-gradient(104deg, rgb(37 31 62 / 0.94) 0 52%, rgb(28 23 48 / 0.94) 52%); clip-path: polygon(0.6rem 0, 100% 0, 100% calc(100% - 0.6rem), calc(100% - 0.6rem) 100%, 0 100%, 0 0.6rem); animation: rise 0.2s ease-out; }
+.tip { max-width: 34rem; padding: 0.3rem 0.9rem; font-size: 0.95rem; text-align: center; background: rgb(28 23 48 / 0.55); text-shadow: 0 0 0.25rem var(--ink), 0 0.1rem 0 var(--ink); clip-path: polygon(0.4rem 0, 100% 0, 100% calc(100% - 0.4rem), calc(100% - 0.4rem) 100%, 0 100%, 0 0.4rem); animation: rise 0.2s ease-out; }
 
 /* Two at this computer: the middle stays clear, and each has a corner. */
-.couch-side { position: absolute; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
+.couch-side { position: absolute; z-index: 1; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
 .couch-side.is-right { left: auto; right: 1.2rem; justify-items: end; }
 .couch-side:empty { display: none; }
 .is-couch .hud-bottom { bottom: 6.6rem; }
 .is-couch .hud-bottom .tip { max-width: 26rem; }
 .couch-side .build-strip { position: static; width: 25rem; }
+.couch-side .draft-coop, .couch-side .draft-coop .cards { flex-direction: column; gap: 0.45rem; }
+.couch-side .draft-coop { align-items: flex-start; }
+.couch-side.is-right .draft-coop { align-items: flex-end; }
+.couch-side .draft-coop:not([hidden]) ~ .tip { display: none; }
+.couch-side .draft-coop .reroll .btn-face { flex-direction: row; padding: 0.45rem 0.8rem; }
 .couch-side .tip { max-width: 20rem; }
 .couch-side.is-right .build-strip { justify-content: flex-end; }
 .vitals[data-mode='downed'] .health { --fill: #e08a3c; }
@@ -82,10 +87,9 @@
 .mate .trough { height: 0.55rem; --fill: var(--health); clip-path: none; }
 .mate .state { font: 400 0.85rem/1.3 var(--display); }
 .mate .state:empty { display: none; }
-.mate[data-mode='downed'] { --fill: var(--hostile); }
-.mate[data-mode='downed'] .state { color: #ff8db7; }
+.mate[data-mode='downed'] .state { color: #ffb36b; }
 .mate[data-mode='downed'] .art { filter: grayscale(0.8); }
-.mate[data-mode='downed'] .trough { --fill: var(--hostile); }
+.mate[data-mode='downed'] .trough { --fill: #e08a3c; }
 .mate[data-mode='reviving'] .trough { --fill: var(--good); }
 .mate[data-mode='reviving'] .state { color: var(--good); }
 .mate[data-mode='dead'], .mate[data-mode='gone'] { opacity: 0.5; }

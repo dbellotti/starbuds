@@ -41,7 +41,7 @@ export interface Hud {
   setTouch(on: boolean): void;
 }
 
-export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
+export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLElement): Hud {
   let cardLeft = 0;
 
   /* Top centre: clock and shards, or the boss */
@@ -165,14 +165,14 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
     el.classList.toggle('is-couch', device !== null);
     if (device) {
       guest = { device, vitals: createVitals(ctx, device), strip: h('div', 'build-strip'), build: '' };
-      left.replaceChildren(strip, vitals);
+      left.replaceChildren(draftRow, strip, vitals);
       const hint = h('div', 'tip', ...withKeys(GUEST_HINT[device], device));
       showHint = bindShow(hint);
-      right.replaceChildren(hint, guest.strip, guest.vitals.el);
+      right.replaceChildren(guestDraftRow, hint, guest.strip, guest.vitals.el);
     } else {
       guest = null;
       right.replaceChildren();
-      bottom.append(vitals);
+      bottom.append(draftRow, vitals);
       el.append(strip);
     }
   }
@@ -194,7 +194,13 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
     const lvl = h('span', 'dim', '');
     const box = h('div', 'mate', ctx.portrait(p.classId, 2.7), h('div', '', h('div', 'mate-row', h('strong', 'who', p.name), lvl), h('div', 'trough', fill, shield), status));
     box.dataset.gem = p.classId;
-    const setFill = bindFill(fill, 'X', 100);
+    const setBar = bindFill(fill, 'X', 100);
+    // Small screens show the same as a ring around the portrait.
+    const setRing = bind((v: string) => box.style.setProperty('--hp', v));
+    const setFill = (k: number): void => {
+      setBar(k);
+      setRing(k.toFixed(2));
+    };
     const setShieldFill = bindFill(shield, 'X', 50);
     const setStatus = bindText(status);
     const setLvl = bindText(lvl);
@@ -210,7 +216,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
         setLvl(String(s.level));
         if (s.status === 'alive') {
           const connected = names.get(p.id)?.connected !== false;
-          setMode(connected ? 'alive' : 'gone');
+          setMode(!connected ? 'gone' : s.hp < s.maxHp * LOW_HEALTH ? 'low' : 'alive');
           setStatus(connected ? '' : 'Lost signal');
           setFill(s.hp / s.maxHp);
           setShieldFill(s.shield / s.maxHp);
@@ -337,7 +343,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       if (me.secondaryCd > 0) tipState.usedSecondary = true;
 
       // Two on one screen: "you" means nobody, and the corners say who is down.
-      showFallen(!mate && me.status !== 'alive');
+      showFallen(mate ? me.status === 'dead' && mate.status === 'dead' : me.status !== 'alive');
       if (me.status === 'downed') {
         setFallenMode(me.revive > 0 ? 'reviving' : 'downed');
         setWatching('');
@@ -356,10 +362,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
       }
 
       // Arrows start from the middle of the screen, which is a friend once you are dead.
-      const couch = s.players.filter((p) => (p.id === frame.localId || p.id === frame.guestId) && p.status !== 'dead');
-      const shares = couch.length > 1;
-      const eye = shares ? { id: frame.localId, ...couchCentre(couch) } : watched(s.players, frame.localId, frame.guestId) ?? me;
-      arrows.update(s, eye, classOf, shares ? couchSpan(couch, window.innerWidth / window.innerHeight) : VIEW_HEIGHT);
+      const crew = s.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
+      const shares = crew.length > 1;
+      const eye = shares ? { id: frame.localId, ...couchCentre(crew) } : watched(s.players, frame.localId, frame.guestId) ?? me;
+      arrows.update(s, eye, classOf, shares ? couchSpan(crew, window.innerWidth / window.innerHeight) : VIEW_HEIGHT);
 
       if (now > calloutUntil) {
         const next = calloutQueue.shift();
@@ -433,8 +439,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement): Hud {
         pad.append(secondary, ult);
         el.append(draftRow);
       } else {
-        bottom.append(draftRow);
-        if (!guest) bottom.append(vitals);
+        if (guest) left.prepend(draftRow);
+        else bottom.append(draftRow, vitals);
         vitals.prepend(secondary);
         vitals.append(ult);
       }

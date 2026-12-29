@@ -15,7 +15,7 @@ const profile = { ...emptyProfile(), ranks: { grain: 2, spite: 1 } };
 const draft: Draft = { id: 9, kind: 'mutation', rerolls: 1, cards: ['twitch', 'moss-coat', 'third-eye'].map((id) => ({ id, kind: 'mutation', rarity: 'common' })) };
 const player = (id: number, name: string): object => ({ id, name, classId: id === 1 ? 'hen' : 'bat', ready: true, connected: true, isHost: id === 1, build: ['hen.storm.1'] });
 const room = (phase: RoomState['phase'], over: object = {}): RoomState => ({
-  code: 'MOTH', phase, solo: false, night: 2, players: [player(1, 'Secret Sam'), player(2, 'Hidden Hal')], summary: null, ...over
+  code: 'MOTH', phase, solo: false, together: false, night: 2, players: [player(1, 'Secret Sam'), player(2, 'Hidden Hal')], summary: null, ...over
 }) as unknown as RoomState;
 const summary = (over: object = {}): object => ({
   summary: {
@@ -43,7 +43,7 @@ test('a run is one start and one end, with where, how and how smoothly', () => {
   const { event: _, run_id: id, ...end } = sent[3];
   assert.ok(sent.every((s) => s.run_id === id));
   assert.deepEqual(end, {
-    phone: true, hero: 'hen', mode: 'co-op', players: 2, host: true, night: 2, run_this_visit: 1, result: 'died', stage: 2, level: 7,
+    phone: true, hero: 'hen', mode: 'co-op', together: false, players: 2, host: true, night: 2, run_this_visit: 1, result: 'died', stage: 2, level: 7,
     seconds: 3, fps: 36, slow_frames_percent: 33, killed_by: 'crow', kills: 31, silo: 3, phase: 'hunt',
     build: ['hen.storm.1', 'twitch'], damage: 900, damage_taken: 88, revives: 0
   });

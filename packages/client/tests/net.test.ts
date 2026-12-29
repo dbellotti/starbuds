@@ -202,27 +202,27 @@ const none = (): void => {};
 
 test('timeline: smooth between snapshots, blinks do not slide, angles take the short way', () => {
   const t = new Timeline();
-  t.push({ ...blank(10), enemies: [fox(1, 0), fox(2, 0)] }, 1, () => false);
-  t.push({ ...blank(12), enemies: [{ ...fox(1, 6), aim: -3 }, fox(2, 300)] }, 1, () => false);
-  const mid = t.build(at(11), 1, none);
+  t.push({ ...blank(10), enemies: [fox(1, 0), fox(2, 0)] }, [1], () => false);
+  t.push({ ...blank(12), enemies: [{ ...fox(1, 6), aim: -3 }, fox(2, 300)] }, [1], () => false);
+  const mid = t.build(at(11), [1], none);
   assert.ok(mid);
   assert.equal(mid.enemies[0].x, 3);
   assert.ok(Math.abs(Math.abs(mid.enemies[0].aim) - Math.PI) < 0.01);
   assert.equal(mid.enemies[1].x, 0);
-  assert.equal(t.build(at(12), 1, none)?.enemies[1].x, 300);
+  assert.equal(t.build(at(12), [1], none)?.enemies[1].x, 300);
 });
 
 test('timeline: own hits are immediate, the world waits, and a foe I killed is gone at once', () => {
   const t = new Timeline();
-  t.push({ ...blank(10), enemies: [fox(5, 0), fox(6, 0)] }, 1, () => false);
+  t.push({ ...blank(10), enemies: [fox(5, 0), fox(6, 0)] }, [1], () => false);
   const events: GameEvent[] = [
     { type: 'hit', target: 5, x: 1, y: 0, amount: 9, crit: false, source: 1 },
     { type: 'kill', kind: 'fox', x: 1, y: 0, elite: false, awakened: false, source: 1 },
     { type: 'kill', kind: 'fox', x: 2, y: 0, elite: false, awakened: false, source: 2 }
   ];
-  t.push({ ...blank(12), events }, 1, () => false);
+  t.push({ ...blank(12), events }, [1], () => false);
   assert.equal(t.takeEvents(10).length, 2);
-  assert.deepEqual(t.build(at(10.5), 1, none)?.enemies.map((e) => e.id), [6]);
+  assert.deepEqual(t.build(at(10.5), [1], none)?.enemies.map((e) => e.id), [6]);
   assert.equal(t.takeEvents(11.9).length, 0);
   assert.equal(t.takeEvents(12).length, 1);
 });
@@ -234,8 +234,8 @@ test('timeline: hostile shots end up where they will hit, own shots live in the 
   });
   let last: Snapshot | null = null;
   for (let tick = 10; tick <= 40; tick += 2) {
-    t.push({ ...blank(tick), projectiles: [shot(1, true, tick), shot(2, false, tick)] }, 1, () => false);
-    last = t.build({ render: tick - 3, present: tick, impact: tick + 3 }, 1, none);
+    t.push({ ...blank(tick), projectiles: [shot(1, true, tick), shot(2, false, tick)] }, [1], () => false);
+    last = t.build({ render: tick - 3, present: tick, impact: tick + 3 }, [1], none);
   }
   assert.ok(last);
   assert.ok(Math.abs((last.projectiles.find((p) => p.id === 1)?.x ?? 0) - 430) < 1);
@@ -243,7 +243,7 @@ test('timeline: hostile shots end up where they will hit, own shots live in the 
 });
 
 test('couch: the edge of a shared screen is predicted, so player 1 does not shake against it', () => {
-  const setup = (id: number, classId: ClassId) => ({ id, name: 'x', classId, ranks: {}, couch: true });
+  const setup = (id: number, classId: ClassId) => ({ id, name: 'x', classId, ranks: {}, screen: 1 });
   const world = new World({ seed: 7, night: 1, solo: true, players: [setup(1, 'bat'), setup(2, 'hen')] });
   const predictor = new Predictor('bat');
   let held = 0;
@@ -257,7 +257,7 @@ test('couch: the edge of a shared screen is predicted, so player 1 does not shak
     world.setInput(1, input);
     world.step();
     const [me, mate] = structuredClone(world.snapshot([]).players);
-    predictor.mate = mate;
+    predictor.mates = [mate];
     predictor.correct(world.level, { ...me, ack: seq }, world.paused);
     if (Math.abs(me.x - mate.x) > TETHER_X - 1) held += 1;
     const shown = { ...me };
@@ -267,4 +267,86 @@ test('couch: the edge of a shared screen is predicted, so player 1 does not shak
   }
   assert.ok(held > 200, `only held for ${held} ticks`);
   assert.ok(predictor.error.worst < 3.5, String(predictor.error.worst));
+});
+
+/** One browser with two players and, if asked, a friend on another computer, over a real Room and a slow wire. */
+function couchOnline(together: boolean, delay: number, ticks: number) {
+  const room = new Room({ code: 'TEST', solo: false, makeSeed: () => 7, makeToken: () => String(Math.random()) });
+  const down: Array<{ at: number; m: ServerMessage }> = [];
+  let now = 0;
+  const hello = (name: string) => ({ type: 'hello' as const, protocol: 0, name, room: null, profile: emptyProfile(), token: null });
+  const quiet = { send: () => {} };
+  const join = (link: Parameters<Room['join']>[0], name: string): number => {
+    const r = room.join(link, hello(name));
+    assert.ok(r.ok);
+    return r.playerId;
+  };
+  const me = join({ send: (m) => down.push({ at: now + delay, m: structuredClone(m) }) }, 'A');
+  room.receive(me, { type: 'couch', message: hello('B') }, 0);
+  const guest = room.screenOf(me)[1];
+  const friend = join(quiet, 'C');
+  room.receive(me, { type: 'set-together', together }, 0);
+  room.receive(friend, { type: 'ready', ready: true }, 0);
+  room.receive(me, { type: 'start' }, 0);
+  const { world } = room;
+  assert.ok(world);
+  const ids = [me, guest];
+  const predictors = ids.map((id) => new Predictor(world.player(id)?.classId));
+  const up: Array<{ at: number; raw: unknown }> = [];
+  let level: LevelData | null = null;
+  let newest: Snapshot | null = null;
+  let jerk = 0;
+  let edge = 0;
+  const last: Array<{ x: number; y: number } | null> = [null, null];
+  for (now = 1; now < ticks; now += 1) {
+    for (const p of world.players) p.hp = p.stats.maxHp;
+    while (up.length > 0 && up[0].at <= now) room.receive(me, up.shift()?.raw, now * 16.7);
+    const out = Math.floor(now / 200) % 2 ? 1 : -1;
+    room.receive(friend, { type: 'input', input: { ...emptyInput(), seq: now, mx: together ? out : 0.4 * out } }, now * 16.7);
+    room.tick(now * 16.7);
+    while (down.length > 0 && down[0].at <= now) {
+      const m = down.shift()?.m;
+      if (m?.type === 'level') level = m.level;
+      if (m?.type !== 'snapshot' || !level) continue;
+      newest = m.snapshot;
+      for (let i = 0; i < 2; i += 1) {
+        const snap = newest.players.find((p) => p.id === ids[i]);
+        if (snap) predictors[i].correct(level, snap, false);
+      }
+    }
+    for (let i = 0; i < 2; i += 1) {
+      const input: PlayerInput = { ...emptyInput(), seq: now, mx: (i ? together ? 0 : 1 : -1) * out, my: Math.sin(now / 40) * 0.3 };
+      const raw = { type: 'input', input };
+      up.push({ at: now + delay, raw: i ? { type: 'couch', message: raw } : raw });
+      const others = newest?.players.filter((p) => p.id !== ids[i] && (together || ids.includes(p.id))) ?? [];
+      predictors[i].mates = others.map((p) => predictors[ids.indexOf(p.id)]?.position ?? p);
+      predictors[i].step(level, input);
+      predictors[i].settle(16.7);
+      const snap = newest?.players.find((p) => p.id === ids[i]);
+      if (!snap) continue;
+      const shown = { ...snap };
+      predictors[i].apply(shown, 1, now, 0, 0);
+      const was = last[i];
+      if (was && now > 60) jerk = Math.max(jerk, Math.hypot(shown.x - was.x, shown.y - was.y));
+      last[i] = { x: shown.x, y: shown.y };
+    }
+    const [a, b] = [me, together ? friend : guest].map((id) => world.player(id));
+    if (a && b && Math.abs(a.x - b.x) > TETHER_X - 1) edge += 1;
+  }
+  return { predictors, jerk, edge };
+}
+
+test('couch online: both players here are predicted through 100 ms, even against the edge of the screen', () => {
+  const { predictors, jerk, edge } = couchOnline(false, 3, 1500);
+  for (const p of predictors) report('couch online', p);
+  assert.ok(edge > 60, `at the edge for ${edge} ticks`);
+  for (const p of predictors) assert.ok(p.error.count > 500 && p.error.sum / p.error.count < 0.5, String(p.error.sum / p.error.count));
+  assert.ok(jerk < 6, `jerk ${jerk}`);
+});
+
+test('stay together online: a friend\'s delay is felt at the edge as give, not as jolts', () => {
+  const { predictors, jerk, edge } = couchOnline(true, 3, 1500);
+  assert.ok(edge > 60, `at the edge for ${edge} ticks`);
+  for (const p of predictors) report('together', p);
+  assert.ok(jerk < 6, `jerk ${jerk}`);
 });

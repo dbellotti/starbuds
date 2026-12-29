@@ -21,7 +21,6 @@
 [data-device='touch'] :is(.couch-box, .title-main .couch) { display: none; }
 [data-device='touch'] .hud-party { left: calc(1rem + var(--safe-l)); }
 [data-device='touch'] .card-key, [data-device='touch'] .reroll .key { display: none; }
-[data-device='touch'] .tip { max-width: 30rem; }
 [data-device='touch'] .hud-bottom { bottom: calc(0.9rem + var(--safe-b) / 2); }
 [data-device='touch'] .draft-coop { position: absolute; top: 0.6rem; left: calc(16.2rem + var(--safe-l)); right: calc(11rem + var(--safe-r)); flex-direction: column; gap: 0.4rem; z-index: 1; }
 [data-device='touch'] .draft-coop .cards { width: 100%; justify-content: center; }
@@ -102,8 +101,28 @@
   .summary-who { margin-bottom: 0.3rem; }
   .summary-build { margin-top: 0.4rem; min-height: 0; }
 }
+@keyframes beat { 50% { scale: 1.36; } }
+/* Friends on a small screen: a face in a ring of health. It only grows or speaks up when somebody needs help. */
+@media (max-height: 560px) {
+  .tip { padding: 0.12rem 0.6rem; font-size: 0.85rem; background: rgb(28 23 48 / 0.42); }
+  .hud-party { display: flex; gap: 0.55rem; top: 0.7rem; }
+  .mate { --ring: var(--health); position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; transition: scale 0.2s; transform-origin: top;
+    background: radial-gradient(closest-side, rgb(27 22 48 / 0.92) 80%, transparent 82%), conic-gradient(var(--ring) calc(var(--hp, 1) * 1turn), rgb(20 16 31 / 0.85) 0); }
+  .mate > .art { zoom: 0.8; }
+  .mate > div { position: absolute; top: calc(100% + 0.15rem); left: 50%; translate: -50%; }
+  .mate-row, .mate .trough { display: none; }
+  .mate .state { white-space: nowrap; font-size: 0.8rem; }
+  .mate[data-mode='downed'] { --ring: #ffa347; }
+  .mate[data-mode='reviving'] { --ring: var(--good); }
+  .mate:is([data-mode='low'], [data-mode='downed'], [data-mode='reviving']) { scale: 1.2; margin-inline: 0.35rem; }
+  .mate:is([data-mode='low'], [data-mode='downed']) { animation: beat 0.8s ease-in-out infinite; }
+  [data-device='touch'] .draft-coop { left: calc(12.8rem + var(--safe-l)); }
+}
 @media (max-width: 700px) {
   .tree li > div { min-width: 0; }
+  .boss { width: 17.5rem; }
+  /* Clear of the skill button. */
+  [data-device='touch'] .tip { position: relative; left: -4rem; }
   .tree .node { display: none; }
   .build-body { grid-template-columns: 1fr 10.5rem; }
   .ui .lobby { grid-template-columns: minmax(0, 1fr) 14rem; padding-block: 0.6rem; }
@@ -116,7 +135,6 @@
   .abilities p { font-size: 0.78rem; line-height: 1.1; }
   .lobby .record ul, .night p { display: none; }
   [data-device='touch'] .health { width: 13.5rem; }
-  [data-device='touch'] .tip { max-width: 21rem; font-size: 0.92rem; }
   [data-device='touch'] .draft-coop { left: 0.6rem; }
   .hud:has(.draft-coop:not([hidden])) .hud-party { visibility: hidden; }
   .lobby-top:has(.room-code:not([hidden])) h1 { display: none; }

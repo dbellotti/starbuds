@@ -3,7 +3,7 @@ import { REVIVE_RADIUS, RIFT_RADIUS, SHARD_RADIUS, type EnemySnap, type OrbitalS
 import { Shape } from './decals';
 import { GOLD, HEAL, HOSTILE, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
-import { rand, trickle, type Brush } from './stage';
+import { rand, share, trickle, veil, type Brush } from './stage';
 import type { FixedLight, WorldMeshes } from './terrain';
 
 const WHITE: Rgb = [1, 1, 1];
@@ -141,6 +141,7 @@ export function drawOrbitals(b: Brush, list: OrbitalSnap[], players: PlayerSnap[
     for (const p of players) if (p.id === o.owner) hero = p;
     const out = hero ? Math.atan2(o.y - hero.y, o.x - hero.x) : 0;
     const c = colorOf(o.owner);
+    veil(b, share(b, o.owner));
     decals.round(Shape.blob, o.x, o.y, o.kind === 'chick' ? 9 : 14, DARK, 0.45);
     if (o.kind === 'chick') {
       const hop = Math.abs(Math.sin(b.time * 9 + o.id));
@@ -157,6 +158,7 @@ export function drawOrbitals(b: Brush, list: OrbitalSnap[], players: PlayerSnap[
       lights.add(o.x, o.y, 46, c, 1);
     }
   }
+  veil(b, 1);
 }
 
 /** Light that travels with the heroes, and the ring you stand in to help one up. */

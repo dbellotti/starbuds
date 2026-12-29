@@ -14,11 +14,14 @@ const TELEPORT = 110;
 const HISTORY = 90;
 const COMBO_IDLE_TICKS = 30;
 
+interface Spot { x: number; y: number }
 interface Entry {
   seq: number;
   input: PlayerInput;
   /** Null for inputs sent before the first snapshot: still to be replayed, with nothing to compare. */
   after: Body | null;
+  /** Where the others on a shared screen were taken to be, so that a replay is held back by the same edge. */
+  mates: Spot[];
 }
 interface Body extends MoveState {
   charges: number;
@@ -58,13 +61,18 @@ export class Predictor {
   private readonly unconfirmed = new Map<PlayerAction, number>();
   private lastInput: PlayerInput | null = null;
   private dashCooldown: number;
-  /** Whoever shares this screen: their newest known position holds the hero back; see couch.ts. */
-  mate: { x: number; y: number } | null = null;
+  /** Whoever shares this screen holds the hero back; see couch.ts. Set before every `step`. */
+  mates: Spot[] = [];
   private lateFor = -1;
   private late = false;
 
   constructor(private classId: ClassId = 'hen') {
     this.dashCooldown = this.baseDash();
+  }
+
+  /** Where the hero is right now, ahead of the server. */
+  get position(): Spot | null {
+    return this.cur;
   }
 
   setClass(classId: ClassId): void {
@@ -89,7 +97,7 @@ export class Predictor {
     this.lastPrimarySeq = -1000;
     this.unconfirmed.clear();
     this.lastInput = null;
-    this.mate = null;
+    this.mates = [];
   }
 
   /** Advance one tick with an input that has just been sent. Returns abilities that begin right now. */
@@ -115,7 +123,7 @@ export class Predictor {
   }
 
   private remember(input: PlayerInput, after: Body | null): void {
-    this.history.push({ seq: input.seq, input, after });
+    this.history.push({ seq: input.seq, input, after, mates: this.mates.map((m) => ({ x: m.x, y: m.y })) });
     if (this.history.length > HISTORY) this.history.shift();
   }
 
@@ -180,7 +188,7 @@ export class Predictor {
         if (circleBlocked(level, tx, ty, PLAYER_RADIUS)) continue;
         b.x = tx;
         b.y = ty;
-        if (this.mate) tether(level, b, { x, y }, this.mate);
+        for (const mate of this.mates) tether(level, b, { x, y }, mate);
         break;
       }
     }
@@ -223,7 +231,7 @@ export class Predictor {
     this.rechargeDash(b);
     const { x, y } = b;
     const started = stepMovement(level, b, input, moveSpeed, b.charges > 0);
-    if (this.mate) tether(level, b, { x, y }, this.mate);
+    for (const mate of this.mates) tether(level, b, { x, y }, mate);
     b.dashed = started;
     if (started) b.charges -= 1;
     if (b.rush) {
@@ -273,8 +281,10 @@ export class Predictor {
     const body = this.bodyFrom(snap, match);
     let { x, y } = body;
     if (acked) acked.after = { ...body };
+    const { mates } = this;
     for (let i = acked ? 1 : 0; i < this.history.length; i += 1) {
       const entry = this.history[i];
+      this.mates = entry.mates;
       x = body.x;
       y = body.y;
       if (!paused) this.advance(level, body, entry.input, snap.moveSpeed);
@@ -288,6 +298,7 @@ export class Predictor {
       }
       entry.after = { ...body };
     }
+    this.mates = mates;
     this.cur = body;
     this.prevX = x;
     this.prevY = y;

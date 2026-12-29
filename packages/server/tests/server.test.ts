@@ -202,3 +202,24 @@ test('honest pings are answered', async () => {
   assert.equal(String((await pong)[0]), 'hi');
   ws.terminate();
 });
+
+test('two players over one socket: the second hears about themselves, one picture serves both', async () => {
+  const a = await new Client().hello();
+  await a.wait('welcome');
+  a.say({ type: 'couch', message: { type: 'hello', protocol: PROTOCOL_VERSION, name: 'G', room: null, profile: emptyProfile(), token: null } });
+  const { message } = await a.wait('couch');
+  assert.ok(message.type === 'welcome');
+  a.say({ type: 'start' });
+  const { snapshot } = await a.wait('snapshot');
+  assert.ok(snapshot.players.some((p) => p.id === message.playerId));
+  for (let seq = 1; seq < 40; seq += 1) {
+    a.say({ type: 'couch', message: { type: 'input', input: { ...emptyInput(), seq, mx: 1 } } });
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  const last = a.log.filter((m) => m.type === 'snapshot').pop();
+  assert.ok(last?.type === 'snapshot');
+  const at = (id: number, list: typeof snapshot.players): number => list.find((p) => p.id === id)?.x ?? 0;
+  assert.ok(at(message.playerId, last.snapshot.players) > at(message.playerId, snapshot.players) + 20);
+  a.ws.close(1000, 'leave');
+  await a.closed();
+});

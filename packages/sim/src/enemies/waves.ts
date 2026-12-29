@@ -59,8 +59,9 @@ function pickGroup(w: World): Group {
 }
 
 function seen(w: World, x: number, y: number): boolean {
-  const couch = w.players.filter((p) => p.couch && p.status !== 'dead');
-  if (couch.length > 1) {
+  for (const screen of new Set(w.players.map((p) => p.screen))) {
+    const couch = w.players.filter((p) => p.screen === screen && p.status !== 'dead' && !p.away);
+    if (screen === 0 || couch.length < 2) continue;
     const at = couchCentre(couch);
     const zoom = couchSpan(couch, VIEW_ASPECT) / VIEW_HEIGHT;
     if (Math.abs(at.x - x) < VIEW_X * zoom && Math.abs(at.y - y) < VIEW_Y * zoom) return true;

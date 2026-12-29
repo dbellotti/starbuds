@@ -245,6 +245,8 @@ export interface RoomPlayer {
   ready: boolean;
   connected: boolean;
   isHost: boolean;
+  /** Whose computer they play at, if it is not their own; else 0. */
+  couch: number;
   /** Taken nodes + mutations this run, in order. */
   build: string[];
 }
@@ -295,6 +297,8 @@ export interface RoomState {
   phase: RoomPhase;
   solo: boolean;
   night: number;
+  /** The host's choice: everybody shares one view and nobody walks out of it. */
+  together: boolean;
   players: RoomPlayer[];
   summary: RunSummary | null;
 }
@@ -307,6 +311,7 @@ export type ClientMessage =
   | { type: 'pick-class'; classId: ClassId }
   | { type: 'ready'; ready: boolean }
   | { type: 'set-night'; night: number }
+  | { type: 'set-together'; together: boolean }
   | { type: 'start' }
   | { type: 'draft-pick'; draftId: number; index: number }
   | { type: 'draft-reroll'; draftId: number }
@@ -315,7 +320,12 @@ export type ClientMessage =
   | { type: 'back-to-lobby' }
   | { type: 'abandon' }
   | { type: 'pause'; paused: boolean }
-  | { type: 'latency'; time: number };
+  | { type: 'latency'; time: number }
+  /** From a second player at the same computer, over the first one's connection. Null gives up their seat. */
+  | { type: 'couch'; message: Exclude<ClientMessage, { type: 'couch' }> | null };
+
+/** What a second player needs to hear; everything else they see on the first one's screen. */
+export type CouchMessage = Extract<ServerMessage, { type: 'welcome' | 'draft' | 'profile' | 'error' }>;
 
 export type ServerMessage =
   /** `token` lets a dropped client reclaim its seat within 60 s. */
@@ -326,4 +336,5 @@ export type ServerMessage =
   | { type: 'profile'; profile: Profile }
   | { type: 'latency'; time: number }
   | { type: 'error'; code: 'protocol' | 'full' | 'no-room' | 'kicked' | 'invalid'; message: string }
+  | { type: 'couch'; message: CouchMessage }
   | { type: 'snapshot'; snapshot: Snapshot };

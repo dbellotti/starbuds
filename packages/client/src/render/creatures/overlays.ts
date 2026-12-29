@@ -264,7 +264,7 @@ export class Bars {
           float t = vP.x * vR / (vR - 0.45) * 0.5 + 0.5;
           vec3 c = vec3(0.055, 0.035, 0.075);
           if (edge < 0.55) {
-            c = t < vV.x ? vec3(0.86, 0.20, 0.22) : t < vV.z ? vec3(0.95, 0.85, 0.62) : vec3(0.13, 0.08, 0.14);
+            c = t < vV.x ? (vV.z < 0.0 ? vec3(0.42, 0.80, 0.36) : vec3(0.86, 0.20, 0.22)) : t < vV.z ? vec3(0.95, 0.85, 0.62) : vec3(0.13, 0.08, 0.14);
             if (vP.y > 0.0 && t < vV.x) c *= 1.25;
             if (vP.y > 0.1 && t < vV.y) c = vec3(0.45, 0.85, 0.95);
           }
@@ -282,6 +282,7 @@ export class Bars {
   begin(): void {
     this.batch.count = 0;
   }
+  /** A negative `ghost` makes it a friend's: green, and nothing trails behind. */
   add(x: number, y: number, z: number, halfWidth: number, hp: number, shield: number, ghost: number): void {
     const o = this.batch.next();
     if (o < 0) return;

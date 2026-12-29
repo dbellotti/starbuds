@@ -30,7 +30,7 @@ const SHORT: Partial<Record<Control, readonly [string, string, string]>> = { pri
 
 /** Must match packages/client/src/input/guest.ts. */
 const GUEST_KEYS: Partial<Record<Control, string>> = {
-  move: 'Arrows', secondary: '.', dash: '/', ultimate: ',', choose: '\u2191 \u2193', take: '/', 'reroll-menu': '.'
+  move: 'Arrows', secondary: '.', dash: '/', ultimate: ',', card1: '7', card2: '8', card3: '9', reroll: '0', choose: '\u2191 \u2193', take: '/', 'reroll-menu': '.'
 };
 
 /** Key cap that follows the active device; CSS shows one of the three. A guest's never changes: `device` settles it. */

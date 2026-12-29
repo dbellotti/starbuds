@@ -142,7 +142,7 @@ function reply(message: ClientMessage): void {
     case 'back-to-lobby': return change({ phase: 'lobby', summary: null }, { ready: false, build: [] });
     case 'start':
       change({ phase: 'playing' }, { build: [] });
-      frame = { localId: 1, guestId: 0, snapshot: snapshot('hunt', [player(1)]) };
+      frame = { localId: 1, guestId: 0, crew: [], snapshot: snapshot('hunt', [player(1)]) };
       setTimeout(() => ui.setDraft({ ...drafts.skill, id: (drafted += 1) }), 300);
       return;
     case 'abandon': return change({ phase: 'summary', summary: summary(false, true) });
@@ -187,7 +187,7 @@ function show(name: string): void {
   ];
   const play = (snap: Snapshot): void => {
     setRoom(room(solo, 'playing'));
-    frame = { localId: 1, guestId: 0, snapshot: snap };
+    frame = { localId: 1, guestId: 0, crew: [], snapshot: snap };
   };
   const me = player(1, { secondaryCd: 3.4, dashCharges: 1, dashMax: 2, dashCd: 0.8 });
   const [base, extra] = name.replace('-coop', '').split('.');
@@ -223,7 +223,7 @@ function measure(frames = 3000): { avg: number; p99: number; writes: number } {
   show('hud-coop');
   const times: number[] = [];
   const snap = snapshot('boss', [player(1), player(2), player(3, { status: 'downed', x: 2000 }), player(4)], 2);
-  const f = { localId: 1, guestId: 0, snapshot: snap };
+  const f = { localId: 1, guestId: 0, crew: [], snapshot: snap };
   let writes = 0;
   const seen = new MutationObserver((list) => (writes += list.length));
   seen.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
