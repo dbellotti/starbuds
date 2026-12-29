@@ -27,9 +27,9 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
 - **Couch**: two people at one computer share a screen, on their own or in a room with friends elsewhere. The camera holds both and leans out a
   little; its edge stops whoever walks away (`shared/src/couch.ts`). Drafts pause and are dealt side by side. No second wind: you have a friend. Online
   nothing pauses, so each hand waits in its owner's corner. The second player's seat hangs on the first one's connection.
+  The second player's stardust and Silo are their own, saved in this browser under their name.
 - **Together or free**: online friends roam free unless the host picks "All on one screen", which gives everyone the same
   view and the same edge. Someone who lost their line holds nobody back.
-  The second player's stardust and Silo are their own, saved in this browser under their name.
 - Solo play pauses during a draft. Co-op does not: cards sit at the bottom of the screen and keys 1-3 choose.
 - **Between runs**: stardust buys permanent ranks at the Silo. Winning unlocks harder Nights (1-5).
 
