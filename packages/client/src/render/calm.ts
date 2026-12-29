@@ -30,6 +30,11 @@ export class Calm {
   }
 }
 
+/** How much of themselves the effects of one friend may show: less for every friend there is. Your own never pay this. */
+export function modest(friends: number): number {
+  return friends <= 0 ? 1 : Math.max(0.4, 0.82 - 0.14 * friends);
+}
+
 /** Anything see-through that would stand in front of the local hero thins out, 1 (clear of them) down to 0.25. */
 export function overHero(distance: number, radius: number): number {
   const clear = (distance - radius * 0.6) / 50;

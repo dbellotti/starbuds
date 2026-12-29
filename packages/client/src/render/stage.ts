@@ -17,18 +17,28 @@ export interface Brush {
   flash: number;
   /** How much of themselves friendly effects may show right now; see `Calm`. */
   calm: number;
+  /** Players whose effects are shown in full: whoever plays on this screen, or the friend being watched. */
+  own: readonly number[];
+  /** What everybody else's effects are turned down to; see `modest`. */
+  modest: number;
+  /** Set by `veil`: how many optional particles go with what is being drawn. */
+  spray: number;
 }
 
 /** Turns everything drawn from here on down to `ground`, and see-through shapes to `air`. Reset with `veil(b, 1)`. */
-export function veil(b: Brush, ground: number, air = ground): void {
+export function veil(b: Brush, ground: number, air = ground, spray = 1): void {
+  b.spray = spray;
   b.shapes.veil(air);
   b.decals.fade = ground;
   b.lights.fade = ground;
 }
 
+/** 1 for what the players here do, less for what their friends do. */
+export const share = (b: Brush, owner: number): number => (owner === 0 || b.own.includes(owner) ? 1 : b.modest);
+
 /** Steady trickle: how many times something at `rate` per second happens this frame. */
 export function trickle(b: Brush, rate: number): number {
-  const n = rate * b.density * b.dt;
+  const n = rate * b.density * b.spray * b.dt;
   return Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
 }
 

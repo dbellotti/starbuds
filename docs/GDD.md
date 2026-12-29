@@ -30,6 +30,8 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
   The second player's stardust and Silo are their own, saved in this browser under their name.
 - **Together or free**: online friends roam free unless the host picks "All on one screen", which gives everyone the same
   view and the same edge. Someone who lost their line holds nobody back.
+- **Room for four**: a friend's effects are drawn fainter for every friend there is; shelter, revives and danger never are. On
+  phones a friend is a face in a ring of health that grows when they need help, and only your own damage numbers show.
 - Solo play pauses during a draft. Co-op does not: cards sit at the bottom of the screen and keys 1-3 choose.
 - **Between runs**: stardust buys permanent ranks at the Silo. Winning unlocks harder Nights (1-5).
 

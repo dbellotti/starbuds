@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Calm, concern, overHero, reach } from '../src/render/calm';
+import { Calm, concern, modest, overHero, reach } from '../src/render/calm';
 
 const run = (effects: number, seconds: number, calm = new Calm()): Calm => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -56,4 +56,10 @@ test('danger in dodging distance is drawn in full, and distant danger never disa
   assert.equal(concern(0), 1);
   assert.equal(concern(100), 1);
   assert.ok(concern(5000) >= 0.4 - 1e-9);
+});
+
+test('friends step back the more of them there are, but never vanish', () => {
+  assert.equal(modest(0), 1);
+  assert.ok(modest(1) < 0.75 && modest(2) < modest(1) && modest(3) < modest(2));
+  assert.ok(modest(9) >= 0.4);
 });

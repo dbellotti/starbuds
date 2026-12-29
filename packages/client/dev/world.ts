@@ -2,11 +2,13 @@
  * Dev-only page: drives the renderer with a scripted fake snapshot stream.
  *   ?stage=0..2  &seed=n  &mode=calm|fight|zones|shots|fx|stage|title|lobby|sim  &quality=low|medium|high
  *   mode=sim runs the real World with the bot: &class=hen|frog|bat|snake &from=hunt|boss|cleared &mortal
- *   &build=id,id*3,...&level=n gives every hero those cards; &skip=n runs n ticks unseen; &until=n freezes on tick n.
+ *   &build=id,id*3,...&level=n gives every hero those cards; &skip=n runs n ticks unseen, &unseen=n runs up to tick n; &until=n freezes on tick n.
+ *   &ui lays the real HUD over it, &together puts everybody on one screen; &hurt leaves the friends at 60%, 20% and down; &late gives
+ *   everybody their whole tree.
  *   &at=spawn|boss|shard0|shard1|shard2|edge|x,y  &heroes=n
  */
 import {
-  CLASS_IDS, SHARD_RADIUS, TICK_DT, emptyInput, generateLevel, type EnemyKind, type EnemySnap, type FxKind, type GameEvent, type PickupKind,
+  CLASS_IDS, SHARD_RADIUS, SKILL_NODES, TICK_DT, emptyInput, generateLevel, type EnemyKind, type EnemySnap, type FxKind, type GameEvent, type PickupKind,
   type PlayerSnap, type ProjectileKind, type ProjectileSnap, type Snapshot, type ZoneKind, type ZoneSnap
 } from '@starbuds/shared';
 
@@ -14,8 +16,9 @@ import { World } from '@starbuds/sim';
 
 import { botInput } from '../../sim/src/bot';
 import { takeCard } from '../../sim/src/drafts';
-import { DEFAULT_SETTINGS, type Settings } from '../src/contracts';
+import { DEFAULT_SETTINGS, type Settings, type UiActions } from '../src/contracts';
 import { createRenderer } from '../src/render';
+import { createUi } from '../src/ui';
 
 const q = new URLSearchParams(location.search);
 const mode = q.get('mode') ?? 'fight';
@@ -229,8 +232,10 @@ function simTick(): void {
   const hold = q.get('from') === 'cleared' && w.stage.rift !== null;
   for (const p of w.players) {
     w.setInput(p.id, hold ? emptyInput() : botInput(w, p.id));
-    if (!q.has('mortal')) p.hp = p.stats.maxHp;
+    if (!q.has('mortal')) p.hp = p.stats.maxHp * (q.has('hurt') ? [1, 0.6, 0.2, 1][p.id - 1] : 1);
   }
+  const last = w.players[3];
+  if (q.has('hurt') && last) Object.assign(last, { status: 'downed', hp: 0, bleedout: 14 });
   w.step();
 }
 
@@ -240,11 +245,12 @@ function openSim(): World {
   const first = Math.max(0, CLASS_IDS.indexOf((q.get('class') ?? 'hen') as (typeof CLASS_IDS)[number]));
   const w = new World({
     seed: Number(q.get('seed') ?? 5), night: 1, solo: n === 1, startStage: stage,
-    players: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'bot', classId: CLASS_IDS[(first + i) % 4], ranks: {} }))
+    players: Array.from({ length: n }, (_, i) => ({ id: i + 1, name: 'bot', classId: CLASS_IDS[(first + i) % 4], ranks: {}, screen: q.has('together') ? 99 : 0 }))
   });
   world = w;
   for (const p of w.players) {
     p.level = Number(q.get('level') ?? p.level);
+    if (q.has('late')) for (const id of Object.keys(SKILL_NODES)) if (id.startsWith(p.classId)) takeCard(w, p, id);
     for (const card of q.get('build')?.split(',') ?? []) {
       const [id, times] = card.split('*');
       for (let i = 0; i < Number(times ?? 1); i += 1) takeCard(w, p, id);
@@ -265,6 +271,7 @@ function openSim(): World {
     for (const p of w.players) p.x = (w.stage.rift?.x ?? p.x) - 60 - p.id * 40;
   }
   for (let i = 0; i < Number(q.get('skip') ?? 0); i += 1) simTick();
+  while (w.tick < Number(q.get('unseen') ?? 0)) simTick();
   w.takeEvents();
   return w;
 }
@@ -282,6 +289,21 @@ async function main(): Promise<void> {
     renderer.setPlayers(w.players.map((p) => ({ id: p.id, classId: p.classId, name: p.name })));
     renderer.loadLevel(w.level);
   } else if (mode !== 'title' && mode !== 'lobby') renderer.loadLevel(level);
+  const ui = q.has('ui') && world ? createUi() : null;
+  if (ui && world) {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const nothing = (): void => {};
+    ui.mount(root, {
+      startSolo: nothing, createRoom: nothing, joinRoom: nothing, leave: nothing, send: nothing, changeSettings: nothing, sound: nothing, rate: nothing,
+      guest: nothing, nameGuest: nothing
+    } as unknown as UiActions, renderer);
+    ui.setSettings(settings);
+    ui.setRoom({
+      code: 'MOTH', phase: 'playing', solo: false, night: 1, together: q.has('together'), summary: null,
+      players: world.players.map((p) => ({ id: p.id, name: ['Sam', 'Robin', 'Pip', 'Kit'][p.id - 1], classId: p.classId, ready: true, connected: true, isHost: p.id === 1, couch: 0, build: [...p.buildOrder] }))
+    }, 1);
+  }
   const loaded = performance.now();
   addEventListener('resize', () => renderer.resize());
   if (mode === 'shots') SHOTS.forEach((k, i) => label(k, ...grid(i, 6, 105, 100, 3)));
@@ -302,7 +324,9 @@ async function main(): Promise<void> {
       if (world.levelVersion !== version) renderer.loadLevel(world.level);
       const real = world.takeEvents();
       renderer.handleEvents(real, 1);
-      renderer.render({ snapshot: world.snapshot(real), localId: 1, guestId: 0, crew: [] }, TICK_DT);
+      const frame = { snapshot: world.snapshot(real), localId: 1, guestId: 0, crew: q.has('together') ? world.players.map((p) => p.id) : [] };
+      renderer.render(frame, TICK_DT);
+      ui?.update(frame, { fps: 60, pingMs: 40, drawCalls: 0, kbps: 0 });
     }
     else {
       script(dt);
@@ -315,7 +339,7 @@ async function main(): Promise<void> {
     step(1 / 30);
     frames += 1;
     js.push((renderer.stats as unknown as { worldMs: number }).worldMs);
-    hud.textContent = JSON.stringify(renderer.stats);
+    if (!ui) hud.textContent = JSON.stringify(renderer.stats);
     if (frames === 40) {
       placeLabels();
       report.__ready = true;

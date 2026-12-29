@@ -194,7 +194,13 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
     const lvl = h('span', 'dim', '');
     const box = h('div', 'mate', ctx.portrait(p.classId, 2.7), h('div', '', h('div', 'mate-row', h('strong', 'who', p.name), lvl), h('div', 'trough', fill, shield), status));
     box.dataset.gem = p.classId;
-    const setFill = bindFill(fill, 'X', 100);
+    const setBar = bindFill(fill, 'X', 100);
+    // Small screens show the same as a ring around the portrait.
+    const setRing = bind((v: string) => box.style.setProperty('--hp', v));
+    const setFill = (k: number): void => {
+      setBar(k);
+      setRing(k.toFixed(2));
+    };
     const setShieldFill = bindFill(shield, 'X', 50);
     const setStatus = bindText(status);
     const setLvl = bindText(lvl);
@@ -210,7 +216,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
         setLvl(String(s.level));
         if (s.status === 'alive') {
           const connected = names.get(p.id)?.connected !== false;
-          setMode(connected ? 'alive' : 'gone');
+          setMode(!connected ? 'gone' : s.hp < s.maxHp * LOW_HEALTH ? 'low' : 'alive');
           setStatus(connected ? '' : 'Lost signal');
           setFill(s.hp / s.maxHp);
           setShieldFill(s.shield / s.maxHp);

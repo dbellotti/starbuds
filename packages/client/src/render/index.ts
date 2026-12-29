@@ -4,6 +4,7 @@ import { couchCentre, couchSpan } from '@starbuds/shared';
 import type { ClassId, GameEvent, LevelData, PlayerSnap, Snapshot } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS, watched, type GameRenderer, type RenderFrame, type Settings } from '../contracts';
+import { modest } from './calm';
 import { CameraRig } from './cameraRig';
 import { Creatures } from './creatures';
 import { Decals, Lights } from './decals';
@@ -26,6 +27,9 @@ const breathe = (): Promise<void> => new Promise((done) => setTimeout(done, 0));
 /** Milliseconds of terrain building when a level arrives, and per frame after that while the rest fills in. */
 const FIRST_SLICE = 45;
 const FRAME_SLICE = 5;
+
+/** A phone on its side. In CSS pixels, like the breakpoint in touch.css. */
+const SMALL_SCREEN = 560;
 
 class WorldRenderer implements GameRenderer {
   readonly stats = { fps: 60, frameMs: 0, drawCalls: 0, triangles: 0, worldMs: 0, quality: 'medium' as 'low' | 'medium' | 'high' };
@@ -79,7 +83,7 @@ class WorldRenderer implements GameRenderer {
     const lights = new Lights();
     const particles = new Particles(PARTICLES);
     this.numbers = new Numbers();
-    this.brush = { shapes, decals, lights, particles, time: 0, dt: 0, density: 1, flash: 1, calm: 1 };
+    this.brush = { shapes, decals, lights, particles, time: 0, dt: 0, density: 1, flash: 1, calm: 1, own: [], modest: 1, spray: 1 };
     this.effects = new Effects(
       this.brush, this.numbers,
       { trauma: (n) => this.rig.addTrauma(n), punch: (n) => this.rig.addPunch(n) },
@@ -213,6 +217,10 @@ class WorldRenderer implements GameRenderer {
 
     const hero = watched(snapshot.players, localId, guestId);
     this.effects.guestId = guestId;
+    // Whoever is being watched has the stage to themselves.
+    b.own = [localId, guestId, hero?.id ?? 0].filter((id) => id > 0);
+    b.modest = modest(snapshot.players.filter((p) => p.status === 'alive' && !b.own.includes(p.id)).length);
+    this.effects.friendNumbers = this.canvas.clientHeight > SMALL_SCREEN;
     const couch = snapshot.players.filter((p) => (p.id === localId || p.id === guestId) && p.status !== 'dead');
     if (hero) {
       const crew = snapshot.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
@@ -281,6 +289,7 @@ class WorldRenderer implements GameRenderer {
     (this.shadow.uniforms.uShade.value as THREE.Vector3).set(...palette.shadow);
     this.gl.setClearColor(new THREE.Color().setRGB(...palette.fog, THREE.SRGBColorSpace), 1);
     this.effects.clear();
+    this.brush.modest = 1;
     this.brush.particles.reset();
     this.numbers.reset();
   }

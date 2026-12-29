@@ -102,8 +102,25 @@
   .summary-who { margin-bottom: 0.3rem; }
   .summary-build { margin-top: 0.4rem; min-height: 0; }
 }
+@keyframes beat { 50% { scale: 1.36; } }
+/* Friends on a small screen: a face in a ring of health. It only grows or speaks up when somebody needs help. */
+@media (max-height: 560px) {
+  .hud-party { display: flex; gap: 0.55rem; top: 0.7rem; }
+  .mate { --ring: var(--health); position: relative; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; transition: scale 0.2s; transform-origin: top;
+    background: radial-gradient(closest-side, rgb(27 22 48 / 0.92) 80%, transparent 82%), conic-gradient(var(--ring) calc(var(--hp, 1) * 1turn), rgb(20 16 31 / 0.85) 0); }
+  .mate > .art { zoom: 0.8; }
+  .mate > div { position: absolute; top: calc(100% + 0.15rem); left: 50%; translate: -50%; }
+  .mate-row, .mate .trough { display: none; }
+  .mate .state { white-space: nowrap; font-size: 0.8rem; }
+  .mate[data-mode='downed'] { --ring: #ffa347; }
+  .mate[data-mode='reviving'] { --ring: var(--good); }
+  .mate:is([data-mode='low'], [data-mode='downed'], [data-mode='reviving']) { scale: 1.2; margin-inline: 0.35rem; }
+  .mate:is([data-mode='low'], [data-mode='downed']) { animation: beat 0.8s ease-in-out infinite; }
+  [data-device='touch'] .draft-coop { left: calc(12.8rem + var(--safe-l)); }
+}
 @media (max-width: 700px) {
   .tree li > div { min-width: 0; }
+  .boss { width: 17.5rem; }
   .tree .node { display: none; }
   .build-body { grid-template-columns: 1fr 10.5rem; }
   .ui .lobby { grid-template-columns: minmax(0, 1fr) 14rem; padding-block: 0.6rem; }

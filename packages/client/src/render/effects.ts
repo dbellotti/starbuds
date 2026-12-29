@@ -4,7 +4,7 @@ import { Calm, overHero } from './calm';
 import { Shape } from './decals';
 import { GOLD, HEAL, HOSTILE, METEOR, METEOR_TINTS, WARM, rgb, type Rgb } from './palette';
 import { Mote, type Numbers } from './particles';
-import { lightning, rand, veil, type Brush } from './stage';
+import { lightning, rand, share, veil, type Brush } from './stage';
 
 const WHITE: Rgb = [1, 1, 1];
 const ICE = rgb(METEOR);
@@ -29,6 +29,8 @@ interface Live {
   seed: number;
   /** Relative line weight for 'ring'. */
   weight: number;
+  /** Less than 1 for what a friend did; see `modest`. */
+  share: number;
 }
 
 const LIVE = 112;
@@ -78,8 +80,10 @@ export interface Kick {
 /** One-shot visuals: turns events into short-lived shapes, particles, numbers and camera kicks. */
 export class Effects {
   showNumbers = true;
+  /** Off on small screens, where only your own numbers fit. */
+  friendNumbers = true;
   private readonly live: Live[] = Array.from({ length: LIVE }, () => ({
-    style: 'ring', x: 0, y: 0, x2: 0, y2: 0, r: 0, c: WHITE, t: 1, life: 0, seed: 0, weight: 1
+    style: 'ring', x: 0, y: 0, x2: 0, y2: 0, r: 0, c: WHITE, t: 1, life: 0, seed: 0, weight: 1, share: 1
   }));
   private head = 0;
   private readonly hits: Hit[] = Array.from({ length: HITS_PER_FRAME }, () => ({
@@ -117,23 +121,23 @@ export class Effects {
     this.localId = localId;
     this.sparkBudget = SPARKS_PER_FRAME;
     this.perKind.clear();
-    this.mergeHits(events, localId);
+    this.mergeHits(events);
     // Local and hostile effects claim the budget first; allies fill what is left.
     let budget = FX_PER_FRAME;
     for (let pass = 0; pass < 2; pass += 1) {
       for (const e of events) {
-        if (e.type !== 'fx' || (pass === 0) !== (e.owner === localId || e.owner === 0) || budget <= 0) continue;
+        if (e.type !== 'fx' || (pass === 0) !== (e.owner === 0 || this.b.own.includes(e.owner)) || budget <= 0) continue;
         const used = this.perKind.get(e.fx) ?? 0;
         if (used >= FX_PER_KIND) continue;
         this.perKind.set(e.fx, used + 1);
         budget -= 1;
-        this.fx(e.fx, e.x, e.y, e.x2, e.y2, e.radius, e.owner ? this.colorOf(e.owner) : HOSTILE, e.owner === localId);
+        this.fx(e.fx, e.x, e.y, e.x2, e.y2, e.radius, e.owner ? this.colorOf(e.owner) : HOSTILE, e.owner ? share(this.b, e.owner) : 1);
       }
     }
     for (const e of events) this.other(e, localId);
   }
 
-  private mergeHits(events: GameEvent[], localId: number): void {
+  private mergeHits(events: GameEvent[]): void {
     let n = 0;
     for (const e of events) {
       if (e.type !== 'hit') continue;
@@ -152,7 +156,7 @@ export class Effects {
       h.y = e.y;
       h.amount += e.amount;
       h.crit ||= e.crit;
-      h.mine ||= e.source === localId || (this.guestId > 0 && e.source === this.guestId);
+      h.mine ||= this.b.own.includes(e.source);
       if (e.source) h.source = e.source;
     }
     let punched = false;
@@ -161,12 +165,12 @@ export class Effects {
         const h = this.hits[i];
         if (pass !== (h.mine ? (h.crit ? 0 : 1) : 2)) continue;
         const c = this.colorOf(h.source);
-        this.burst(Mote.spark, h.x, 14, h.y, (h.crit ? 7 : 3) * this.b.calm, h.crit ? 170 : 110, c, h.crit ? 3 : 2.2, 0.28);
+        this.burst(Mote.spark, h.x, 14, h.y, (h.crit ? 7 : 3) * this.b.calm * (h.mine ? 1 : this.b.modest), h.crit ? 170 : 110, c, h.crit ? 3 : 2.2, 0.28);
         if (h.crit && h.mine && !punched) {
           this.kick.punch(0.012 * this.b.calm);
           punched = true;
         }
-        if (this.showNumbers) this.tally(h);
+        if (this.showNumbers && (h.mine || this.friendNumbers)) this.tally(h);
       }
     }
   }
@@ -205,7 +209,7 @@ export class Effects {
     }
   }
 
-  private spawn(style: Style, x: number, y: number, r: number, c: Rgb, x2 = x, y2 = y, life = 0, weight = 1): void {
+  private spawn(style: Style, x: number, y: number, r: number, c: Rgb, x2 = x, y2 = y, life = 0, weight = 1): Live {
     const f = this.live[this.head];
     this.head = (this.head + 1) % LIVE;
     f.style = style;
@@ -219,10 +223,12 @@ export class Effects {
     f.life = life || LIFE[style] || 0.4;
     f.seed = Math.floor(Math.random() * 97);
     f.weight = weight;
+    f.share = 1;
+    return f;
   }
 
   private burst(mode: number, x: number, y: number, z: number, count: number, speed: number, c: Rgb, size: number, life: number, gravity = 0, up = 0.6, glow = true): void {
-    const n = Math.min(this.sparkBudget, Math.ceil(count * this.b.density));
+    const n = Math.min(this.sparkBudget, Math.ceil(count * this.b.density * this.b.spray));
     this.sparkBudget -= n;
     for (let i = 0; i < n; i += 1) {
       const a = Math.random() * 6.2832;
@@ -231,12 +237,13 @@ export class Effects {
     }
   }
 
-  private fx(kind: FxKind, x: number, y: number, x2: number, y2: number, radius: number, c: Rgb, mine: boolean): void {
+  private fx(kind: FxKind, x: number, y: number, x2: number, y2: number, radius: number, c: Rgb, part: number): void {
     const { kick } = this;
     // A build that hits twenty times a second must not shake the screen twenty times as hard.
-    const shake = c === HOSTILE ? 1 : (mine ? 1 : 0.4) * this.b.calm;
+    const shake = c === HOSTILE ? 1 : (part === 1 ? 1 : 0.4) * this.b.calm;
     const r = radius || 30;
-    this.spawn(kind, x, y, r, c, x2, y2);
+    this.spawn(kind, x, y, r, c, x2, y2).share = part;
+    this.b.spray = part;
     switch (kind) {
       case 'bolt-hit':
         this.burst(Mote.spark, x, 14, y, 5, 120, c, 2.2, 0.3);
@@ -308,6 +315,7 @@ export class Effects {
       case 'taunt':
         break;
     }
+    this.b.spray = 1;
   }
 
   private other(e: GameEvent, localId: number): void {
@@ -446,8 +454,9 @@ export class Effects {
       // Enemy effects and the big moments (a level, a chest, a ping) are news. The rest is applause.
       if (f.c === HOSTILE || f.style === 'pillar' || f.style === 'ping') veil(this.b, 1);
       else {
-        this.calm.weigh(f.r, k);
-        veil(this.b, this.b.calm, this.b.calm * (hero ? overHero(Math.hypot(f.x - hero.x, f.y - hero.y), f.r) : 1));
+        this.calm.weigh(f.r * f.share, k);
+        const level = this.b.calm * f.share;
+        veil(this.b, level, level * (hero ? overHero(Math.hypot(f.x - hero.x, f.y - hero.y), f.r) : 1));
       }
       this.draw(f, k);
     }
