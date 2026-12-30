@@ -72,6 +72,7 @@
   .title-main > .primary, .title-main > .code-row { grid-column: 1 / -1; }
   .ui:not([data-device='touch']) .title-main > .solo { grid-column: auto; }
   .title-main .btn { white-space: nowrap; }
+  [data-device='touch'] .title-main > .now { grid-column: auto; }
   .title-small { gap: 0.3rem; white-space: nowrap; }
   .title-small .btn-face { padding-inline: 0.7rem; }
 

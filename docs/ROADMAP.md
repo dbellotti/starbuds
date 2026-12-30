@@ -18,7 +18,9 @@ with something runnable. Nothing is "done" on typecheck alone.
 ## M2 - Fun and tight (playable, needs human hands)
 Done: integration, bot-driven balance, visual critique, solo and two-player browser playtests, code review and its fixes.
 
-Bot win rates, Night 1: solo 43% (hen 38, frog 40, bat 36, snake 58; 50 runs each), four players 54% (80 runs).
+The first real players (about 20, two days) cleared the farm in 14% of solo runs and never in co-op, where bots made it look
+easy. `--skill newcomer` is a bot fitted to them. With it, clearing the farm on Night 1 went from 17% to 50% solo, from
+6% to 42% as a pair and from 5% to 60% as four (`EASY` in `sim/enemies/spawn.ts`). Aim to keep it there; other stages and Nights did not change.
 Rerun with `npm run simulate`; per-class figures move by 14 points or more between batches.
 
 Play statistics go to PostHog: `game_opened`, `run_started`, `card_chosen`, `stage_ended`, `run_ended`, `run_rated`

@@ -10,8 +10,8 @@ import { COUCH_LINES, NIGHT_LINES } from './words';
 export interface LobbyScreen {
   el: HTMLElement;
   refresh(): void;
-  /** Ready up (and start, if this player may) as soon as the lobby allows it. Used by "Play again". */
-  startWhenPossible(): void;
+  /** Ready up (and start, if this player may) as soon as the lobby allows it. Used by "Play again" and "Play now". */
+  startWhenPossible(on?: boolean): void;
 }
 
 export function createLobby(ctx: Ctx): LobbyScreen {
@@ -268,5 +268,5 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     }
   }
 
-  return { el, refresh, startWhenPossible: () => (wantStart = true) };
+  return { el, refresh, startWhenPossible: (on = true) => void (wantStart = on) };
 }

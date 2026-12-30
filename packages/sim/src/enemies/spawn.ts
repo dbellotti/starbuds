@@ -15,20 +15,33 @@ export interface SpawnOptions {
 
 const FLOCK_SIZE = 9;
 
+/**
+ * The farm on Night 1 is where everybody learns the game, so it pulls its punches. Nothing else reads this: the
+ * orchard, the crater and every later Night are as hard as ever.
+ */
+export const firstFarm = (w: World): boolean => w.night === 1 && w.stage.index === 0;
+const EASY = { bite: 0.8, party: 0.12, hp: 0.95, crowd: 0.4, bossHp: 0.8, bossCrowd: 1.35, poison: 0.6 };
+
+/** How hard a skunk's puddles sting, against its own bite. */
+export const poisonFactor = (w: World): number => 0.45 * (firstFarm(w) ? EASY.poison : 1);
+
 /** Toughness from how late it is, which Night, and how many are playing. 1 at the start of a solo Night 1. */
 export function hpFactor(w: World): number {
-  const crowd = 1 + 0.5 * Math.max(0, w.players.length - 1);
+  const easy = firstFarm(w);
+  const crowd = (easy ? EASY.hp : 1) * (1 + (easy ? EASY.crowd : 0.5) * Math.max(0, w.players.length - 1));
   return (1 + 0.27 * w.stage.threat) * (1 + 0.11 * (w.night - 1)) * crowd;
 }
 
 export function damageFactor(w: World): number {
   // Revives forgive a lot, so blows land harder on a full party.
-  const party = 1 + 0.2 * Math.max(0, w.players.length - 1);
+  const easy = firstFarm(w);
+  const party = (easy ? EASY.bite : 1) * (1 + (easy ? EASY.party : 0.2) * Math.max(0, w.players.length - 1));
   return party * (1 + 0.45 * w.stage.threat + w.stage.index) * (1 + 0.08 * (w.night - 1));
 }
 
 export function bossHpFactor(w: World): number {
-  return (1 + 1.75 * Math.max(0, w.players.length - 1)) * (1 + 0.13 * (w.night - 1));
+  const easy = firstFarm(w);
+  return (easy ? EASY.bossHp : 1) * (1 + (easy ? EASY.bossCrowd : 1.75) * Math.max(0, w.players.length - 1)) * (1 + 0.13 * (w.night - 1));
 }
 
 export function spawnEnemy(w: World, kind: EnemyKind, x: number, y: number, o: SpawnOptions = {}): Enemy | null {

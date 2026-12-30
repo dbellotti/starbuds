@@ -1,6 +1,6 @@
 /**
  * Headless balance runs.
- *   npm run simulate -- [--runs 12] [--class hen,frog] [--night 1] [--players 1] [--skill decent] [--seed 1] [--ranks 0]
+ *   npm run simulate -- [--runs 12] [--class hen,frog] [--night 1] [--players 1] [--skill newcomer|novice|decent|expert] [--seed 1] [--ranks 0]
  *   npm run simulate -- --cards --runs 150   random drafts, then every card ranked by its effect on boss fights
  */
 import { fork } from 'node:child_process';
@@ -39,7 +39,7 @@ function play(job: Job): Result {
   }));
   const w = new World({ seed: job.seed, night: job.night, solo: job.players === 1, players });
   const hero = w.players[0];
-  const skill = { ...BOT_SKILL[job.skill], randomDraft: job.random };
+  const skill = { ...BOT_SKILL[job.skill], randomDraft: job.random || BOT_SKILL[job.skill].randomDraft };
   const samples: number[] = [];
   const stageSeconds: number[] = [];
   const bossSeconds: number[] = [];
