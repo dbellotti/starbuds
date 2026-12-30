@@ -10,7 +10,7 @@ import { createNetClient } from './net';
 import { holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
 import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
-import { MAKER_CODE, Telemetry, createSender, forgetBrowser, isMaker, setMaker } from './telemetry';
+import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
 
 export async function startApp(): Promise<void> {
@@ -30,7 +30,7 @@ export async function startApp(): Promise<void> {
 
   const telemetry = new Telemetry(
     createSender(() => settings.shareStats),
-    () => ({ phone: isPhone(), build_date: __BUILD_DATE__, controls: input.device, detail: settings.quality, ...(isMaker() ? { maker: true } : {}) })
+    () => ({ phone: isPhone(), build_date: __BUILD_DATE__, controls: input.device, detail: settings.quality })
   );
   window.addEventListener('pagehide', () => telemetry.ended('closed'));
 
@@ -40,8 +40,7 @@ export async function startApp(): Promise<void> {
   /** Set when the host has already told the player why the session is ending. */
   let explained = false;
 
-  const asked = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) || null;
-  const joinCode = asked === MAKER_CODE ? null : asked;
+  const joinCode = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) || null;
   const setUrlRoom = (code: string | null): void => {
     const url = new URL(location.href);
     if (code) url.searchParams.set('room', code);
@@ -64,14 +63,6 @@ export async function startApp(): Promise<void> {
     ui.showTitle(null);
   };
 
-  /** The people who make the game would drown out the people it is for. */
-  const claimBrowser = (mine: boolean): void => {
-    setMaker(mine);
-    setUrlRoom(null);
-    telemetry.opened(profile.runs > 0);
-    ui.showError(mine ? 'This browser is yours. Its games no longer count.' : 'This browser counts like any other again.');
-  };
-
   const connect = (attempt: Promise<void>): void => {
     void audio.unlock();
     attempt.catch((error: unknown) => {
@@ -86,10 +77,7 @@ export async function startApp(): Promise<void> {
       if (couch) actions.guest(true);
     })),
     createRoom: (name) => connect(net.joinOnline(name, null, profile)),
-    joinRoom: (name, code) => {
-      if (code.toUpperCase() === MAKER_CODE) claimBrowser(!isMaker());
-      else connect(net.joinOnline(name, code.toUpperCase(), profile));
-    },
+    joinRoom: (name, code) => connect(net.joinOnline(name, code.toUpperCase(), profile)),
     leave: () => {
       telemetry.ended('left');
       net.leave();
@@ -135,8 +123,7 @@ export async function startApp(): Promise<void> {
   audio.applySettings(settings);
   await renderer.init(canvas, settings, (p) => ui.setLoading(p));
   ui.showTitle(joinCode);
-  if (asked === MAKER_CODE) claimBrowser(true);
-  else telemetry.opened(profile.runs > 0);
+  telemetry.opened(profile.runs > 0);
 
   const unlock = (): void => void audio.unlock();
   window.addEventListener('pointerdown', unlock);

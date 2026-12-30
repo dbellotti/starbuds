@@ -12,12 +12,6 @@ import type { Verdict } from './contracts';
 const PROJECT_KEY: string = 'phc_A3zJcLyUTVS7dBYC8xgRXjQJq9xMoqbHvqj2QWGwawMj';
 const ENDPOINT = 'https://us.i.posthog.com/i/v0/e/';
 const ID_KEY = 'starbuds.stats-id';
-const MAKER_KEY = 'starbuds.maker';
-/**
- * Typed as a room code, or opened as ?room=MINE: this browser belongs to somebody who makes the game, and the report
- * leaves out everything it ever sent. Real codes have no vowels.
- */
-export const MAKER_CODE = 'MINE';
 /** Frames slower than this count as slow: under 30 a second. */
 const SLOW_FRAME = 1 / 29;
 
@@ -210,23 +204,6 @@ export function payload(key: string, browser: string, event: string, fields: Fie
     api_key: key, event, distinct_id: browser,
     properties: { ...fields, $process_person_profile: false, $geoip_disable: true, $ip: '0.0.0.0' }
   };
-}
-
-export function isMaker(): boolean {
-  try {
-    return localStorage.getItem(MAKER_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
-
-export function setMaker(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(MAKER_KEY, '1');
-    else localStorage.removeItem(MAKER_KEY);
-  } catch {
-    // Then it cannot be remembered.
-  }
 }
 
 export function forgetBrowser(): void {

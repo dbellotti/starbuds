@@ -14,7 +14,7 @@ Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `d
 - `npm run play`: builds the client and serves the whole game on 7777, as in production.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run smoke`: what CI runs.
 - `npm run simulate`: bots play full runs headlessly and print balance numbers. `--skill newcomer` plays like the first real players.
-- `npm run insights`: the same questions asked of real players, from PostHog. Read it before changing balance. `?room=MINE` leaves a browser out of it.
+- `npm run insights`: the same questions asked of real players, from PostHog. Read it before changing balance.
 
 ## Rules
 - Sim code never uses `Math.random`, dates or timers. Use `w.rng`. Same seed + same inputs = same run.

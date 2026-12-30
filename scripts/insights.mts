@@ -1,7 +1,6 @@
 /**
  * What real players are doing, from the play statistics in PostHog.
  *   npm run insights -- [--days 30] [--build 2026-01-31T12:00]    only clients built at or after that time (UTC)
- *   npm run insights -- --makers      only browsers marked with ?room=MINE, which are otherwise left out
  *   npm run insights -- --file rows.json                          a saved copy, from --save rows.json
  * Needs a personal API key that may only read queries (scope query:read), in POSTHOG_API_KEY. A cloud session whose
  * environment holds the key as a network secret needs nothing here.
@@ -65,12 +64,5 @@ const save = option('save');
 if (save) writeFileSync(save, JSON.stringify(rows));
 const build = option('build');
 if (build) rows = rows.filter((r) => String(r.p.build_date ?? '') >= build);
-// The last word counts: a browser can be unmarked again.
-const marks = new Map<string, boolean>();
-for (const r of [...rows].sort((a, b) => a.at - b.at)) if (r.event === 'game_opened') marks.set(r.who, r.p.maker === true);
-const makers = [...marks.values()].filter(Boolean).length;
-const only = process.argv.includes('--makers');
-rows = rows.filter((r) => (marks.get(r.who) === true) === only);
-console.log(only ? `Only the ${makers} browsers of people who make the game.` : `Left out: ${makers} browsers of people who make the game.`);
 console.log(`${rows.length} events${file ? '' : ` in ${days} days`}${build ? `, built ${build} or later` : ''}\n`);
 console.log(report(rows));
