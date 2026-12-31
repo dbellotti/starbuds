@@ -179,6 +179,10 @@ class Ui implements GameUi {
     return this.view !== 'playing' || this.stack.length > 0 || this.soloDraft;
   }
 
+  holdsPad(): void {
+    this.setDevice('pad', this.root.dataset.keys === 'on');
+  }
+
   handleAction(action: InputAction, guest = false): void {
     if (guest && this.guestAction(action)) return;
     const now = performance.now();

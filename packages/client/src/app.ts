@@ -271,6 +271,7 @@ export async function startApp(): Promise<void> {
       }
       // Pings go where the mouse points, even while Auto attack aims elsewhere.
       if (playing) lastAim = input.device === 'kbm' && input.aiming ? { x: ax, y: ay } : { x: sample.ax, y: sample.ay };
+      if (input.enabled && input.device === 'gamepad') ui.holdsPad();
       net.update(sample, now, playing ? guestSample() : null);
     }
 

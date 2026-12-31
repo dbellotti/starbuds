@@ -207,6 +207,8 @@ export interface GameUi {
   update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
   handleEvents(events: GameEvent[], localId: number): void;
   handleAction(action: InputAction, guest?: boolean): void;
+  /** Every frame of a fight in which a controller is what was used last. Sticks and attacks are not actions. */
+  holdsPad(): void;
   /** True when gameplay input should be blocked. */
   readonly capturesInput: boolean;
 }
