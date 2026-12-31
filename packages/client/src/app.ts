@@ -259,7 +259,7 @@ export async function startApp(): Promise<void> {
 
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
-    cursor.show(input.enabled && input.device === 'kbm' ? classIdOf(localId) : null);
+    cursor.show(!input.enabled ? null : input.device === 'kbm' ? classIdOf(localId) : 'hidden');
     if (room) {
       const sample = playing ? input.sample(toWorld, origin, toScreen) : idle;
       if (playing && view && input.enabled) {

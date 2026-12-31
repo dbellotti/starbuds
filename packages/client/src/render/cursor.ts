@@ -40,17 +40,17 @@ function draw(classId: ClassId, density: number): string {
  * frame, so it keeps up with the hand even when the game does not.
  */
 export class Cursor {
-  private shown: ClassId | null = null;
+  private shown: ClassId | 'hidden' | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {}
 
-  /** Null brings the ordinary arrow back. Cheap to call every frame. */
-  show(classId: ClassId | null): void {
+  /** Null brings the ordinary arrow back; 'hidden' is for hands that hold a controller. Cheap to call every frame. */
+  show(classId: ClassId | 'hidden' | null): void {
     if (classId === this.shown) return;
     this.shown = classId;
     const { style } = this.canvas;
-    style.cursor = '';
-    if (!classId) return;
+    style.cursor = classId === 'hidden' ? 'none' : '';
+    if (!classId || classId === 'hidden') return;
     const at = `${SIZE / 2} ${SIZE / 2}, crosshair`;
     const plain = draw(classId, 1);
     style.cursor = `${plain} ${at}`;
