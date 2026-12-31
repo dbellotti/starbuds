@@ -9,6 +9,7 @@ import { Assist } from './input/assist';
 import { createNetClient } from './net';
 import { holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
+import { Cursor } from './render/cursor';
 import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
@@ -27,6 +28,7 @@ export async function startApp(): Promise<void> {
   const renderer = createRenderer();
   const input = createInput(canvas);
   const ui = createUi();
+  const cursor = new Cursor(canvas);
 
   const telemetry = new Telemetry(
     createSender(() => settings.shareStats),
@@ -257,6 +259,7 @@ export async function startApp(): Promise<void> {
 
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
+    cursor.show(input.enabled && input.device === 'kbm' ? classIdOf(localId) : null);
     if (room) {
       const sample = playing ? input.sample(toWorld, origin, toScreen) : idle;
       if (playing && view && input.enabled) {
