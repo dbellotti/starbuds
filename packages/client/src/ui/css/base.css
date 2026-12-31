@@ -22,12 +22,19 @@
   --trim: linear-gradient(118deg, #d9a05c 0 18%, #99632f 18% 41%, #c08345 41% 63%, #7a4c29 63% 86%, #a86f3a 86%);
   --facets: linear-gradient(112deg, #2a2346 0 27%, #251f3e 27% 58%, #211b38 58% 83%, #1c1730 83%);
 }
+@media (orientation: portrait) and (min-width: 600.02px) { :root { --s: max(13px, min(1.7vw, 1.4vh)); } }
 html { font-size: var(--s); height: 100%; overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 /* Scrolling lists scroll; nothing zooms. No specificity, so anything can ask for less. */
 :where(html, html *) { touch-action: pan-x pan-y; }
 .is-zoomed, .is-zoomed * { touch-action: auto !important; }
 body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); }
 #app { position: fixed; inset: 0; }
+/* Opened from an iPhone or iPad icon; see clearStatusBar in phone.ts. iOS makes such a page one status bar too short and
+   cuts fixed things off there (WebKit bug 301108), so the page is made taller and the game is not fixed. 100lvh is the
+   whole glass, which keeps this right on versions without the bug. */
+.is-home { --bar: env(safe-area-inset-top, 0px); min-height: min(100lvh, 100% + var(--bar)); }
+.is-home #app { position: absolute; inset: var(--bar) 0 auto; height: min(100dvh, 100lvh - var(--bar)); }
+.status-bar { position: fixed; inset: 0 0 auto; height: var(--bar); background: var(--ink); }
 .game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 [data-gem='hen'] { --gem: #4ff2e0; }

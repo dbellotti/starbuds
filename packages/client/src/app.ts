@@ -7,7 +7,7 @@ import type { RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
-import { holdScreen, isPhone } from './phone';
+import { clearStatusBar, holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
 import { Cursor } from './render/cursor';
 import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
@@ -20,6 +20,7 @@ const QUIET_MS = 1000;
 export async function startApp(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) throw new Error('Missing #app');
+  clearStatusBar();
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   root.append(canvas);

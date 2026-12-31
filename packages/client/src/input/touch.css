@@ -1,4 +1,6 @@
 .touch-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+/* Thumbs are measured from the top of the glass, not of the game. */
+.is-home .touch-layer { top: calc(var(--bar) * -1); }
 .touch-layer [hidden], .touch-layer[hidden] { display: none; }
 /* 52px is STICK_RADIUS in touchState.ts. */
 .stick, .stick i, .reticle, .reticle::after { position: absolute; left: 0; top: 0; }

@@ -1,13 +1,11 @@
 import * as THREE from 'three';
 
-import { VIEW_HEIGHT } from '@starbuds/shared';
+import { MIN_VIEW_WIDTH, VIEW_HEIGHT } from '@starbuds/shared';
 
 import { shared } from './materials';
 
 const FOV = 30;
 const PITCH = (55 * Math.PI) / 180;
-/** Portrait and very narrow windows still see this much ground. */
-const MIN_WIDTH = 520;
 /** Aim lands on bodies, not on the grass behind them. */
 const AIM_PLANE = 10;
 const LOOK = 46;
@@ -85,7 +83,7 @@ export class CameraRig {
     const want = span > 0 ? span / VIEW_HEIGHT : 1;
     // Quick to make room, slow to take it back.
     this.wide += (want - this.wide) * (1 - Math.exp(-dt * (want > this.wide ? 6 : 2)));
-    const height = Math.max(VIEW_HEIGHT * this.wide, MIN_WIDTH / this.camera.aspect) * (1 - this.punch);
+    const height = Math.max(VIEW_HEIGHT * this.wide, MIN_VIEW_WIDTH / this.camera.aspect) * (1 - this.punch);
     const distance = height / 2 / Math.tan((FOV * Math.PI) / 360);
     const s = this.trauma * this.trauma * this.shake;
     const t = this.time * 34;

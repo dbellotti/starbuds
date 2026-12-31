@@ -199,7 +199,7 @@
 }
 
 /* A small window: two health bars and six cards still have to fit. */
-@media (max-width: 980px), (max-height: 560px) {
+@media (max-width: 980px), (max-height: 560px), (orientation: portrait) {
   .couch-side { zoom: 0.72; }
   .is-couch .hud-bottom .tip { max-width: 17rem; }
   .draft-solo.is-couch { gap: 1rem; padding: 0.5rem 1rem; }

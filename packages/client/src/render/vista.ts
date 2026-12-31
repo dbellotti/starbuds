@@ -232,8 +232,14 @@ export class Vista {
     // Narrow windows back off instead of cropping the barn or the outer heroes.
     const back = Math.max(1, 1.6 / aspect);
     if (scene === 'title') {
-      cam.position.set(-8 + Math.sin(t * 0.07) * 26, 50 + Math.sin(t * 0.11) * 5, 388 * back);
-      cam.lookAt(26 + Math.sin(t * 0.07) * 9, 78, -100);
+      if (aspect < 1) {
+        // Upright, the menu is under the heroes instead of beside them: centre them, come closer, and look lower.
+        cam.position.set(66 + Math.sin(t * 0.07) * 20, 50 + Math.sin(t * 0.11) * 5, 450 / aspect);
+        cam.lookAt(82 + Math.sin(t * 0.07) * 6, -14, -100);
+      } else {
+        cam.position.set(-8 + Math.sin(t * 0.07) * 26, 50 + Math.sin(t * 0.11) * 5, 388 * back);
+        cam.lookAt(26 + Math.sin(t * 0.07) * 9, 78, -100);
+      }
       shared.uFall.value.set(520, 1500);
       shared.uFocus.value.set(20, 0, 40);
     } else {

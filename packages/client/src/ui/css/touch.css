@@ -43,7 +43,7 @@
 
 /* Phone-sized screens, touched or not: panels use the width there is and scroll the rest. */
 .ui-overlays { overflow: hidden auto; place-items: safe center; padding: 1.4rem max(0.8rem, var(--safe-r)) 0.8rem max(0.8rem, var(--safe-l)); touch-action: pan-y; }
-@media (max-width: 980px), (max-height: 560px) {
+@media (max-width: 980px), (max-height: 560px), (orientation: portrait) {
   .modal { padding: 2.2rem 1.3rem 1rem; }
   .modal-foot { margin-top: 0.8rem; }
   .silo, .build { width: 100%; }
@@ -183,4 +183,32 @@
 @media (max-width: 700px) {
   .summary-players:not([data-count='1']) .stat-list dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .summary-dust > span:last-child { display: none; }
+}
+
+/* Tablets held upright, and tall windows. Phones are asked to turn instead. */
+@media (orientation: portrait) and (min-width: 600.02px) {
+  .title-shade { inset: auto 0 0; width: auto; height: 58%; background: linear-gradient(172deg, rgb(30 24 50 / 0.72) 0 24%, rgb(24 19 40 / 0.9) 24% 40%, rgb(20 16 31 / 0.96) 40%); clip-path: polygon(0 14%, 38% 7%, 61% 11%, 100% 0, 100% 100%, 0 100%); }
+  .title-column { left: 50%; top: auto; bottom: calc(4.5rem + var(--safe-b)); width: 36rem; margin: 0; transform: translateX(-50%); }
+  .logo { width: 100%; margin: 0; }
+  .title-line { margin: 0.4rem 0 1.4rem; font-size: 1.15rem; text-align: center; }
+  .loading, .title-menu { width: 100%; }
+  .title-main { gap: 0.8rem; margin: 1.1rem 0; }
+  .title-main .btn-face { justify-content: center; }
+  .title-small { justify-content: center; }
+
+  .ui .lobby { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 1rem; padding: 1.2rem 1.6rem calc(1.4rem + var(--safe-b) / 2); }
+  .ui .lobby-classes { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .class-name { font-size: 1.6rem; }
+  .class-detail { padding: 1rem 1.3rem; }
+  .ui .lobby-side { grid-area: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 1rem; align-items: stretch; }
+  .lobby-side > * { grid-column: 2; margin: 0; }
+  .lobby-side > :is(.party-box, .record-box) { grid-column: 1; grid-row: 1 / span 6; }
+
+  .summary { gap: 1.4rem; }
+  .summary-players { flex-wrap: wrap; }
+  .summary-players[data-count='4'] { max-width: 40rem; }
+}
+@media (orientation: portrait) and (min-width: 600.02px) and (min-height: 1000px) {
+  .detail-page { grid-template-columns: 19rem minmax(0, 1fr); gap: 1.4rem; }
+  .detail-right { display: flex; }
 }
