@@ -17,6 +17,8 @@ export interface TipState {
   usedSecondary: boolean;
   picks: number;
   friendDown: boolean;
+  /** Fights with mouse and keyboard, and without Auto attack. */
+  aimsByHand: boolean;
 }
 
 interface Tip {
@@ -43,7 +45,8 @@ const TIPS: Tip[] = [
   { id: 'surge', text: 'Hold the ring. Enemies inside slow it down.', when: (x) => x.s.stage.shards.some((shard) => shard.active) },
   { id: 'secondary', text: '{secondary} does the clever thing.',
     touch: 'Tap {secondary}, or drag it to aim.', when: (x) => x.t > 24 && !x.usedSecondary, until: (x) => x.usedSecondary },
-  { id: 'build', text: '{build} shows what you have become.', when: (x) => x.picks > 1 }
+  { id: 'build', text: '{build} shows what you have become.', when: (x) => x.picks > 1 },
+  { id: 'auto', text: 'Rather not aim? {pause}, Settings, Auto attack.', when: (x) => x.aimsByHand && x.t > 45 }
 ];
 
 function readSeen(): Set<string> {

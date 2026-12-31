@@ -44,7 +44,7 @@ export const DRAFT_LINES = {
 export const SETTING_HINTS = {
   quality: 'Auto adjusts itself.',
   reducedFlashing: 'No pulsing, no strobing, softer hits.',
-  autoFire: 'Attacks by itself while an enemy is in range.',
+  autoFire: 'Aims at the nearest enemy and attacks by itself.',
   showStats: 'Frame rate, ping and traffic, top right.',
   shareStats: 'Anonymous. Never your name.'
 };

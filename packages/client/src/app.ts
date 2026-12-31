@@ -9,6 +9,7 @@ import { Assist } from './input/assist';
 import { createNetClient } from './net';
 import { holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
+import { Cursor } from './render/cursor';
 import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
@@ -27,6 +28,7 @@ export async function startApp(): Promise<void> {
   const renderer = createRenderer();
   const input = createInput(canvas);
   const ui = createUi();
+  const cursor = new Cursor(canvas);
 
   const telemetry = new Telemetry(
     createSender(() => settings.shareStats),
@@ -257,13 +259,18 @@ export async function startApp(): Promise<void> {
 
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
+    // Somebody who lets Auto attack aim and leaves the mouse alone has no use for a cursor.
+    const pointer = input.device === 'kbm' && (input.aiming || !settings.autoFire);
+    cursor.show(!input.enabled ? null : pointer ? classIdOf(localId) : 'hidden');
     if (room) {
       const sample = playing ? input.sample(toWorld, origin, toScreen) : idle;
+      const { ax, ay } = sample;
       if (playing && view && input.enabled) {
         const autoFire = settings.autoFire || input.device === 'touch';
         assist.apply(sample, view, input.device, input.aiming, autoFire, classIdOf(localId));
       }
-      if (playing) lastAim = { x: sample.ax, y: sample.ay };
+      // Pings go where the mouse points, even while Auto attack aims elsewhere.
+      if (playing) lastAim = input.device === 'kbm' && input.aiming ? { x: ax, y: ay } : { x: sample.ax, y: sample.ay };
       net.update(sample, now, playing ? guestSample() : null);
     }
 

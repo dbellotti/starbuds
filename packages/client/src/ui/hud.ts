@@ -181,7 +181,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
 
   let artKey = '';
   let buildKey = '';
-  const tipState: TipState = { s: null as unknown as Snapshot, me: null as unknown as PlayerSnap, t: 0, hurt: false, usedSecondary: false, picks: 0, friendDown: false };
+  const tipState: TipState = { s: null as unknown as Snapshot, me: null as unknown as PlayerSnap, t: 0, hurt: false, usedSecondary: false, picks: 0, friendDown: false, aimsByHand: false };
 
   function announce(text: string, tone = ''): void {
     if (calloutQueue.length < 4) calloutQueue.push([text, tone]);
@@ -384,6 +384,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
         tipState.t += dt;
         showHint(tipState.t > 1 && tipState.t < 16);
         tipState.friendDown = friendDown;
+        tipState.aimsByHand = !ctx.settings.autoFire && el.closest<HTMLElement>('.ui')?.dataset.device === 'kbm';
         tips.update(tipState, dt);
       }
 
