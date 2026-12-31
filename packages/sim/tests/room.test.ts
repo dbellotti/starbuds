@@ -340,7 +340,7 @@ test('victory pays out, unlocks the next night, and each player leaves the summa
 });
 
 test('abandon: a guest leaves alone, the host ends it for all, solo gets a summary', () => {
-  const { room, crew: [a, b] } = party(['A', 'B']);
+  const { room, crew: [a, b, c] } = party(['A', 'B', 'C']);
   run(room, 4);
   b.say({ type: 'abandon' });
   assert.equal(b.state.phase, 'lobby');
@@ -348,6 +348,7 @@ test('abandon: a guest leaves alone, the host ends it for all, solo gets a summa
   a.say({ type: 'abandon' });
   assert.equal(a.state.phase, 'summary');
   assert.equal(a.state.summary?.victory, false);
+  assert.deepEqual([a, c].map((s) => s.state.summary?.abandoned), [true, true]);
   assert.equal(room.world, null);
 });
 

@@ -171,18 +171,23 @@ export class World {
 
   private openRecord(p: Player): void {
     p.records.push({
-      stage: this.stage.index, cleared: false, huntSeconds: 0, bossSeconds: 0, level: p.level, damage: 0, taken: 0, downs: 0, hurtBy: {}
+      stage: this.stage.index, cleared: false, huntSeconds: 0, bossSeconds: 0, bossLeft: 1, level: p.level, damage: 0, taken: 0, downs: 0, hurtBy: {}
     });
   }
 
   private keepRecords(): void {
     const { phase } = this.stage;
+    const boss = phase === 'boss' ? this.enemy(this.stage.bossId) : undefined;
     for (const p of this.players) {
       const r = p.records[p.records.length - 1];
       r.level = p.level;
       if (phase === 'hunt') r.huntSeconds += TICK_DT;
       else if (phase === 'boss') r.bossSeconds += TICK_DT;
-      else if (phase === 'cleared') r.cleared = true;
+      else if (phase === 'cleared') {
+        r.cleared = true;
+        r.bossLeft = 0;
+      }
+      if (boss) r.bossLeft = Math.max(0, boss.hp / boss.maxHp);
     }
   }
 
@@ -307,16 +312,17 @@ export class World {
     };
   }
 
-  summary(): RunSummary {
+  summary(abandoned = false): RunSummary {
+    const won = this.outcome === 'victory';
     return {
-      victory: this.outcome === 'victory', seconds: Math.round(this.time), stage: this.stage.index,
+      victory: won, abandoned, seconds: Math.round(this.time), stage: this.stage.index,
       night: this.night, killedBy: this.killedBy,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, classId: p.classId, level: p.level, kills: p.totals.kills,
         damage: Math.round(p.totals.damage), damageTaken: Math.round(p.totals.taken), revives: p.totals.revives,
         stardust: Math.round(p.totals.stardust), build: [...p.buildOrder],
         stages: p.records.map((r) => ({
-          ...r, cleared: r.cleared || (this.outcome === 'victory' && r.stage === this.stage.index),
+          ...r, cleared: r.cleared || (won && r.stage === this.stage.index), bossLeft: won && r.stage === this.stage.index ? 0 : r.bossLeft,
           huntSeconds: Math.round(r.huntSeconds), bossSeconds: Math.round(r.bossSeconds), damage: Math.round(r.damage),
           taken: Math.round(r.taken), hurtBy: Object.fromEntries(Object.entries(r.hurtBy).map(([k, v]) => [k, Math.round(v)]))
         }))

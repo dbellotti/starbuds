@@ -259,6 +259,8 @@ export interface StageRecord {
   huntSeconds: number;
   /** 0 if the boss never woke. */
   bossSeconds: number;
+  /** Share of the boss's health still there on leaving the stage, or at the end. 1 if it never woke. */
+  bossLeft: number;
   /** On leaving the stage, or at the end. */
   level: number;
   damage: number;
@@ -284,6 +286,8 @@ export interface PlayerSummary {
 
 export interface RunSummary {
   victory: boolean;
+  /** The host called it off, so nobody lost. */
+  abandoned: boolean;
   seconds: number;
   stage: number;
   night: number;

@@ -35,6 +35,28 @@ function group<T>(items: T[], by: (item: T) => string): Map<string, T[]> {
   return new Map([...out].sort(([a], [b]) => a.localeCompare(b)));
 }
 
+const FEW_SECONDS = 10_000;
+const FRIENDS = ['co-op', 'couch and co-op'];
+
+/** Everyone in an online game reports it, each under a run id of their own. This puts them back together: they start at
+ * the same moment, or (someone who joined late) end at the same moment in the same place. Two rooms starting within
+ * seconds of each other could be taken for one, but never two hosts. */
+export function games(starts: Row[], ends: Row[]): Row[][] {
+  const end = new Map(ends.map((r) => [str(r.p.run_id), r]));
+  const all: Row[][] = [];
+  const near = (a: Row | undefined, b: Row | undefined, same: string[]): boolean =>
+    !!a && !!b && a.who !== b.who && Math.abs(a.at - b.at) <= FEW_SECONDS && same.every((k) => a.p[k] === b.p[k]);
+  for (const s of [...starts].sort((a, b) => a.at - b.at)) {
+    const friends = FRIENDS.includes(str(s.p.mode));
+    const mine = end.get(str(s.p.run_id));
+    const game = friends && all.find((g) => FRIENDS.includes(str(g[0].p.mode)) && !(s.p.host === true && g.some((o) => o.p.host === true))
+      && g.some((o) => near(o, s, ['night', 'players']) || near(end.get(str(o.p.run_id)), mine, ['night', 'stage', 'phase', 'killed_by'])));
+    if (game) game.push(s);
+    else all.push([s]);
+  }
+  return all;
+}
+
 function shares(counts: Record<string, number>, top = 6): string {
   const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
   return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, top).map(([k, v]) => `${k} ${show((v / total) * 100)}%`).join(', ') || '-';
@@ -58,12 +80,23 @@ export const cardName = (id: string): string => {
 export function report(rows: Row[]): string {
   const of = (event: string): Row[] => rows.filter((r) => r.event === event);
   const starts = of('run_started');
-  const ends = of('run_ended');
-  const stages = of('stage_ended');
+  const played = games(starts, of('run_ended'));
+  const gameOf = new Map(played.flatMap((g, i) => g.map((r) => [str(r.p.run_id), i] as const)));
+  const game = (r: Row): string => String(gameOf.get(str(r.p.run_id)) ?? r.p.run_id);
+  // Builds before 2026-12-31 called it a death for everyone else when the host ended the run.
+  const calledOff = new Map(of('run_ended').filter((r) => r.p.result === 'left' && r.p.host === true).map((r) => [game(r), r.at]));
+  const ends = of('run_ended').map((r) => (r.p.result === 'died' && Math.abs(r.at - (calledOff.get(game(r)) ?? Infinity)) <= FEW_SECONDS
+    ? { ...r, p: { ...r.p, result: 'left', killed_by: null } } : r));
+  const quit = new Set(ends.filter((r) => r.p.result === 'left').map((r) => str(r.p.run_id)));
+  // A stage somebody walked away from is neither cleared nor lost.
+  const stages = of('stage_ended').filter((r) => r.p.cleared === true || !quit.has(str(r.p.run_id)));
   const cards = of('card_chosen');
   const ratings = of('run_rated');
   const out: string[] = [];
   const section = (title: string, lines: string[]): void => void out.push('', `## ${title}`, ...lines);
+
+  /** One row for each game, however many people reported it. */
+  const once = (rs: Row[]): Row[] => [...group(rs, game).values()].map((g) => g.find((r) => r.p.result === 'won' || r.p.result === 'died') ?? g[0]);
 
   /* People */
   const opened = new Set(of('game_opened').map((r) => r.who));
@@ -80,7 +113,7 @@ export function report(rows: Row[]): string {
     if (rs.some((r) => Math.floor(r.at / DAY) === Math.floor(first / DAY) + 1)) back += 1;
   }
   section('People', [
-    `  opened the game: ${opened.size}, started a run: ${players.size}, runs: ${starts.length}`,
+    `  opened the game: ${opened.size}, started a run: ${players.size}, runs: ${starts.length}, games: ${played.length}`,
     `  start a second run: ${rate(again, players.size)}`, `  play again the next day: ${rate(back, old)}`,
     `  on a phone: ${rate([...players.values()].filter((rs) => rs.some((r) => r.p.phone === true)).length, players.size)}`
   ]);
@@ -89,7 +122,11 @@ export function report(rows: Row[]): string {
   const finished = ends.filter((r) => r.p.result === 'won' || r.p.result === 'died');
   const setting = (r: Row): string => `${str(r.p.mode)} night ${num(r.p.night)}`;
   const byRun = group(stages, (r) => str(r.p.run_id));
-  section('Difficulty: finished runs', table([...group(finished, (r) => `${setting(r)} ${str(r.p.hero)}`)].map(([key, rs]) => ({
+  section('Difficulty: finished games', table([...group(once(finished), setting)].map(([where, rs]) => ({
+    where, won: rate(rs.filter((r) => r.p.result === 'won').length, rs.length), 'reached s2': rate(rs.filter((r) => num(r.p.stage) >= 2).length, rs.length),
+    'reached s3': rate(rs.filter((r) => num(r.p.stage) >= 3).length, rs.length), 'groups of players': new Set(rs.map((r) => played[Number(game(r))]?.map((o) => o.who).sort().join() ?? r.who)).size
+  }))));
+  section('Difficulty: finished runs, each player counted', table([...group(finished, (r) => `${setting(r)} ${str(r.p.hero)}`)].map(([key, rs]) => ({
     who: key, won: rate(rs.filter((r) => r.p.result === 'won').length, rs.length),
     'reached s2': rate(rs.filter((r) => num(r.p.stage) >= 2).length, rs.length),
     'reached s3': rate(rs.filter((r) => num(r.p.stage) >= 3).length, rs.length),
@@ -105,18 +142,21 @@ export function report(rows: Row[]): string {
       'mean stage': show(mean(mine.map((r) => num(r.p.stage))), 1)
     };
   })));
-  section('Where and how runs end', table([...group(ends, (r) => `stage ${num(r.p.stage)} ${str(r.p.phase)}`)].map(([where, rs]) => ({
-    where, runs: rs.length, how: shares(tally(rs.map((r) => str(r.p.result)))),
+  section('Where and how games end', table([...group(once(ends), (r) => `stage ${num(r.p.stage)} ${str(r.p.phase)}`)].map(([where, rs]) => ({
+    where, games: rs.length, how: shares(tally(rs.map((r) => str(r.p.result)))),
     killers: shares(tally(rs.filter((r) => r.p.result === 'died').map((r) => str(r.p.killed_by) || 'world')), 4)
   }))));
   section('Stage by stage', table([...group(stages, (r) => `${setting(r)} stage ${num(r.p.stage)}`)].map(([where, rs]) => {
-    const boss = rs.filter((r) => num(r.p.boss_seconds) > 0);
+    const one = once(rs);
+    const boss = one.filter((r) => num(r.p.boss_seconds) > 0);
+    const left = boss.filter((r) => r.p.cleared !== true && typeof r.p.boss_left_percent === 'number');
     const time = rs.map((r) => Math.max(1, num(r.p.hunt_seconds) + num(r.p.boss_seconds)));
     const hurt: Record<string, number> = {};
     for (const r of rs) for (const [k, v] of Object.entries((r.p.hurt_by ?? {}) as Record<string, unknown>)) hurt[k] = (hurt[k] ?? 0) + num(v);
     return {
-      where, cleared: rate(rs.filter((r) => r.p.cleared === true).length, rs.length), 'boss beaten': rate(boss.filter((r) => r.p.cleared === true).length, boss.length),
-      'hunt s': show(median(rs.map((r) => num(r.p.hunt_seconds)))), 'boss s': show(median(boss.filter((r) => r.p.cleared === true).map((r) => num(r.p.boss_seconds)))),
+      where, 'games cleared': rate(one.filter((r) => r.p.cleared === true).length, one.length), 'boss beaten': rate(boss.filter((r) => r.p.cleared === true).length, boss.length),
+      'boss left % if lost': show(median(left.map((r) => num(r.p.boss_left_percent)))),
+      'hunt s': show(median(one.map((r) => num(r.p.hunt_seconds)))), 'boss s': show(median(boss.filter((r) => r.p.cleared === true).map((r) => num(r.p.boss_seconds)))),
       level: show(mean(rs.map((r) => num(r.p.level))), 1), dps: show(mean(rs.map((r, i) => num(r.p.damage) / time[i]))),
       downs: show(mean(rs.map((r) => num(r.p.downs))), 1), 'hurt by': shares(hurt, 5)
     };

@@ -77,5 +77,5 @@ export function summary(victory: boolean, solo: boolean): RunSummary {
     players.push(one(2, 'Juniper <b>Mae</b>', 'frog', [...nodes('frog'), 'grudge', 'grudge', 'shell'], 131),
       one(3, 'Kestrel', 'bat', [...nodes('bat'), 'extra-tail', 'needle-mind'], 140), one(4, 'Old Fenwick Barrow', 'snake', [...nodes('snake'), 'echo'], 122));
   }
-  return { victory, seconds: victory ? 872 : 451, stage: victory ? 2 : 1, night: 2, killedBy: victory ? null : 'harvester', players };
+  return { victory, abandoned: false, seconds: victory ? 872 : 451, stage: victory ? 2 : 1, night: 2, killedBy: victory ? null : 'harvester', players };
 }
