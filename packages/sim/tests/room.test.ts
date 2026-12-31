@@ -522,9 +522,10 @@ test('couch: each player spends and earns their own stardust', () => {
   assert.equal(theirs().runs, 1);
 });
 
-test('couch online: two at one computer play with a friend elsewhere, tied to each other and not to the friend', () => {
+test('couch online: two at one computer play with a friend elsewhere, tied to each other and not to a friend who roams', () => {
   const room = makeRoom();
   const a = new FakeClient(room, 'A');
+  a.say({ type: 'set-together', together: false });
   const c = new FakeClient(room, 'C');
   const guest = c.sit('D');
   assert.deepEqual(a.state.players.map((p) => p.couch), [0, 0, c.id]);
@@ -597,14 +598,18 @@ test('couch online: a full room says so, a removed guest frees the seat, and one
   assert.equal(parseClientMessage({ type: 'couch', message: { type: 'couch', message: null } }), null);
 });
 
-test('stay together: the host ties everybody to one view, but nobody waits for a dead line', () => {
+test('stay together: everybody shares one view unless the host lets them roam, and nobody waits for a dead line', () => {
   const room = makeRoom();
   const a = new FakeClient(room, 'A');
   const b = new FakeClient(room, 'B');
-  b.say({ type: 'set-together', together: true });
-  assert.equal(a.state.together, false, 'only the host decides');
+  assert.equal(b.state.together, true, 'the default online');
+  assert.equal(new FakeClient(makeRoom(true), 'S').state.together, false, 'means nothing alone');
+  b.say({ type: 'set-together', together: false });
+  assert.equal(a.state.together, true, 'only the host decides');
+  a.say({ type: 'set-together', together: false });
+  assert.equal(b.state.together, false);
+  assert.deepEqual(room.screenOf(b.id), [b.id]);
   a.say({ type: 'set-together', together: true });
-  assert.equal(b.state.together, true);
   assert.deepEqual(room.screenOf(b.id), [b.id, a.id]);
   b.say({ type: 'ready', ready: true });
   a.say({ type: 'start' });
