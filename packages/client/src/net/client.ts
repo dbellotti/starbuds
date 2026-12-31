@@ -20,6 +20,10 @@ const GIVE_UP_MS = 58_000;
 const ASLEEP_MS = 15_000;
 /** The server sends something at least every latency echo; this much silence means the line is dead. */
 const SILENCE_MS = 7_000;
+/** The world itself moves 15 times a second. After this long without it a fresh line is quicker than waiting for the old one. */
+const WORLD_SILENCE_MS = 4_000;
+/** Longer between two frames than any hitch: the page was hidden, and what arrived meanwhile says nothing about the line. */
+const AWAY_MS = 1_000;
 const LATENCY_EVERY_MS = 1_000;
 const MAX_STEPS_PER_UPDATE = 5;
 const SEAT_KEY = 'starbuds.seat';
@@ -63,7 +67,7 @@ function release(l: PlayerInput, input: PlayerInput): void {
 
 export class GameClient implements NetClient {
   status: ConnectionStatus = 'idle';
-  readonly stats = { pingMs: 0, kbps: 0, snapshotHz: 0 };
+  readonly stats = { pingMs: 0, kbps: 0, snapshotHz: 0, quietMs: 0 };
   readonly predictor = new Predictor();
   /** For the second player at this computer. */
   readonly guestPredictor = new Predictor();
@@ -94,6 +98,8 @@ export class GameClient implements NetClient {
   private acc = 0;
   private lastUpdate = 0;
   private lastHeard = 0;
+  private lastWorld = 0;
+  private lastFrame = 0;
   private lastLatency = 0;
   /** Smoothed frame time in ticks; how much solo rendering trails so the worker's answer is always in time. */
   private frameTicks = 0.5;
@@ -364,6 +370,7 @@ export class GameClient implements NetClient {
   }
 
   private resetRun(): void {
+    this.lastWorld = performance.now();
     this.timeline.clear(false);
     this.clock.reset();
     this.predictor.reset();
@@ -380,6 +387,7 @@ export class GameClient implements NetClient {
   private onSnapshot(s: Snapshot): void {
     if (!this.level) return;
     const now = performance.now();
+    this.lastWorld = now;
     this.meter.snapshots += 1;
     this.clock.arrived(s.tick, now);
     const me = s.players.find((p) => p.id === this.localId);
@@ -508,15 +516,19 @@ export class GameClient implements NetClient {
   }
 
   private keepAlive(): void {
-    if (!this.link || this.target?.solo !== false || this.status !== 'online') return;
     const now = performance.now();
+    if (now - this.lastFrame > AWAY_MS) this.lastWorld = now;
+    this.lastFrame = now;
+    this.stats.quietMs = 0;
+    if (!this.link || this.target?.solo !== false || this.status !== 'online') return;
+    if (this.room?.phase === 'playing') this.stats.quietMs = now - this.lastWorld;
     if (now - this.lastLatency > LATENCY_EVERY_MS) {
       // Coming back from a hidden tab: ask first, judge the silence later.
       if (now - this.lastLatency > SILENCE_MS / 2) this.lastHeard = now;
       this.lastLatency = now;
       this.link.send({ type: 'latency', time: now });
     }
-    if (now - this.lastHeard > SILENCE_MS) {
+    if (now - this.lastHeard > SILENCE_MS || this.stats.quietMs > WORLD_SILENCE_MS) {
       this.link.close(false);
       this.lost();
     }

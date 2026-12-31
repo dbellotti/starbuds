@@ -35,7 +35,10 @@ test('a run is one start and one end, with where, how and how smoothly', () => {
   t.room(room('lobby'), 1, profile);
   t.room(room('playing'), 1, profile);
   t.room(room('playing'), 1, profile);
-  for (let i = 0; i < 90; i++) t.frame(i < 60 ? 1 / 60 : 1 / 20, 0, 'hunt', 3);
+  for (let i = 0; i < 90; i++) t.frame(i < 60 ? 1 / 60 : 1 / 20, 0, 'hunt', 3, i < 60);
+  t.reconnecting();
+  t.failed();
+  t.failed();
   t.room(room('summary', summary()), 1, profile);
   t.room(room('summary', summary()), 1, profile);
   t.ended('closed');
@@ -44,7 +47,7 @@ test('a run is one start and one end, with where, how and how smoothly', () => {
   assert.ok(sent.every((s) => s.run_id === id));
   assert.deepEqual(end, {
     phone: true, hero: 'hen', mode: 'co-op', together: false, players: 2, host: true, night: 2, run_this_visit: 1, result: 'died', stage: 2, level: 7,
-    seconds: 3, fps: 36, slow_frames_percent: 33, killed_by: 'crow', kills: 31, silo: 3, phase: 'hunt',
+    seconds: 3, fps: 36, slow_frames_percent: 33, frozen_seconds: 1, reconnects: 1, errors: 2, killed_by: 'crow', kills: 31, silo: 3, phase: 'hunt',
     build: ['hen.storm.1', 'twitch'], damage: 900, damage_taken: 88, revives: 0
   });
   assert.deepEqual([sent[2].stage, sent[2].cleared, sent[2].worst, sent[2].downs, sent[2].hunt_seconds], [2, false, 'fox:claw', 2, 40]);

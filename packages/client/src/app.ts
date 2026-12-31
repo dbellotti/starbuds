@@ -14,6 +14,9 @@ import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
 
+/** Enemies that stand still for this long need an explanation. */
+const QUIET_MS = 1000;
+
 export async function startApp(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) throw new Error('Missing #app');
@@ -35,12 +38,15 @@ export async function startApp(): Promise<void> {
     () => ({ phone: isPhone(), build_date: __BUILD_DATE__, controls: input.device, detail: settings.quality })
   );
   window.addEventListener('pagehide', () => telemetry.ended('closed'));
+  window.addEventListener('error', () => telemetry.failed());
 
   let room: RoomState | null = null;
   let localId = 0;
   let guestName = lastGuest();
   /** Set when the host has already told the player why the session is ending. */
   let explained = false;
+  /** The banner is up because the world has stopped arriving, though the line has not been given up yet. */
+  let quiet = false;
 
   const joinCode = new URLSearchParams(location.search).get('room')?.toUpperCase().slice(0, 4) || null;
   const setUrlRoom = (code: string | null): void => {
@@ -176,6 +182,8 @@ export async function startApp(): Promise<void> {
 
   net.onStatus((status) => {
     ui.setStatus(status);
+    quiet = false;
+    if (status === 'reconnecting') telemetry.reconnecting();
     if (status === 'closed' && room) {
       telemetry.ended('disconnected');
       if (!explained) ui.showError('The connection dropped and could not be recovered.');
@@ -273,6 +281,10 @@ export async function startApp(): Promise<void> {
       if (playing) lastAim = input.device === 'kbm' && input.aiming ? { x: ax, y: ay } : { x: sample.ax, y: sample.ay };
       if (input.enabled && input.device === 'gamepad') ui.holdsPad();
       net.update(sample, now, playing ? guestSample() : null);
+      if (net.status === 'online' && quiet !== net.stats.quietMs > QUIET_MS) {
+        quiet = !quiet;
+        ui.setStatus(quiet ? 'reconnecting' : 'online');
+      }
     }
 
     const frame = playing ? net.frame(now) : null;
@@ -288,7 +300,9 @@ export async function startApp(): Promise<void> {
       if (me) {
         origin.x = me.x;
         origin.y = me.y;
-        if (!frame.snapshot.paused) telemetry.frame(dt, frame.snapshot.stage.index, frame.snapshot.stage.phase, me.level);
+        if (!frame.snapshot.paused) {
+          telemetry.frame(dt, frame.snapshot.stage.index, frame.snapshot.stage.phase, me.level, quiet || net.status !== 'online');
+        }
       }
       if (events.length > 0) {
         renderer.handleEvents(events, localId);
