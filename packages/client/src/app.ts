@@ -1,4 +1,4 @@
-import { emptyInput } from '@starbuds/shared';
+import { USUAL_ASPECT, emptyInput, tallness } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerInput, RoomState } from '@starbuds/shared';
 
 import { createAudio } from './audio';
@@ -199,6 +199,9 @@ export async function startApp(): Promise<void> {
         saveProfile(profile);
         ui.setProfile(profile);
         applyRoom(message.room);
+        // The seat may remember how the screen was held before.
+        toldAspect = 0;
+        tellAspect();
         break;
       case 'room':
         applyRoom(message.room);
@@ -224,6 +227,22 @@ export async function startApp(): Promise<void> {
         break;
     }
   });
+
+  /** Turning a tablet mid-run counts too. Screens held sideways all look the same to the sim, so they stay quiet. */
+  let toldAspect = USUAL_ASPECT;
+  function tellAspect(): void {
+    if (!room || canvas.clientHeight === 0) return;
+    const real = Math.round((canvas.clientWidth / canvas.clientHeight) * 100) / 100;
+    const aspect = tallness(real) > 1 ? real : USUAL_ASPECT;
+    if (aspect === toldAspect) return;
+    toldAspect = aspect;
+    net.send({ type: 'view', aspect });
+  }
+  let settling = 0;
+  new ResizeObserver(() => {
+    clearTimeout(settling);
+    settling = window.setTimeout(tellAspect, 150);
+  }).observe(canvas);
 
   function applyRoom(next: RoomState): void {
     room = next;

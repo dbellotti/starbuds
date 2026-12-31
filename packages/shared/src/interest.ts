@@ -10,9 +10,9 @@ const isBoss = (kind: string): boolean => (BOSS_KINDS as readonly string[]).incl
 /**
  * What the people at one screen need to know about; the first is whose connection it is. Players, bosses and the
  * stage always survive. Once all of them are dead they see around every living player, since their camera may follow
- * any of them. Unknown viewers get everything.
+ * any of them. Unknown viewers get everything. `tall`: see `tallness`.
  */
-export function cullSnapshot(s: Snapshot, viewerIds: readonly number[]): Snapshot {
+export function cullSnapshot(s: Snapshot, viewerIds: readonly number[], tall = 1): Snapshot {
   const viewers = s.players.filter((p) => viewerIds.includes(p.id));
   if (viewers.length === 0) return s;
   const mine = (id: number): boolean => viewerIds.includes(id);
@@ -21,7 +21,7 @@ export function cullSnapshot(s: Snapshot, viewerIds: readonly number[]): Snapsho
   const eyes = present.length > 0 ? present : others.length > 0 ? others : viewers;
   const near = (x: number, y: number, pad = 0): boolean => {
     for (const p of eyes) {
-      if (Math.abs(x - p.x) < INTEREST_X + pad && Math.abs(y - p.y) < INTEREST_Y + pad) return true;
+      if (Math.abs(x - p.x) < INTEREST_X + pad && Math.abs(y - p.y) < INTEREST_Y * tall + pad) return true;
     }
     return false;
   };

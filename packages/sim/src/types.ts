@@ -36,6 +36,8 @@ export interface Player extends MoveState {
   classId: ClassId;
   /** See `PlayerSetup.screen`. */
   screen: number;
+  /** Width over height of the screen they play on. Set by the room. */
+  aspect: number;
   /** Their connection is down: nobody has to wait for them. Set by the room. */
   away: boolean;
   input: PlayerInput;

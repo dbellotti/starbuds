@@ -14,6 +14,7 @@ export const NEWS: readonly NewsDay[] = [
     date: '2026-12-31',
     changes: [
       'On iPad, the clock no longer covers the top of the game, and every screen fits when you hold it upright.',
+      'Held upright, enemies walk in from beyond the edge instead of appearing in front of you.',
       'Online, when the connection stalls and enemies stand still, the game says so and reconnects sooner.',
       'Online rooms now start with everyone on one screen. The host can still let friends roam free, in the lobby.',
       'The mouse cursor is a bright target in your animal\'s colour, so you can find it in a fight.',

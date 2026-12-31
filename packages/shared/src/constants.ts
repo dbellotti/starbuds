@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 /** Fixed simulation rate, identical on server, in the solo worker and in client prediction. */
 export const TICK_RATE = 30;
 export const TICK_DT = 1 / TICK_RATE;
@@ -27,6 +27,8 @@ export const MAX_ENEMIES = 160;
 export const VIEW_HEIGHT = 400;
 /** Tall screens see at least this many world units across, and so more of the height. */
 export const MIN_VIEW_WIDTH = 520;
+/** Width over height of a screen, until the client says otherwise. */
+export const USUAL_ASPECT = 16 / 9;
 
 export const CLASS_COLORS = { hen: 0x4ff2e0, frog: 0xff7a3d, bat: 0xb26bff, snake: 0xc8f04a } as const;
 export const HOSTILE_COLOR = 0xff3d8b;
