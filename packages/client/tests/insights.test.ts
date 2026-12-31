@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { rate, report, type Row } from '../../../scripts/insights-report.mts';
+import { games, rate, report, type Row } from '../../../scripts/insights-report.mts';
 
 const DAY = 86_400_000;
 const run = (id: string, who: string, at: number, won: boolean, picked: string): Row[] => {
@@ -33,6 +33,34 @@ test('the report counts people, not events, and judges cards against passing the
   assert.match(text, /crow 75%, fox 25%/);
   assert.match(text, /Twitch +50% .* +100% \(.*n 2\) \? +0% \(.*n 2\)/);
   assert.match(text, /too easy 100%/);
+});
+
+test('friends in one game count as one game, and a host who calls it off is nobody\'s loss', () => {
+  const duo = (tag: string, at: number, clear: boolean, hostLeft = false): Row[] => ['host', 'guest'].flatMap((who, i) => {
+    const p = { run_id: `${tag}-${who}`, hero: 'hen', mode: 'co-op', night: 1, players: 2, host: i === 0 };
+    const result = hostLeft && i === 0 ? 'left' : 'died';
+    const end = at + 60_000 + i * 3000;
+    return [
+      { event: 'run_started', at: at + i * 2000, who, p },
+      { event: 'stage_ended', at: end, who, p: { ...p, stage: 1, cleared: clear, hunt_seconds: 50, boss_seconds: 20, boss_left_percent: clear ? 0 : 30, hurt_by: {} } },
+      { event: 'run_ended', at: end, who, p: { ...p, result, stage: clear ? 2 : 1, phase: 'boss', killed_by: hostLeft ? null : 'fox', seconds: 60, build: [] } }
+    ];
+  });
+  const rows = [...duo('a', 0, false), ...duo('b', 200_000, true), ...duo('c', 400_000, false, true)];
+  const of = (event: string): Row[] => rows.filter((r) => r.event === event);
+  assert.deepEqual(games(of('run_started'), of('run_ended')).map((g) => g.length), [2, 2, 2]);
+  const text = report(rows);
+  assert.match(text, /runs: 6, games: 3/);
+  assert.match(text, /co-op night 1 +0% \(.*n 2\) \? +50% \(.*n 2\) .* 1$/m);
+  assert.match(text, /co-op night 1 stage 1 +50% \(.*n 2\) \? +50% \(.*n 2\) \? +30 /);
+});
+
+test('someone who joined late is matched by how the game ended; two rooms at once stay two', () => {
+  const start = (id: string, who: string, at: number, host: boolean): Row => ({ event: 'run_started', at, who, p: { run_id: id, mode: 'co-op', night: 1, players: 2, host } });
+  const end = (id: string, who: string, at: number): Row => ({ event: 'run_ended', at, who, p: { run_id: id, night: 1, stage: 1, phase: 'boss', killed_by: 'howler' } });
+  const late = games([start('a', 'p1', 0, true), start('b', 'p2', 90_000, false)], [end('a', 'p1', 200_000), end('b', 'p2', 201_000)]);
+  assert.deepEqual(late.map((g) => g.length), [2]);
+  assert.equal(games([start('a', 'p1', 0, true), start('b', 'p2', 1000, true)], []).length, 2);
 });
 
 test('no players yet is a report, not a crash', () => {
