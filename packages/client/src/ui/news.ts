@@ -13,6 +13,7 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2026-12-31',
     changes: [
+      'Online rooms now start with everyone on one screen. The host can still let friends roam free, in the lobby.',
       'The mouse cursor is a bright target in your animal\'s colour, so you can find it in a fight.',
       'With a mouse, Auto attack now aims at the nearest enemy too. Turn it on in Settings.',
       'On a phone with a controller, the thumb buttons leave as soon as you use a stick or attack.'

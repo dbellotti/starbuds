@@ -89,12 +89,14 @@ export class Room {
   private founder: string | null = null;
   private opened = false;
   private night = 1;
-  private together = false;
+  /** Online friends share one view until the host lets them roam. A solo room is one screen anyway. */
+  private together: boolean;
   private outcomeTicks = 0;
 
   constructor(private readonly options: RoomOptions) {
     this.code = options.code;
     this.solo = options.solo;
+    this.together = !options.solo;
   }
 
   /* ----- Lifecycle ----- */
