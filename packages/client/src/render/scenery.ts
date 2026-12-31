@@ -186,8 +186,8 @@ export function drawHeroGround(b: Brush, players: PlayerSnap[], colorOf: (id: nu
 export function drawLocalRing(b: Brush, players: PlayerSnap[], colorOf: (id: number) => Rgb, localId: number, guestId = 0): void {
   for (const p of players) {
     if ((p.id !== localId && p.id !== guestId) || p.status !== 'alive') continue;
-    b.decals.round(Shape.shock, p.x, p.y, 20, DARK, 0.6, 0, 5, 5);
-    b.decals.round(Shape.shock, p.x, p.y, 18.5, colorOf(p.id), 1, 0, 2.4, 5, 0.25);
+    b.decals.round(Shape.ring, p.x, p.y, 20, DARK, 0.6, 0, 5);
+    b.decals.round(Shape.ring, p.x, p.y, 18.5, colorOf(p.id), 1, 0, 2.4, 0, 0.25);
   }
 }
 
