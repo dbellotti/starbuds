@@ -7,6 +7,7 @@ import { modal, setDisabled, whoTabs } from './ctx';
 import type { Ctx } from './ctx';
 import { gem, h } from './dom';
 import { focusable, setAdjust } from './nav';
+import { NEWS, markNewsRead, newsDate, unreadNews } from './news';
 import { stacksOf, statLines } from './stats';
 import { SETTING_HINTS } from './words';
 
@@ -134,6 +135,29 @@ export function createHowto(ctx: Ctx): Overlay {
     closeRow(ctx, 'Got it')
   );
   return { el, refresh: () => {} };
+}
+
+/* ---------- What's new ---------- */
+
+export function createNews(ctx: Ctx): Overlay {
+  // Lines take focus so that a keyboard or controller can walk down the list, which scrolls.
+  const lines: HTMLElement[] = [];
+  const line = (text: string): HTMLElement => {
+    const li = focusable(h('li', '', gem(), h('span', '', text)));
+    lines.push(li);
+    return li;
+  };
+  const list = h('div', 'news-list', ...NEWS.map((day) => h('section', '', h('h3', '', newsDate(day.date)), h('ul', '', ...day.changes.map(line)))));
+  const el = modal('What\'s new', 'news', list, closeRow(ctx));
+  return {
+    el,
+    refresh() {
+      const unread = unreadNews(ctx.profile.runs > 0);
+      lines.forEach((li, i) => li.classList.toggle('is-new', i < unread));
+      markNewsRead();
+      list.scrollTop = 0;
+    }
+  };
 }
 
 /* ---------- Full screen on phones whose browser will not give it up ---------- */

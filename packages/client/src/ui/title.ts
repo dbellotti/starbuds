@@ -2,6 +2,7 @@ import { needsHomeScreen } from '../phone';
 import type { Ctx } from './ctx';
 import { bindFill, gem, h } from './dom';
 import { focusable, move } from './nav';
+import { unreadNews } from './news';
 import { LOGO_GEM, drawLogo } from './type/logo';
 
 const NAME_KEY = 'starbuds.name';
@@ -76,10 +77,23 @@ export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
     code.input.value = code.input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   });
 
+  const newsDot = h('i', 'news-dot');
+  const news = ctx.button(['What\'s new', newsDot], () => {
+    ctx.open('news');
+    showNewsDot();
+  }, 'quiet');
+  /** Opening the list is what marks it read. */
+  const showNewsDot = (): void => {
+    const unread = unreadNews(ctx.profile.runs > 0) > 0;
+    newsDot.hidden = !unread;
+    news.setAttribute('aria-label', unread ? 'What\'s new, with changes since your last visit' : 'What\'s new');
+  };
+
   const small = h(
     'div', 'title-small',
     ctx.button('Settings', () => ctx.open('settings'), 'quiet'),
     ctx.button('How to play', () => ctx.open('howto'), 'quiet'),
+    news,
     needsHomeScreen() && ctx.button('Full screen', () => ctx.open('homescreen'), 'quiet'),
     ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
@@ -151,6 +165,7 @@ export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
       if (next) join.querySelector('.btn-face')?.replaceChildren(`Join room ${next}`);
       loading.hidden = true;
       menu.hidden = false;
+      showNewsDot();
       layout();
     },
     setBusy(on) {

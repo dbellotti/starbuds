@@ -14,7 +14,7 @@ import { createLobby } from './lobby';
 import type { LobbyScreen } from './lobby';
 import { focusFirst, isTextField, move } from './nav';
 import type { Direction } from './nav';
-import { createBuild, createHomescreen, createHowto, createLeave, createPause, createSettings, createSilo } from './overlays';
+import { createBuild, createHomescreen, createHowto, createLeave, createNews, createPause, createSettings, createSilo } from './overlays';
 import type { Overlay } from './overlays';
 import { createSummary } from './summary';
 import type { SummaryScreen } from './summary';
@@ -50,7 +50,7 @@ class Ui implements GameUi {
   private readonly overlays = new Map<OverlayName, Overlay>();
   private readonly makers: Record<OverlayName, (ctx: Ctx) => Overlay> = {
     settings: createSettings, howto: createHowto, silo: createSilo, pause: createPause, build: createBuild, leave: createLeave,
-    homescreen: createHomescreen
+    homescreen: createHomescreen, news: createNews
   };
   private stack: Array<{ name: OverlayName; from: Element | null }> = [];
   private view: View | null = null;

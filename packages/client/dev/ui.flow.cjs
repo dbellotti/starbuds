@@ -37,7 +37,7 @@ const BASE = process.env.UI_URL ?? 'http://localhost:7815/dev/ui.html';
   await press('ArrowUp');
   await page.keyboard.type('wasd 123r');
   assert.equal(await page.inputValue('.name-field input'), 'wasd 123r');
-  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown');
+  await press('ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown');
   assert.match(await focused(), /Settings/);
 
   await press('Enter');
@@ -52,7 +52,7 @@ const BASE = process.env.UI_URL ?? 'http://localhost:7815/dev/ui.html';
   assert.match(await focused(), /Settings/);
 
   // Two presses from the title to playing.
-  await press('ArrowUp', 'ArrowUp', 'ArrowUp');
+  await press('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp');
   assert.match(await focused(), /Play solo/);
   await press('Enter');
   assert.equal(await view(), 'lobby');
