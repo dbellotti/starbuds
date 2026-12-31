@@ -19,7 +19,7 @@ const scene = params.get('s') ?? 'title';
 const root = document.getElementById('app') as HTMLElement;
 const log: ClientMessage[] = [];
 let settings: Settings = { ...DEFAULT_SETTINGS };
-if (!params.has('tips')) localStorage.setItem('starbuds.tips', JSON.stringify(['revive', 'ult', 'dash', 'rift', 'boss', 'move', 'shard', 'surge', 'secondary', 'build']));
+if (!params.has('tips')) localStorage.setItem('starbuds.tips', JSON.stringify(['revive', 'ult', 'dash', 'rift', 'boss', 'move', 'shard', 'surge', 'secondary', 'build', 'auto']));
 
 function placeholderArt(): Art {
   const draw = (seed: string, color: number, size: number, letter: string): HTMLCanvasElement => {

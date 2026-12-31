@@ -259,14 +259,18 @@ export async function startApp(): Promise<void> {
 
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
-    cursor.show(!input.enabled ? null : input.device === 'kbm' ? classIdOf(localId) : 'hidden');
+    // Somebody who lets Auto attack aim and leaves the mouse alone has no use for a cursor.
+    const pointer = input.device === 'kbm' && (input.aiming || !settings.autoFire);
+    cursor.show(!input.enabled ? null : pointer ? classIdOf(localId) : 'hidden');
     if (room) {
       const sample = playing ? input.sample(toWorld, origin, toScreen) : idle;
+      const { ax, ay } = sample;
       if (playing && view && input.enabled) {
         const autoFire = settings.autoFire || input.device === 'touch';
         assist.apply(sample, view, input.device, input.aiming, autoFire, classIdOf(localId));
       }
-      if (playing) lastAim = { x: sample.ax, y: sample.ay };
+      // Pings go where the mouse points, even while Auto attack aims elsewhere.
+      if (playing) lastAim = input.device === 'kbm' && input.aiming ? { x: ax, y: ay } : { x: sample.ax, y: sample.ay };
       net.update(sample, now, playing ? guestSample() : null);
     }
 

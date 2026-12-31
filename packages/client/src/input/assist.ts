@@ -9,15 +9,26 @@ const REACH: Record<ClassId, number> = { hen: 270, frog: 66, bat: 135, snake: 21
 const NOTICE = 90;
 /** The current target must be beaten by this much, or the aim would flicker between two equals. */
 const LOYALTY = 30;
+/** Frames outnumber sent inputs: the mouse keeps the aim this long after a skill, so that it is sure to be in the one that casts it. */
+const HAND_MS = 120;
 
 /**
  * Aims and attacks for players who asked for it (Auto attack) or have nothing to aim with: keyboard alone, or a
- * pad with the right stick at rest, or thumbs on glass. Never overrides a hand that is aiming.
+ * pad with the right stick at rest, or thumbs on glass. Never overrides a hand that is aiming, with one exception:
+ * a mouse always points somewhere, so with Auto attack on it only aims skills and dashes.
  */
 export class Assist {
   private target = 0;
+  private handUntil = -Infinity;
 
-  apply(input: PlayerInput, view: RenderFrame, device: InputDevice, aiming: boolean, autoFire: boolean, classId: ClassId): void {
+  apply(
+    input: PlayerInput, view: RenderFrame, device: InputDevice, pointing: boolean, autoFire: boolean, classId: ClassId, now = performance.now()
+  ): void {
+    let aiming = pointing;
+    if (pointing && autoFire && device === 'kbm') {
+      if (input.secondary || input.ultimate || input.dash) this.handUntil = now + HAND_MS;
+      aiming = now < this.handUntil;
+    }
     const attacking = input.primary || input.secondary || input.ultimate;
     if (!autoFire && (aiming || !attacking)) return;
     const { snapshot, localId } = view;

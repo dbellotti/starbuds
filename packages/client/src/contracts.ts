@@ -22,7 +22,7 @@ export interface Settings {
   screenShake: number; // 0..1
   damageNumbers: boolean;
   reducedFlashing: boolean;
-  /** Hold primary automatically while an enemy is in range. */
+  /** Aim at the nearest enemy and hold primary while it is in range. A mouse still aims the skills. */
   autoFire: boolean;
   showStats: boolean;
   /** Send anonymous play statistics; see telemetry.ts. */

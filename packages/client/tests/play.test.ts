@@ -37,13 +37,32 @@ test('assist aims for hands that cannot, and never for hands that are aiming', (
   assert.deepEqual([mouse.ax, mouse.ay], [999, 999]);
 });
 
-test('auto attack fires in reach only, and leaves the aim to a moving mouse', () => {
+test('auto attack aims and fires for a mouse, in reach only, and leaves a tilted stick alone', () => {
   const near = input({});
   new Assist().apply(near, view(foe(5, 100)), 'kbm', true, true, 'hen');
-  assert.deepEqual([near.primary, near.ax], [true, 999]);
+  assert.deepEqual([near.primary, near.ax, near.ay], [true, 100, 0]);
+  const stick = input({});
+  new Assist().apply(stick, view(foe(5, 100)), 'gamepad', true, true, 'hen');
+  assert.deepEqual([stick.primary, stick.ax], [true, 999]);
   const far = input({});
   new Assist().apply(far, view(foe(5, 900)), 'kbm', true, true, 'hen');
   assert.equal(far.primary, false);
+});
+
+test('with auto attack on, the mouse still aims skills, long enough for the input that casts them', () => {
+  const near = view(foe(5, 100));
+  for (const skill of ['secondary', 'ultimate', 'dash'] as const) {
+    const assist = new Assist();
+    const aimAt = (part: Partial<PlayerInput>, pointing: boolean, now: number): number => {
+      const sample = input(part);
+      assist.apply(sample, near, 'kbm', pointing, true, 'hen', now);
+      return sample.ax;
+    };
+    assert.equal(aimAt({ [skill]: true }, true, 1000), 999, skill);
+    assert.equal(aimAt({}, true, 1050), 999, `${skill}, just let go`);
+    assert.equal(aimAt({}, true, 1200), 100, `${skill}, a while later`);
+    assert.equal(aimAt({ [skill]: true }, false, 5000), 100, `${skill} without a mouse`);
+  }
 });
 
 test('the music follows the run, and the last boss ends in victory rather than back in the crater', () => {
