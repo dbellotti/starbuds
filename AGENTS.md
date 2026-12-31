@@ -26,6 +26,7 @@ Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `d
 - No downloaded art or audio: meshes, icons, music and SFX are generated in code. Match `docs/art/`.
 - Bump `PROTOCOL_VERSION` when messages or the codec change.
 - `client/src/telemetry.ts` and `client/public/privacy.html` describe the same thing: change them together, and never send names, room codes or typed text.
+- When a change is one players would notice while playing, add a line at the top of `client/src/ui/news.ts` in the same pull request. It is the "What's new" list on the title screen. Leave out internals, statistics, docs and small polish.
 - Two spaces, single quotes, strict TypeScript.
 
 ## Deploying

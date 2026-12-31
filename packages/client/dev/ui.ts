@@ -198,9 +198,9 @@ function show(name: string): void {
     case 'flow': ui.showTitle(null); return;
     case 'lobby': setRoom(room(solo, 'lobby', [])); return;
     case 'silo': setRoom(room(true, 'lobby', [])); [...document.querySelectorAll<HTMLElement>('.silo-button')][0].click(); return;
-    case 'settings': case 'howto':
+    case 'settings': case 'howto': case 'news':
       ui.showTitle(null);
-      document.querySelectorAll<HTMLElement>('.title-small .btn')[base === 'settings' ? 0 : 1].click();
+      document.querySelectorAll<HTMLElement>('.title-small .btn')[['settings', 'howto', 'news'].indexOf(base)].click();
       return;
     case 'hud': play(snapshot('hunt', [me, ...mates])); return;
     case 'ready': play(snapshot('hunt', [player(1, { ult: 1, hp: 22, shield: 0 }), ...mates])); return;

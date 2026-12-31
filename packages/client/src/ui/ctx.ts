@@ -7,7 +7,7 @@ import { gem, h } from './dom';
 import type { Child } from './dom';
 import { focusable } from './nav';
 
-export type OverlayName = 'settings' | 'howto' | 'silo' | 'pause' | 'build' | 'leave' | 'homescreen';
+export type OverlayName = 'settings' | 'howto' | 'silo' | 'pause' | 'build' | 'leave' | 'homescreen' | 'news';
 
 const BUCKETS = [48, 64, 96, 128, 192, 256, 384, 512];
 
