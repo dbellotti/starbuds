@@ -19,7 +19,9 @@ export const Shape = {
   /** Soft dark blob under airborne things. */
   blob: 8,
   /** Jagged radial cracks. */
-  crack: 9
+  crack: 9,
+  /** Unbroken ring: `inner` = thickness. */
+  ring: 10
 } as const;
 
 const quad = (): THREE.BufferGeometry => {
@@ -104,14 +106,15 @@ void main() {
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
     a = max(a, outline * 0.55);
     glow = 0.0;
-  } else if (shape == 4) {
+  } else if (shape == 4 || shape == 10) {
     float r = ngon(vP, 22.0);
     float ang = atan(vP.y, vP.x) / 6.2831853 + 0.5;
     float seg = floor(ang * 22.0);
-    float thick = inner * (0.55 + 0.45 * hash(vec2(seg, seed)));
+    float thick = shape == 10 ? inner : inner * (0.55 + 0.45 * hash(vec2(seg, seed)));
     float d = abs(r - (R - thick * 0.5)) - thick * 0.5;
     float w = fwidth(r);
-    a = smoothstep(w, -w, d) * step(0.16, hash(vec2(seg, seed + 3.0)));
+    a = smoothstep(w, -w, d);
+    if (shape == 4) a *= step(0.16, hash(vec2(seg, seed + 3.0)));
     a = max(a, smoothstep(R - inner * 4.0, R, r) * step(r, R) * 0.22);
   } else if (shape == 5) {
     float r = length(vP);
