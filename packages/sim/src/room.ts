@@ -314,7 +314,7 @@ export class Room {
         break;
       case 'abandon':
         if (!world || !seat.inRun) return;
-        if (isHost) this.finish(world);
+        if (isHost) this.finish(world, !world.outcome);
         else for (const s of [...this.guestsOf(seat), seat]) if (s.inRun) this.leaveRun(s, world);
         break;
       case 'pause':
@@ -471,8 +471,8 @@ export class Room {
   }
 
   /** Ends the run for everyone: victory, defeat or abandoned. */
-  private finish(world: World): void {
-    const summary = world.summary();
+  private finish(world: World, abandoned = false): void {
+    const summary = world.summary(abandoned);
     this.world = null;
     for (const seat of this.seats) {
       if (!seat.inRun) continue;

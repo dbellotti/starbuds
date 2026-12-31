@@ -46,7 +46,6 @@ interface Run {
 export class Telemetry {
   private run: Run | null = null;
   private runs = 0;
-  private quitting = false;
   private draft: Draft | null = null;
   private draftAt = 0;
   /** The finished run a verdict belongs to. */
@@ -56,11 +55,6 @@ export class Telemetry {
 
   opened(returning: boolean): void {
     this.send('game_opened', { ...this.context(), returning });
-  }
-
-  /** The player asked to give up, so the summary that follows is not a death. */
-  quit(): void {
-    this.quitting = true;
   }
 
   /** Cards appeared, or (null) went away. */
@@ -94,7 +88,6 @@ export class Telemetry {
         this.run.build = me.build;
         return;
       }
-      this.quitting = false;
       this.last = null;
       this.run = {
         id: randomId(), phase: 'intro', build: me.build, silo: Object.values(profile.ranks).reduce((a, b) => a + b, 0),
@@ -115,7 +108,7 @@ export class Telemetry {
       this.run.build = mine.build;
       this.stages(this.run, mine);
     }
-    const result = summary.victory ? 'won' : this.quitting ? 'left' : 'died';
+    const result = summary.victory ? 'won' : summary.abandoned ? 'left' : 'died';
     this.last = this.run;
     this.ended(result, {
       killed_by: result === 'died' ? summary.killedBy : null, kills: mine?.kills ?? 0, damage: mine?.damage ?? 0,
@@ -127,6 +120,7 @@ export class Telemetry {
     for (const s of mine.stages) {
       this.send('stage_ended', {
         ...this.context(), ...this.about(run), stage: s.stage + 1, cleared: s.cleared, hunt_seconds: s.huntSeconds, boss_seconds: s.bossSeconds,
+        boss_left_percent: s.bossSeconds > 0 ? Math.ceil(s.bossLeft * 100) : null,
         level: s.level, damage: s.damage, damage_taken: s.taken, downs: s.downs, hurt_by: s.hurtBy,
         worst: Object.entries(s.hurtBy).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
       });

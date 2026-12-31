@@ -8,8 +8,8 @@ import { payload, Telemetry } from '../src/telemetry';
 type Sent = Record<string, unknown> & { event: string };
 
 const STAGES = [
-  { stage: 0, cleared: true, huntSeconds: 100, bossSeconds: 30, level: 5, damage: 700, taken: 20, downs: 0, hurtBy: { crow: 20 } },
-  { stage: 1, cleared: false, huntSeconds: 40, bossSeconds: 0, level: 7, damage: 200, taken: 68, downs: 2, hurtBy: { crow: 8, 'fox:claw': 60 } }
+  { stage: 0, cleared: true, huntSeconds: 100, bossSeconds: 30, bossLeft: 0, level: 5, damage: 700, taken: 20, downs: 0, hurtBy: { crow: 20 } },
+  { stage: 1, cleared: false, huntSeconds: 40, bossSeconds: 12, bossLeft: 0.413, level: 7, damage: 200, taken: 68, downs: 2, hurtBy: { crow: 8, 'fox:claw': 60 } }
 ];
 const profile = { ...emptyProfile(), ranks: { grain: 2, spite: 1 } };
 const draft: Draft = { id: 9, kind: 'mutation', rerolls: 1, cards: ['twitch', 'moss-coat', 'third-eye'].map((id) => ({ id, kind: 'mutation', rarity: 'common' })) };
@@ -19,7 +19,7 @@ const room = (phase: RoomState['phase'], over: object = {}): RoomState => ({
 }) as unknown as RoomState;
 const summary = (over: object = {}): object => ({
   summary: {
-    victory: false, seconds: 60, stage: 1, night: 2, killedBy: 'crow',
+    victory: false, abandoned: false, seconds: 60, stage: 1, night: 2, killedBy: 'crow',
     players: [{ id: 1, name: 'Secret Sam', classId: 'hen', level: 7, kills: 31, damage: 900, damageTaken: 88, revives: 0, build: ['hen.storm.1', 'twitch'], stages: STAGES }], ...over
   }
 });
@@ -47,6 +47,7 @@ test('a run is one start and one end, with where, how and how smoothly', () => {
     seconds: 3, fps: 36, slow_frames_percent: 33, killed_by: 'crow', kills: 31, silo: 3, phase: 'hunt',
     build: ['hen.storm.1', 'twitch'], damage: 900, damage_taken: 88, revives: 0
   });
+  assert.deepEqual([sent[1].boss_left_percent, sent[2].boss_left_percent], [0, 42]);
   assert.deepEqual([sent[2].stage, sent[2].cleared, sent[2].worst, sent[2].downs, sent[2].hunt_seconds], [2, false, 'fox:claw', 2, 40]);
 });
 
@@ -56,19 +57,18 @@ test('winning, giving up, leaving, losing the line and closing the tab are told 
   start();
   t.room(room('summary', summary({ victory: true, killedBy: null })), 1, profile);
   start();
-  t.quit();
-  t.room(room('summary', summary()), 1, profile);
-  start();
   t.room(room('summary', summary()), 1, profile);
   start();
   t.room(room('lobby'), 1, profile);
+  start();
+  t.room(room('summary', summary({ abandoned: true })), 1, profile);
   for (const how of ['disconnected', 'closed'] as const) {
     start();
     t.ended(how);
   }
   const ends = sent.filter((s) => s.event === 'run_ended');
-  assert.deepEqual(ends.map((s) => s.result), ['won', 'left', 'died', 'left', 'disconnected', 'closed']);
-  assert.equal(ends[1].killed_by, null);
+  assert.deepEqual(ends.map((s) => s.result), ['won', 'died', 'left', 'left', 'disconnected', 'closed']);
+  assert.equal(ends[3].killed_by, null);
   assert.equal(sent.filter((s) => s.event === 'run_started').at(-1)?.run_this_visit, 6);
 });
 

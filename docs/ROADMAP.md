@@ -25,7 +25,7 @@ Rerun with `npm run simulate`; per-class figures move by 14 points or more betwe
 
 Play statistics go to PostHog: `game_opened`, `run_started`, `card_chosen`, `stage_ended`, `run_ended`, `run_rated`
 (see `client/src/telemetry.ts`). `npm run insights` turns them into a balance report. Every player in a co-op run reports
-it, so filter on `host = true` to count runs. Bots cannot say what is fun: where they and people disagree, believe people.
+it under a run id of their own; the report puts them back together (`games` in `scripts/insights-report.mts`). Bots cannot say what is fun: where they and people disagree, believe people.
 
 Open, most valuable first:
 - People playing it. Balance has only been tuned against bots, and nobody has listened to the music critically.

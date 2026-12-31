@@ -88,7 +88,6 @@ export async function startApp(): Promise<void> {
         net.sendGuest(message);
         return;
       }
-      if (message.type === 'abandon') telemetry.quit();
       if (message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
       if (message.type === 'draft-reroll') telemetry.chose(message.draftId, null);
       net.send(message);
