@@ -81,7 +81,8 @@ export interface NetClient {
   onMessage(listener: (message: Exclude<ServerMessage, { type: 'snapshot' }>) => void): () => void;
   onStatus(listener: (status: ConnectionStatus) => void): () => void;
   readonly status: ConnectionStatus;
-  readonly stats: { pingMs: number; kbps: number; snapshotHz: number };
+  /** `quietMs`: how long an online run has gone without news of the world, so everything but the local player stands still. */
+  readonly stats: { pingMs: number; kbps: number; snapshotHz: number; quietMs: number };
 }
 
 /* ---------- Input ---------- */

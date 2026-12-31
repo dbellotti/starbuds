@@ -40,6 +40,11 @@ interface Run {
   build: string[];
   frames: number;
   slow: number;
+  /** Seconds the world stood still for want of news from the server. */
+  frozen: number;
+  reconnects: number;
+  /** Script errors. Only how many. */
+  errors: number;
 }
 
 /** Works out runs starting and ending from what the app sees anyway. */
@@ -99,7 +104,7 @@ export class Telemetry {
       this.run = {
         id: randomId(), phase: 'intro', build: me.build, silo: Object.values(profile.ranks).reduce((a, b) => a + b, 0),
         hero: me.classId, solo: room.solo, couch: room.players.some((p) => p.couch === localId), together: room.together, players: room.players.length, host: me.isHost, night: room.night,
-        seconds: 0, stage: 0, level: 1, frames: 0, slow: 0
+        seconds: 0, stage: 0, level: 1, frames: 0, slow: 0, frozen: 0, reconnects: 0, errors: 0
       };
       this.runs += 1;
       this.send('run_started', { ...this.context(), ...this.about(this.run) });
@@ -134,7 +139,7 @@ export class Telemetry {
   }
 
   /** Once per drawn frame of an unpaused run. */
-  frame(dt: number, stage: number, phase: StagePhase, level: number): void {
+  frame(dt: number, stage: number, phase: StagePhase, level: number, frozen = false): void {
     const run = this.run;
     if (!run) return;
     run.seconds += dt;
@@ -143,6 +148,17 @@ export class Telemetry {
     run.level = level;
     run.frames += 1;
     if (dt > SLOW_FRAME) run.slow += 1;
+    if (frozen) run.frozen += dt;
+  }
+
+  /** The line dropped, or was given up on. */
+  reconnecting(): void {
+    if (this.run) this.run.reconnects += 1;
+  }
+
+  /** Something in the page threw. */
+  failed(): void {
+    if (this.run) this.run.errors += 1;
   }
 
   ended(result: RunResult, more: Fields = {}): void {
@@ -152,7 +168,8 @@ export class Telemetry {
     this.send('run_ended', {
       ...this.context(), ...this.about(run), result, stage: run.stage + 1, phase: run.phase, build: run.build, level: run.level, seconds: Math.round(run.seconds),
       fps: run.seconds > 0 ? Math.round(run.frames / run.seconds) : 0,
-      slow_frames_percent: run.frames > 0 ? Math.round((run.slow / run.frames) * 100) : 0, ...more
+      slow_frames_percent: run.frames > 0 ? Math.round((run.slow / run.frames) * 100) : 0,
+      frozen_seconds: Math.round(run.frozen), reconnects: run.reconnects, errors: run.errors, ...more
     });
   }
 
