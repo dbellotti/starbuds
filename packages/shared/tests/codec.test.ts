@@ -248,6 +248,11 @@ test('interest: far things vanish, bosses, players and own hits do not', () => {
   assert.deepEqual(one.enemies.map((e) => e.id), [101, 103]);
   assert.equal(one.players.length, 2);
   assert.equal(one.events.length, 1);
+  const [me] = s.players;
+  s.enemies.push({ ...enemy(r, 104), kind: 'fox', x: me.x, y: me.y - 700 });
+  assert.ok(!cullSnapshot(s, [1]).enemies.some((e) => e.id === 104));
+  assert.ok(cullSnapshot(s, [1], 1.9).enemies.some((e) => e.id === 104), 'an upright screen shows more ground');
+  s.enemies.pop();
   s.players[0].status = 'dead';
   assert.deepEqual(cullSnapshot(s, [1]).enemies.map((e) => e.id), [102, 103]);
 });

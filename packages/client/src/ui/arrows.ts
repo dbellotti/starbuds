@@ -1,4 +1,4 @@
-import { VIEW_HEIGHT } from '@starbuds/shared';
+import { MIN_VIEW_WIDTH, VIEW_HEIGHT } from '@starbuds/shared';
 import type { ClassId, Snapshot } from '@starbuds/shared';
 
 import { bind, bindClass, bindShow, gem, h, pointer } from './dom';
@@ -51,15 +51,19 @@ export class Arrows {
     });
   }
 
-  resize(rem: number): void {
-    this.halfW = window.innerWidth / 2;
-    this.halfH = window.innerHeight / 2;
+  get aspect(): number {
+    return this.halfW / this.halfH;
+  }
+
+  resize(rem: number, width: number, height: number): void {
+    this.halfW = width / 2;
+    this.halfH = height / 2;
     this.rem = rem;
   }
 
-  /** `me` is the middle of the picture, `view` its height in world units. */
+  /** `me` is the middle of the picture, `view` its height in world units before a tall screen adds to it. */
   update(s: Snapshot, me: Eye, classOf: (id: number) => ClassId, view = VIEW_HEIGHT): void {
-    this.view = view;
+    this.view = Math.max(view, MIN_VIEW_WIDTH / this.aspect);
     const hunting = s.stage.phase === 'hunt' || s.stage.phase === 'boss';
     // Three equal arrows are three questions. The nearest shard is the answer.
     let nearest = -1;

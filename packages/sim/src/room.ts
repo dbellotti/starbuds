@@ -1,5 +1,5 @@
 import {
-  CLASS_IDS, MAX_NIGHT, MAX_PLAYERS, META_UPGRADES, SNAPSHOT_EVERY, xpForLevel
+  CLASS_IDS, MAX_NIGHT, MAX_PLAYERS, META_UPGRADES, SNAPSHOT_EVERY, USUAL_ASPECT, tallness, xpForLevel
 } from '@starbuds/shared';
 import type {
   ClassId, ClientMessage, CouchMessage, Draft, GameEvent, PlayerInput, Profile, RoomPlayer, RoomState, RunSummary, ServerMessage, Snapshot
@@ -43,6 +43,8 @@ interface Seat {
   link: RoomLink | null;
   /** Set for a second player at somebody's computer: they come, go and get ready with that person. */
   owner: Seat | null;
+  /** Width over height of their screen. */
+  aspect: number;
   lostAt: number;
   /** Gone long enough that somebody present should be host instead. */
   lapsed: boolean;
@@ -180,6 +182,11 @@ export class Room {
     return [seat.id, ...others.map((s) => s.id)];
   }
 
+  /** How much more height a player's screen shows than usual. */
+  tallnessOf(playerId: number): number {
+    return tallness(this.seat(playerId)?.aspect ?? USUAL_ASPECT);
+  }
+
   /** A message from the second player at somebody's computer. */
   private receiveCouch(owner: Seat, message: Extract<ClientMessage, { type: 'couch' }>['message'], now: number): void {
     const [guest] = this.guestsOf(owner);
@@ -294,6 +301,10 @@ export class Room {
         if (!isHost) return;
         if (!this.start(seat)) return;
         break;
+      case 'view':
+        seat.aspect = message.aspect;
+        this.tellAspect(seat);
+        return;
       case 'draft-pick':
         world?.pickDraft(seat.id, message.draftId, message.index);
         this.syncDraft(seat);
@@ -437,6 +448,12 @@ export class Room {
     seat.draft = null;
     seat.events = [];
     seat.input.reset();
+    this.tellAspect(seat);
+  }
+
+  private tellAspect(seat: Seat): void {
+    const body = this.world?.player(seat.id);
+    if (body) body.aspect = seat.aspect;
   }
 
   /** A friend arrives mid-run: beside a living team mate, and near their level. */
@@ -527,7 +544,7 @@ export class Room {
     const taken = new Set(this.seats.map((s) => s.classId));
     return {
       id, name: cleanName(hello.name), classId: CLASS_IDS.find((c) => !taken.has(c)) ?? CLASS_IDS[0], ready: false,
-      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, owner: null, lostAt: 0, lapsed: false,
+      token: this.options.makeToken(), profile: cleanProfile(hello.profile), link: null, owner: null, aspect: USUAL_ASPECT, lostAt: 0, lapsed: false,
       input: new InputQueue(), inRun: false, summary: null, events: [], levelVersion: 0, draft: null,
       inputLimit: new RateLimit(90, 120), commandLimit: new RateLimit(15, 40), pingLimit: new RateLimit(2, 4)
     };

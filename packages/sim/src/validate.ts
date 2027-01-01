@@ -1,4 +1,4 @@
-import { CLASS_IDS, MAX_NIGHT, META_UPGRADES, clamp, emptyProfile } from '@starbuds/shared';
+import { CLASS_IDS, MAX_NIGHT, META_UPGRADES, USUAL_ASPECT, clamp, emptyProfile } from '@starbuds/shared';
 import type { ClassId, ClientMessage, PlayerInput, Profile } from '@starbuds/shared';
 
 /** Everything here takes data from a stranger: any type, any size, any value. Nothing here may throw. */
@@ -80,6 +80,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return { type: 'set-night', night: int(raw.night, 1, MAX_NIGHT) };
     case 'set-together':
       return { type: 'set-together', together: raw.together === true };
+    case 'view':
+      return { type: 'view', aspect: num(raw.aspect, 0.4, 4, USUAL_ASPECT) };
     case 'couch': {
       if (raw.message === null) return { type: 'couch', message: null };
       const message = isBag(raw.message) && raw.message.type !== 'couch' ? parseClientMessage(raw.message) : null;

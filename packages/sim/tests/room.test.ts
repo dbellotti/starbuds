@@ -356,14 +356,14 @@ test('hostile input: a fuzzed client cannot crash the room, poison the sim or fl
   const { room, crew: [a, b] } = party(['A', 'B']);
   const r = new Rng(8);
   const types = ['hello', 'input', 'pick-class', 'ready', 'set-night', 'start', 'draft-pick', 'draft-reroll',
-    'ping-world', 'buy-meta', 'back-to-lobby', 'pause', 'latency', 'nope', '__proto__'];
+    'ping-world', 'buy-meta', 'back-to-lobby', 'pause', 'latency', 'view', 'nope', '__proto__'];
   const values: unknown[] = [NaN, Infinity, -1, 1e300, 0.5, null, undefined, '', 'x'.repeat(5000), '__proto__',
     'constructor', {}, [], [[]], true, { seq: NaN }, { seq: 5, mx: NaN, my: Infinity, ax: 'a', ay: -1e308, dash: 'yes' },
     { seq: 1e9, mx: 1e9, my: -1e9 }, { ranks: { grain: 1e9, constructor: 5 } }];
   for (let i = 0; i < 6000; i += 1) {
     const m: Record<string, unknown> = { type: r.pick(types) };
     for (const k of ['input', 'classId', 'ready', 'night', 'draftId', 'index', 'x', 'y', 'id', 'paused', 'time',
-      'profile', 'name', 'token', 'room']) if (r.chance(0.5)) m[k] = r.pick(values);
+      'profile', 'name', 'token', 'room', 'aspect']) if (r.chance(0.5)) m[k] = r.pick(values);
     room.receive(b.id, r.chance(0.05) ? r.pick(values) : m, clock);
     if (i % 5 === 0) run(room, 1, () => room.world?.players.forEach((p) => (p.hp = p.stats.maxHp)));
   }
@@ -632,4 +632,22 @@ test('stay together: everybody shares one view unless the host lets them roam, a
     a.move(1);
   });
   assert.ok(apart() > TETHER_X + 200, String(apart()));
+});
+
+test('how a screen is held reaches the run, whenever it is said, and outlives the run', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  a.say({ type: 'view', aspect: 0.7 });
+  a.say({ type: 'start' });
+  assert.equal(room.world?.player(a.id)?.aspect, 0.7);
+  assert.ok(room.tallnessOf(a.id) > 1.8);
+  a.say({ type: 'view', aspect: 1.5 });
+  assert.equal(room.world?.player(a.id)?.aspect, 1.5);
+  assert.equal(room.tallnessOf(a.id), 1);
+  a.say({ type: 'view', aspect: 0 });
+  assert.equal(room.world?.player(a.id)?.aspect, 0.4, 'nobody sees a mile of forest');
+  a.say({ type: 'abandon' });
+  a.say({ type: 'back-to-lobby' });
+  a.say({ type: 'start' });
+  assert.equal(room.world?.player(a.id)?.aspect, 0.4);
 });

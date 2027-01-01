@@ -7,7 +7,7 @@ import { queueDraft } from './drafts';
 import { HEART_RANGE } from './enemies/heart';
 import { findSpot, mindOf } from './enemies/kit';
 import { firstFarm, spawnEnemy } from './enemies/spawn';
-import { spawnElite, spawnGroup, spawnPoint } from './enemies/waves';
+import { seenUpright, spawnElite, spawnGroup, spawnPoint } from './enemies/waves';
 import { spawnPickup } from './pickups';
 import { healPlayer } from './players';
 import type { Player } from './types';
@@ -223,6 +223,7 @@ function recycle(w: World): void {
     if (!near) return;
     const d = Math.hypot(near.x - e.x, near.y - e.y);
     if (d < 620 && !(d > 420 && field.distance(e.x, e.y) > 1300)) continue;
+    if (seenUpright(w, e.x, e.y)) continue;
     const spot = spawnPoint(w);
     if (!spot) return;
     e.x = spot.x;

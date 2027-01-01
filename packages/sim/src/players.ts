@@ -1,4 +1,4 @@
-import { CLASSES, META_UPGRADES, TICK_DT, emptyInput, stepMovement, tether, xpForLevel } from '@starbuds/shared';
+import { CLASSES, META_UPGRADES, TICK_DT, USUAL_ASPECT, emptyInput, stepMovement, tether, xpForLevel } from '@starbuds/shared';
 
 import { queueDraft } from './drafts';
 import { batDash, batPrimary, batSecondary, batUltimate, stepBat } from './players/bat';
@@ -23,7 +23,7 @@ export function createPlayer(w: World, setup: PlayerSetup): Player {
   const ranks: Record<string, number> = {};
   for (const id of Object.keys(META_UPGRADES)) ranks[id] = setup.ranks[id] ?? 0;
   const p: Player = {
-    id: setup.id, name: setup.name, classId: setup.classId, screen: setup.screen ?? 0, away: false, ranks,
+    id: setup.id, name: setup.name, classId: setup.classId, screen: setup.screen ?? 0, away: false, aspect: USUAL_ASPECT, ranks,
     x: w.level.spawn.x, y: w.level.spawn.y, vx: 0, vy: 0, dashT: 0, dashX: 0, dashY: 0, dashHeld: false,
     input: emptyInput(), prev: emptyInput(), aim: 0, status: 'alive', action: 'none', actionT: 0, hp: 0,
     shield: 0, shieldT: 0, iframes: 0, level: 1 + ranks.headstart, xp: 0, primaryCd: 0, secondaryCd: 0,
