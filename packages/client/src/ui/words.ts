@@ -53,6 +53,6 @@ export const SETTING_HINTS = {
 export const COUCH_LINES: Record<GuestState, string> = {
   none: '',
   waiting: 'Then press A on their controller. No controller? Press Enter to use the arrow keys.',
-  pad: 'Left and right change your animal. Up opens your Silo.',
-  keys: 'Left and right change your animal. Up opens your Silo. Attacks are automatic.'
+  pad: '',
+  keys: ''
 };

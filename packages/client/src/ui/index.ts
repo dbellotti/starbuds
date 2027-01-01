@@ -230,7 +230,10 @@ class Ui implements GameUi {
     }
     if (action.startsWith('nav-')) {
       const before = document.activeElement;
-      move(scope, action.slice(4) as Direction);
+      const dir = action.slice(4) as Direction;
+      if (scope === this.lobby?.el && this.lobby.steer(dir)) return;
+      move(scope, dir);
+      if (scope === this.lobby?.el) this.lobby.settle();
       if (document.activeElement !== before) this.ctx.sound('hover');
     }
   }

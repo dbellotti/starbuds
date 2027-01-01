@@ -64,6 +64,9 @@
 .couch-side { position: absolute; z-index: 1; left: 1.2rem; bottom: 1.25rem; display: grid; gap: 0.6rem; justify-items: start; }
 .couch-side.is-right { left: auto; right: 1.2rem; justify-items: end; }
 .couch-side:empty { display: none; }
+/* Each has their own under their health. */
+.is-couch .xp { display: none; }
+.health .own-xp { height: 0.6rem; margin-top: 0.22rem; --fill: var(--gem); }
 .is-couch .hud-bottom { bottom: 6.6rem; }
 .is-couch .hud-bottom .tip { max-width: 26rem; }
 .couch-side .build-strip { position: static; width: 25rem; }

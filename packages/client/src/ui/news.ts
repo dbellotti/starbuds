@@ -13,6 +13,8 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2026-12-31',
     changes: [
+      'Two at one computer each have their own experience bar, under their health.',
+      'Choosing animals together is clearer: both picks light up with your names, and you can read about both at once.',
       'Online, when the connection stalls and enemies stand still, the game says so and reconnects sooner.',
       'Online rooms now start with everyone on one screen. The host can still let friends roam free, in the lobby.',
       'The mouse cursor is a bright target in your animal\'s colour, so you can find it in a fight.',
