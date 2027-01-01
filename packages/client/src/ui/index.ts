@@ -83,6 +83,7 @@ class Ui implements GameUi {
     window.addEventListener('pointerup', (event) => this.secondFinger(event));
     window.matchMedia('(orientation: portrait)').addEventListener('change', (event) => event.matches && isPhone() && this.away());
     window.addEventListener('resize', () => this.resize());
+    new ResizeObserver(() => this.resize()).observe(this.root);
     window.addEventListener('blur', () => this.away());
     window.addEventListener('gamepaddisconnected', () => this.away());
     document.addEventListener('visibilitychange', () => document.hidden && this.away());
@@ -379,6 +380,6 @@ class Ui implements GameUi {
   private resize(): void {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     this.title.resize();
-    this.hud?.resize(rem);
+    this.hud?.resize(rem, this.root.clientWidth, this.root.clientHeight);
   }
 }

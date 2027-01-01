@@ -1,4 +1,4 @@
-import { AFFIX_IDS, ENEMIES, VIEW_HEIGHT, circleBlocked, couchCentre, couchSpan } from '@starbuds/shared';
+import { AFFIX_IDS, ENEMIES, MIN_VIEW_WIDTH, VIEW_HEIGHT, circleBlocked, couchCentre, couchSpan, tallness } from '@starbuds/shared';
 import type { AffixId, EnemyKind } from '@starbuds/shared';
 
 import type { World } from '../world';
@@ -11,6 +11,13 @@ const VIEW_X = 385;
 const VIEW_Y = 255;
 const NEAR = 330;
 const FAR = 480;
+/** Where the edges of an upright screen meet the ground, as shares of the view's height; see render/cameraRig.ts. */
+const TALL_UP = 0.752;
+const TALL_DOWN = 0.513;
+/** The far end of the picture is wider than the near end. */
+const TALL_SPREAD = 0.154;
+/** The camera leans ahead, and bodies have a size. */
+const TALL_MARGIN = 60;
 
 interface Group {
   kind: EnemyKind;
@@ -58,7 +65,23 @@ function pickGroup(w: World): Group {
   return GROUPS[0];
 }
 
+/** On somebody's upright screen. The usual check below was measured for screens held sideways. */
+export function seenUpright(w: World, x: number, y: number): boolean {
+  const here = w.players.filter((p) => p.status !== 'dead' && !p.away);
+  for (const p of here) {
+    if (tallness(p.aspect) === 1) continue;
+    const crew = p.screen === 0 ? [p] : here.filter((q) => q.screen === p.screen);
+    const at = couchCentre(crew);
+    const height = Math.max(couchSpan(crew, p.aspect), MIN_VIEW_WIDTH / p.aspect);
+    const up = at.y - y;
+    if (up > height * TALL_UP + TALL_MARGIN || -up > height * TALL_DOWN + TALL_MARGIN) continue;
+    if (Math.abs(at.x - x) < (height / 2 + up * TALL_SPREAD) * p.aspect + TALL_MARGIN) return true;
+  }
+  return false;
+}
+
 function seen(w: World, x: number, y: number): boolean {
+  if (seenUpright(w, x, y)) return true;
   for (const screen of new Set(w.players.map((p) => p.screen))) {
     const couch = w.players.filter((p) => p.screen === screen && p.status !== 'dead' && !p.away);
     if (screen === 0 || couch.length < 2) continue;
@@ -82,7 +105,8 @@ export function spawnPoint(w: World): { x: number; y: number } | null {
     if (Math.hypot(p.vx, p.vy) > 60 && w.rng.chance(0.45)) a = Math.atan2(p.vy, p.vx) + w.rng.range(-0.9, 0.9);
     const r = w.rng.range(NEAR, FAR);
     const x = p.x + Math.cos(a) * r;
-    const y = p.y + Math.sin(a) * r;
+    // Upright screens reach further up and down than FAR, and not everything should come from the sides.
+    const y = p.y + Math.sin(a) * r * (1 + (tallness(p.aspect) - 1) * 0.7);
     if (seen(w, x, y) || circleBlocked(w.level, x, y, WALK_RADIUS)) continue;
     const path = field.distance(x, y);
     if (path === Infinity) continue;

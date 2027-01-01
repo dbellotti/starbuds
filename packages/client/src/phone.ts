@@ -14,6 +14,18 @@ const installed = (): boolean =>
   window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
+/**
+ * An iPhone or iPad icon opens the page underneath the clock and battery, and blurs whatever is there. The blur stays
+ * away from a solid bar that is fixed to the top edge, so there is one, and `.is-home` in base.css starts the game below it.
+ */
+export function clearStatusBar(): void {
+  if ((navigator as Navigator & { standalone?: boolean }).standalone !== true) return;
+  document.documentElement.classList.add('is-home');
+  const bar = document.createElement('div');
+  bar.className = 'status-bar';
+  document.body.append(bar);
+}
+
 const canFullscreen = (): boolean => {
   const page = document.documentElement as WebkitElement;
   return typeof page.requestFullscreen === 'function' || typeof page.webkitRequestFullscreen === 'function';

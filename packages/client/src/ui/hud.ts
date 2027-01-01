@@ -36,7 +36,7 @@ export interface Hud {
   update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
   handleEvents(events: GameEvent[], localId: number): void;
   /** Rare: window size or scale changed. */
-  resize(rem: number): void;
+  resize(rem: number, width: number, height: number): void;
   /** Moves the skills under the right thumb, or back beside the health bar. */
   setTouch(on: boolean): void;
 }
@@ -365,7 +365,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
       const crew = s.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
       const shares = crew.length > 1;
       const eye = shares ? { id: frame.localId, ...couchCentre(crew) } : watched(s.players, frame.localId, frame.guestId) ?? me;
-      arrows.update(s, eye, classOf, shares ? couchSpan(crew, window.innerWidth / window.innerHeight) : VIEW_HEIGHT);
+      arrows.update(s, eye, classOf, shares ? couchSpan(crew, arrows.aspect) : VIEW_HEIGHT);
 
       if (now > calloutUntil) {
         const next = calloutQueue.shift();
@@ -431,7 +431,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
       }
     },
 
-    resize: (rem) => arrows.resize(rem),
+    resize: (rem, width, height) => arrows.resize(rem, width, height),
 
     setTouch(on) {
       arrows.pad = on;

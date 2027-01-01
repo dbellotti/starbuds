@@ -317,6 +317,8 @@ export type ClientMessage =
   | { type: 'set-night'; night: number }
   | { type: 'set-together'; together: boolean }
   | { type: 'start' }
+  /** Width over height of the sender's screen. Upright screens show more ground, and enemies must arrive from beyond it. */
+  | { type: 'view'; aspect: number }
   | { type: 'draft-pick'; draftId: number; index: number }
   | { type: 'draft-reroll'; draftId: number }
   | { type: 'ping-world'; x: number; y: number }

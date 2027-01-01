@@ -254,7 +254,7 @@
 .who-tabs .btn-face { gap: 0.5rem; }
 
 /* Below the size where type stops shrinking, the class picker keeps what you choose with and drops the reading. */
-@media (max-width: 980px), (max-height: 560px) {
+@media (max-width: 980px), (max-height: 560px), (orientation: portrait) {
   .lobby { grid-template-columns: minmax(0, 1fr) 17rem; gap: 0.6rem 0.9rem; padding: 0.8rem 1.2rem; }
   .lobby-top { min-height: 2.8rem; gap: 0.9rem; }
   .lobby-top h1 { font-size: 1.6rem; }

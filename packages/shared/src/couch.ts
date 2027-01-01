@@ -1,5 +1,5 @@
 import { circleBlocked } from './collision';
-import { PLAYER_RADIUS, VIEW_HEIGHT } from './constants';
+import { MIN_VIEW_WIDTH, PLAYER_RADIUS, VIEW_HEIGHT } from './constants';
 import type { LevelData } from './level';
 
 /** How far apart people sharing one screen may get. Sized so that `couchSpan` never has to shrink them by much. */
@@ -25,6 +25,9 @@ export function couchSpan(heroes: readonly Spot[], aspect: number): number {
   if (x1 < x0) return VIEW_HEIGHT;
   return Math.max(VIEW_HEIGHT, (x1 - x0 + MARGIN_X * 2) / aspect, (y1 - y0) * SQUASH + MARGIN_Y * 2);
 }
+
+/** How many times the usual height a lone player sees. 1 for every screen held sideways. */
+export const tallness = (aspect: number): number => Math.max(1, MIN_VIEW_WIDTH / aspect / VIEW_HEIGHT);
 
 /** Midpoint of everyone on the couch: where the camera stands. */
 export function couchCentre(heroes: readonly Spot[]): Spot {
