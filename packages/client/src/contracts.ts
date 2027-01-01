@@ -37,11 +37,11 @@ export const DEFAULT_SETTINGS: Settings = {
 export type Verdict = 'too easy' | 'just right' | 'too hard';
 
 /** Whose surroundings the screen shows: the local hero, or whoever is still standing once they are gone. */
-export function watched(players: PlayerSnap[], localId: number, guestId = 0): PlayerSnap | undefined {
+export function watched(players: PlayerSnap[], localId: number, guestIds: readonly number[] = []): PlayerSnap | undefined {
   const mine = players.find((p) => p.id === localId);
   if (mine && mine.status !== 'dead') return mine;
-  const guest = players.find((p) => p.id === guestId);
-  if (guest && guest.status !== 'dead') return guest;
+  const guest = players.find((p) => guestIds.includes(p.id) && p.status !== 'dead');
+  if (guest) return guest;
   return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
 }
 
@@ -51,8 +51,8 @@ export function watched(players: PlayerSnap[], localId: number, guestId = 0): Pl
 export interface RenderFrame {
   snapshot: Snapshot;
   localId: number;
-  /** The second player at this computer, 0 without one. */
-  guestId: number;
+  /** Everyone else at this computer, in the order they sat down. */
+  guestIds: readonly number[];
   /** Everybody the picture has to hold: whoever plays here, and all friends when the host keeps them together. */
   crew: readonly number[];
 }
@@ -67,13 +67,14 @@ export interface NetClient {
   leave(): void;
   send(message: ClientMessage): void;
   /** Call once per animation frame with fresh input. Sends at TICK_RATE and advances prediction. */
-  update(input: PlayerInput, nowMs: number, guest?: PlayerInput | null): void;
-  /** The second player at this computer, 0 without one. Added from the lobby only. */
-  readonly guestId: number;
+  update(input: PlayerInput, nowMs: number, guests?: ReadonlyMap<number, PlayerInput>): void;
+  /** Everyone else at this computer, in the order they sat down. Added from the lobby only. */
+  readonly guestIds: readonly number[];
   addGuest(name: string, profile: Profile): void;
-  dropGuest(): void;
-  sendGuest(message: Exclude<ClientMessage, { type: 'couch' }>): void;
-  onGuest(listener: (message: CouchMessage) => void): () => void;
+  dropGuest(id: number): void;
+  sendGuest(id: number, message: Exclude<ClientMessage, { type: 'couch' }>): void;
+  /** `id` is who the message is for, 0 for somebody who could not be seated. */
+  onGuest(listener: (message: CouchMessage, id: number) => void): () => void;
   /** Null until in a run. */
   frame(nowMs: number): RenderFrame | null;
   /** Events whose moment has arrived on the interpolated timeline. Drained by the call. */
@@ -102,14 +103,15 @@ export interface InputSource {
   /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick, a dragged thumb. */
   readonly aiming: boolean;
   /** Non-gameplay buttons: 'pause' | 'build' | 'ping' | 'card1' | 'card2' | 'card3' | 'reroll' | menu navigation. */
-  onAction(listener: (action: InputAction, guest: boolean) => void): () => void;
+  /** `from` is null for the host. */
+  onAction(listener: (action: InputAction, from: GuestInput | null) => void): () => void;
   rumble(strength: number, ms: number): void;
   dispose(): void;
-  /** Hands the next controller to press a button, or the arrow keys on Enter, to a second player. */
-  awaitGuest(joined: (how: GuestDevice) => void): void;
-  /** Stops waiting, and gives any claimed controls back. */
-  dropGuest(): void;
-  readonly guest: GuestInput | null;
+  /** Hands the next free controller to press a button, or the arrow keys on Enter, to one more player. */
+  awaitGuest(joined: (guest: GuestInput) => void): void;
+  stopWaiting(): void;
+  /** Gives somebody's controls back. */
+  dropGuest(guest: GuestInput): void;
 }
 
 export type GuestDevice = 'pad' | 'keys';
@@ -172,7 +174,7 @@ export interface AudioEngine {
 /* ---------- UI ---------- */
 
 export interface UiActions {
-  /** `couch` goes straight on to asking for a second player. */
+  /** `couch` goes straight on to asking for another player. */
   startSolo(name: string, couch?: boolean): void;
   createRoom(name: string): void;
   joinRoom(name: string, code: string): void;
@@ -183,13 +185,22 @@ export interface UiActions {
   sound(sound: UiSound): void;
   /** The player's own verdict on the run they just finished. */
   rate(verdict: Verdict): void;
-  /** Second player at this computer: ask for one, or stop asking or playing. */
-  guest(wanted: boolean): void;
+  /** One more player at this computer: start or stop asking for them. */
+  askGuest(on: boolean): void;
   /** What they are called. Their progress is kept under it, so it is settled before they join. */
   nameGuest(name: string): void;
+  removeGuest(id: number): void;
 }
 
-export type GuestState = 'none' | 'waiting' | GuestDevice;
+/** Somebody else at this computer, as the interface knows them. The first player is not one of them. */
+export interface LocalGuest {
+  /** 0 until the room has given them a seat. */
+  id: number;
+  name: string;
+  /** Null after a reload, until they have said what they are holding. */
+  device: GuestDevice | null;
+  profile: Profile;
+}
 
 export interface GameUi {
   mount(root: HTMLElement, actions: UiActions, renderer: Pick<GameRenderer, 'portrait' | 'icon'>): void;
@@ -202,12 +213,14 @@ export interface GameUi {
   setStatus(status: ConnectionStatus): void;
   /** `playerId` is whoever the cards are for. */
   setDraft(draft: Draft | null, playerId?: number): void;
-  setGuest(state: GuestState, id: number, name?: string, profile?: Profile): void;
+  /** `asking`: the name suggested for the player being waited for, null while nobody is. */
+  setGuests(guests: readonly LocalGuest[], asking: string | null): void;
   showError(message: string): void;
   /** Every frame during a run. Must not touch the DOM unless a value changed. */
   update(frame: RenderFrame, perf: { fps: number; pingMs: number; drawCalls: number; kbps: number }): void;
   handleEvents(events: GameEvent[], localId: number): void;
-  handleAction(action: InputAction, guest?: boolean): void;
+  /** `from` is a guest's id, 0 for the host. */
+  handleAction(action: InputAction, from?: number): void;
   /** Every frame of a fight in which a controller is what was used last. Sticks and attacks are not actions. */
   holdsPad(): void;
   /** True when gameplay input should be blocked. */

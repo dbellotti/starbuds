@@ -232,7 +232,7 @@
 .summary-dust .gem, .summary-dust strong { font-size: 2.4rem; }
 .summary-dust.is-done strong { color: var(--stardust); }
 
-/* ---------- Second player at this computer ---------- */
+/* ---------- More players at this computer ---------- */
 .couch-box { display: grid; gap: 0.7rem; }
 .couch-box:not(.is-idle) { margin-bottom: auto; }
 .couch-box p { font-size: 0.95rem; }
@@ -251,13 +251,22 @@
 .couch-rows { display: grid; gap: 0.7rem; }
 .couch-rows[hidden] { display: none; }
 .couch-rows li { display: flex; gap: 0.7rem; align-items: flex-start; }
-.couch-rows li > div { min-width: 0; }
+.couch-rows:has(li:nth-child(3)) li { align-items: center; min-height: 1.7rem; }
+.couch-rows:has(li:nth-child(3)) { gap: 0.35rem; }
+.couch-rows li > div { flex: 1; min-width: 0; }
+.couch-name { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ui .btn.remove { flex: none; min-height: 1.7rem; font-size: 0.85rem; }
 .couch-rows .dim { margin-top: 0.15rem; }
 .is-couch .pickers { left: 0.6rem; justify-items: center; z-index: 1; }
 .is-couch .pickers .who { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; padding: 0.15rem 0.6rem 0.15rem 0.2rem; font-size: 0.95rem; }
 .is-couch .pickers .seat { background: #1b1020; color: var(--gem); }
 .class-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem; }
-.class-duo[hidden] { display: none; }
+.class-duo[hidden], .duo-half[hidden] { display: none; }
+.class-duo[data-count='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; }
+.class-duo[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.1rem; padding-inline: 1.1rem; }
+/* Names and pictures only: four columns are too narrow to read in. */
+.class-duo:is([data-count='3'], [data-count='4']) .abilities p { display: none; }
+.class-duo:is([data-count='3'], [data-count='4']) .abilities li { align-items: center; }
 .duo-who { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
 .duo-who .who { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .duo-pages { display: grid; }

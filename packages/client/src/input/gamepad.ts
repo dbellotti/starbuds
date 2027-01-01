@@ -39,9 +39,10 @@ export class GamepadInput {
   secondary = false;
   dash = false;
   ultimate = false;
-  /** Somebody else's controller: never listen to it. */
-  skip = -1;
-  private index = -1;
+  /** Other people's controllers: never listen to them. */
+  skip: ReadonlySet<number> = new Set();
+  /** The one listened to, -1 before there is any. */
+  index = -1;
   private raf = 0;
   private readonly was: boolean[] = [];
   private nav: InputAction | null = null;
@@ -79,11 +80,11 @@ export class GamepadInput {
     if (typeof navigator.getGamepads !== 'function') return null;
     const pads = navigator.getGamepads();
     if (this.only >= 0) return pads[this.only]?.connected ? pads[this.only] : null;
-    if (this.index === this.skip) this.index = -1;
+    if (this.skip.has(this.index)) this.index = -1;
     const current = this.index >= 0 ? pads[this.index] : null;
     if (current?.connected) return current;
     for (const p of pads) {
-      if (p?.connected && p.index !== this.skip && p.buttons.length >= 10) {
+      if (p?.connected && !this.skip.has(p.index) && p.buttons.length >= 10) {
         this.index = p.index;
         return p;
       }

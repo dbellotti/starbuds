@@ -1,7 +1,7 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { GuestDevice, InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
+import type { GuestInput, InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
 import { GamepadInput } from './gamepad';
 import { Guest, isGuestKey } from './guest';
 import { KeyboardMouse } from './keyboardMouse';
@@ -11,10 +11,12 @@ import { TouchInput } from './touch';
 class Input implements InputSource {
   private on = false;
   device: InputDevice = 'kbm';
-  guest: Guest | null = null;
-  /** Stops waiting for a second player. */
+  private guests: Guest[] = [];
+  /** Stops waiting for another player. */
   private wait: AbortController | null = null;
-  private readonly listeners = new Set<(action: InputAction, guest: boolean) => void>();
+  /** While waiting: the controller the host asked with and keeps, -1 for none. */
+  private own = -1;
+  private readonly listeners = new Set<(action: InputAction, from: GuestInput | null) => void>();
   private readonly kbm: KeyboardMouse;
   private readonly pad: GamepadInput;
   private readonly touch: TouchInput;
@@ -39,7 +41,7 @@ class Input implements InputSource {
     const playing = (): boolean => this.enabled;
     const fire = (action: InputAction): void => {
       // The button somebody presses to join must not also press whatever has the focus.
-      if (!this.wait) this.tell(action, false);
+      if (!this.wait || (this.own >= 0 && this.own === this.pad.index)) this.tell(action, null);
     };
     this.kbm = new KeyboardMouse(canvas, playing, fire, () => (this.device = 'kbm'));
     this.pad = new GamepadInput(playing, fire, () => (this.device = 'gamepad'));
@@ -89,41 +91,44 @@ class Input implements InputSource {
     return input;
   }
 
-  onAction(listener: (action: InputAction, guest: boolean) => void): () => void {
+  onAction(listener: (action: InputAction, from: GuestInput | null) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 
-  private tell(action: InputAction, guest: boolean): void {
-    for (const listener of this.listeners) listener(action, guest);
+  private tell(action: InputAction, from: GuestInput | null): void {
+    for (const listener of this.listeners) listener(action, from);
   }
 
-  awaitGuest(joined: (how: GuestDevice) => void): void {
-    this.dropGuest();
+  awaitGuest(joined: (guest: GuestInput) => void): void {
+    this.stopWaiting();
     const wait = new AbortController();
     this.wait = wait;
     const join = (pad: number | null): void => {
       wait.abort();
       this.wait = null;
-      this.pad.skip = pad ?? -1;
-      this.kbm.reserved = pad === null ? isGuestKey : null;
+      const guest: Guest = new Guest(pad, () => this.enabled, (action) => this.tell(action, guest));
+      this.guests.push(guest);
+      this.share();
       this.kbm.releaseAll();
-      this.guest = new Guest(pad, () => this.enabled, (action) => this.tell(action, true));
-      joined(this.guest.device);
+      joined(guest);
     };
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
       // Capturing, so that the button that asked for a player does not hear it too.
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (!e.repeat) join(null);
+      if (!e.repeat && !this.guests.some((g) => g.device === 'keys')) join(null);
     }, { signal: wait.signal, capture: true });
     // Whatever is held down while asking has to be let go first.
     const held = new Set(pressedPads());
+    // A host who asked with a controller keeps it, until they pick up the mouse or the keyboard.
+    this.own = this.device === 'gamepad' ? this.pad.index : -1;
     const poll = (): void => {
       if (wait.signal.aborted) return;
+      if (this.device !== 'gamepad') this.own = -1;
       const now = pressedPads();
-      const fresh = now.find((i) => !held.has(i));
+      const fresh = now.find((i) => i !== this.own && !held.has(i) && !this.guests.some((g) => g.padIndex === i));
       for (const i of held) if (!now.includes(i)) held.delete(i);
       if (fresh === undefined) requestAnimationFrame(poll);
       else join(fresh);
@@ -131,13 +136,23 @@ class Input implements InputSource {
     requestAnimationFrame(poll);
   }
 
-  dropGuest(): void {
+  stopWaiting(): void {
     this.wait?.abort();
     this.wait = null;
-    this.guest?.dispose();
-    this.guest = null;
-    this.pad.skip = -1;
-    this.kbm.reserved = null;
+  }
+
+  dropGuest(guest: GuestInput): void {
+    this.guests = this.guests.filter((g) => {
+      if (g === guest) g.dispose();
+      return g !== guest;
+    });
+    this.share();
+  }
+
+  /** The host keeps every control that nobody else has claimed. */
+  private share(): void {
+    this.pad.skip = new Set(this.guests.flatMap((g) => (g.padIndex === null ? [] : [g.padIndex])));
+    this.kbm.reserved = this.guests.some((g) => g.padIndex === null) ? isGuestKey : null;
   }
 
   rumble(strength: number, ms: number): void {
@@ -146,7 +161,8 @@ class Input implements InputSource {
   }
 
   dispose(): void {
-    this.dropGuest();
+    this.stopWaiting();
+    for (const guest of [...this.guests]) this.dropGuest(guest);
     this.kbm.dispose();
     this.pad.dispose();
     this.touch.dispose();

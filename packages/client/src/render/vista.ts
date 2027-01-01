@@ -186,7 +186,7 @@ export class Vista {
   private time = 0;
 
   constructor(private readonly ground: THREE.Material) {
-    this.frame = { localId: 0, guestId: 0, crew: [], snapshot: fakeSnapshot() };
+    this.frame = { localId: 0, guestIds: [], crew: [], snapshot: fakeSnapshot() };
   }
 
   /** Builds both sets in short steps, so the loading bar keeps moving. */

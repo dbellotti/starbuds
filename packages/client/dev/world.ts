@@ -324,14 +324,14 @@ async function main(): Promise<void> {
       if (world.levelVersion !== version) renderer.loadLevel(world.level);
       const real = world.takeEvents();
       renderer.handleEvents(real, 1);
-      const frame = { snapshot: world.snapshot(real), localId: 1, guestId: 0, crew: q.has('together') ? world.players.map((p) => p.id) : [] };
+      const frame = { snapshot: world.snapshot(real), localId: 1, guestIds: [], crew: q.has('together') ? world.players.map((p) => p.id) : [] };
       renderer.render(frame, TICK_DT);
       ui?.update(frame, { fps: 60, pingMs: 40, drawCalls: 0, kbps: 0 });
     }
     else {
       script(dt);
       renderer.handleEvents(events, 1);
-      renderer.render({ snapshot, localId: 1, guestId: 0, crew: [] }, dt);
+      renderer.render({ snapshot, localId: 1, guestIds: [], crew: [] }, dt);
     }
   };
   let frames = 0;

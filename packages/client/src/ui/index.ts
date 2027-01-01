@@ -1,7 +1,7 @@
 import { CLASS_IDS } from '@starbuds/shared';
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
-import type { ConnectionStatus, GameRenderer, GuestState, GameUi, InputAction, RenderFrame, Settings, UiActions } from '../contracts';
+import type { ConnectionStatus, GameRenderer, GameUi, InputAction, LocalGuest, RenderFrame, Settings, UiActions } from '../contracts';
 import { isPhone } from '../phone';
 import { Ctx } from './ctx';
 import type { OverlayName } from './ctx';
@@ -147,15 +147,15 @@ class Ui implements GameUi {
     this.draft.set(draft, playerId);
   }
 
-  setGuest(state: GuestState, id: number, name?: string, profile?: Profile): void {
+  setGuests(guests: readonly LocalGuest[], asking: string | null): void {
     const { ctx } = this;
-    ctx.guest = state;
-    ctx.guestId = id;
-    if (name !== undefined) ctx.guestName = name;
-    if (profile) ctx.guestProfile = profile;
-    if (!id) this.draft?.clear();
+    // Hands go by where somebody sits, so nobody may inherit the cards of the one who left.
+    if (ctx.guests.some((g) => g.id && !guests.some((x) => x.id === g.id))) this.draft?.clear();
+    ctx.guests = guests.map((g) => ({ ...g }));
+    ctx.asking = asking;
     if (!ctx.room) return;
     this.lobby?.refresh();
+    this.hud?.refresh();
     this.refreshOverlay();
   }
 
@@ -184,11 +184,11 @@ class Ui implements GameUi {
     this.setDevice('pad', this.root.dataset.keys === 'on');
   }
 
-  handleAction(action: InputAction, guest = false): void {
-    if (guest && this.guestAction(action)) return;
+  handleAction(action: InputAction, from = 0): void {
+    if (from && this.guestAction(action, from)) return;
     const now = performance.now();
-    // Prompts follow what the host holds; the second player has their own.
-    if (guest) this.root.dataset.keys = 'on';
+    // Prompts follow what the host holds; everybody else has their own.
+    if (from) this.root.dataset.keys = 'on';
     else if (now - this.lastKeyAt > 60) this.setDevice('pad', true);
     else this.setDevice('kbm', true);
     const playing = this.view === 'playing';
@@ -209,7 +209,7 @@ class Ui implements GameUi {
     if (action === 'build') {
       if (!playing) return;
       if (this.top === 'build') this.back();
-      else if (this.stack.length === 0) this.open('build', guest ? this.ctx.guestId : this.ctx.localId);
+      else if (this.stack.length === 0) this.open('build', from || this.ctx.localId);
       this.ctx.sound('click');
       return;
     }
@@ -241,12 +241,12 @@ class Ui implements GameUi {
 
   /* ---------- Internals ---------- */
 
-  /** What the second player's buttons do when they are not simply sharing the menu that is open. True if that is all. */
-  private guestAction(action: InputAction): boolean {
+  /** What a guest's buttons do when they are not simply sharing the menu that is open. True if that is all. */
+  private guestAction(action: InputAction, from: number): boolean {
     const { ctx } = this;
     if (this.stack.length > 0) return false;
     if (this.view === 'lobby') {
-      const mine = ctx.guestPlayer;
+      const mine = ctx.guestPlayers.find((p) => p.id === from);
       const turn = action === 'nav-right' ? 1 : action === 'nav-left' ? -1 : 0;
       if (mine && turn) {
         ctx.sound('click');
@@ -260,7 +260,7 @@ class Ui implements GameUi {
     }
     if (action === 'pause' || action === 'build') return false;
     if (this.view === 'summary') return false;
-    if (this.draft.open) this.draft.guest(action);
+    if (this.draft.open) this.draft.guest(from, action);
     return true;
   }
 
@@ -291,7 +291,7 @@ class Ui implements GameUi {
     this.draft = createDraft(ctx, () => {
       if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.scope);
     });
-    this.hud = createHud(ctx, this.draft.coop, this.draft.guestCoop);
+    this.hud = createHud(ctx, this.draft.coop, this.draft.guestCoops);
     this.hud.setTouch(this.root.dataset.device === 'touch');
     this.summary = createSummary(ctx, () => {
       this.lobby.startWhenPossible();

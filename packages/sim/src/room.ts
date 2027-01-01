@@ -41,7 +41,7 @@ interface Seat {
   token: string;
   profile: Profile;
   link: RoomLink | null;
-  /** Set for a second player at somebody's computer: they come, go and get ready with that person. */
+  /** Set for anybody else at somebody's computer: they come, go and get ready with that person. */
   owner: Seat | null;
   /** Width over height of their screen. */
   aspect: number;
@@ -62,8 +62,6 @@ interface Seat {
   pingLimit: RateLimit;
 }
 
-/** People on one keyboard and its controllers. */
-const COUCH_SEATS = 2;
 /** With `together` on, everybody has this screen number. Seat ids start at 1 and stay below it. */
 const ONE_SCREEN = 99;
 const RECLAIM_MS = 60_000;
@@ -74,7 +72,7 @@ const LOST_SHIELD_MS = 10_000;
 /** Let the last blow, or the last stand, play out before the summary. */
 const OUTCOME_TICKS = 75;
 const MAX_PENDING_EVENTS = 1500;
-/** What a second player may ask for themselves. */
+/** What others at a computer may ask for themselves. */
 const GUEST_MAY = new Set<ClientMessage['type']>(['pick-class', 'draft-pick', 'draft-reroll', 'ping-world', 'buy-meta']);
 
 /**
@@ -123,8 +121,8 @@ export class Room {
     this.opened = true;
     let seat = known;
     if (!seat) {
-      if (this.seats.length >= this.capacity) this.evictLost();
-      if (this.seats.length >= this.capacity) return { ok: false, code: 'full', message: 'That room is full.' };
+      if (this.seats.length >= MAX_PLAYERS) this.evictLost();
+      if (this.seats.length >= MAX_PLAYERS) return { ok: false, code: 'full', message: 'That room is full.' };
       seat = this.createSeat(hello);
       this.seats.push(seat);
     }
@@ -159,7 +157,7 @@ export class Room {
   private attachGuest(guest: Seat, link: RoomLink): void {
     this.attach(guest, {
       send: (message) => {
-        if (forCouch(message)) link.send({ type: 'couch', message });
+        if (forCouch(message)) link.send({ type: 'couch', id: guest.id, message });
       }
     });
   }
@@ -187,18 +185,19 @@ export class Room {
     return tallness(this.seat(playerId)?.aspect ?? USUAL_ASPECT);
   }
 
-  /** A message from the second player at somebody's computer. */
-  private receiveCouch(owner: Seat, message: Extract<ClientMessage, { type: 'couch' }>['message'], now: number): void {
-    const [guest] = this.guestsOf(owner);
+  /** A message from somebody else at a player's computer. */
+  private receiveCouch(owner: Seat, { id, message }: Extract<ClientMessage, { type: 'couch' }>, now: number): void {
+    const guests = this.guestsOf(owner);
+    const guest = id === undefined ? guests[0] : guests.find((s) => s.id === id);
     if (message === null) {
       if (!guest) return;
       this.dropSeat(guest);
       this.broadcast();
     } else if (message.type === 'hello') {
-      if (guest || owner.inRun || !owner.link) return;
-      if (this.seats.length >= this.capacity) this.evictLost();
-      if (this.seats.length >= this.capacity) {
-        this.toSeat(owner, { type: 'couch', message: { type: 'error', code: 'full', message: 'That room is full.' } });
+      if (owner.inRun || !owner.link) return;
+      if (this.seats.length >= MAX_PLAYERS) this.evictLost();
+      if (this.seats.length >= MAX_PLAYERS) {
+        this.toSeat(owner, { type: 'couch', id: 0, message: { type: 'error', code: 'full', message: 'That room is full.' } });
         return;
       }
       const seat = this.createSeat(message);
@@ -260,7 +259,7 @@ export class Room {
       return;
     }
     if (message.type === 'couch') {
-      if (message.message?.type === 'input' || seat.commandLimit.take(now)) this.receiveCouch(seat, message.message, now);
+      if (message.message?.type === 'input' || seat.commandLimit.take(now)) this.receiveCouch(seat, message, now);
       return;
     }
     if (!seat.commandLimit.take(now)) return;
@@ -529,10 +528,6 @@ export class Room {
   }
 
   /* ----- Seats ----- */
-
-  private get capacity(): number {
-    return this.solo ? COUCH_SEATS : MAX_PLAYERS;
-  }
 
   private seat(id: number): Seat | undefined {
     return this.seats.find((s) => s.id === id);

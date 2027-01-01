@@ -35,7 +35,7 @@ const isInterface = (t: EventTarget | null): boolean =>
 export class KeyboardMouse {
   x = window.innerWidth / 2;
   y = window.innerHeight / 2;
-  /** A second player on this keyboard owns some of the keys. */
+  /** Another player on this keyboard owns some of the keys. */
   reserved: ((code: string) => boolean) | null = null;
   private readonly down = new Set<Held>();
   /** Several keys can hold the same thing; count by physical key. */

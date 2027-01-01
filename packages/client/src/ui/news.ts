@@ -11,6 +11,12 @@ export interface NewsDay {
 
 export const NEWS: readonly NewsDay[] = [
   {
+    date: '2027-01-01',
+    changes: [
+      'Three or four can play at one computer. Pick Play together here, then add players in the lobby. Players 3 and 4 need a controller each.'
+    ]
+  },
+  {
     date: '2026-12-31',
     changes: [
       'Opened from a home screen icon, the title screen has a Refresh button. It says Update when a new version is ready.',

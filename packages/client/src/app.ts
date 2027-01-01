@@ -1,18 +1,25 @@
-import { USUAL_ASPECT, emptyInput, tallness } from '@starbuds/shared';
+import { MAX_PLAYERS, USUAL_ASPECT, emptyInput, tallness } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerInput, RoomState } from '@starbuds/shared';
 
 import { createAudio } from './audio';
 import { sceneOf } from './audio/scene';
-import type { RenderFrame, UiActions } from './contracts';
+import type { GuestInput, LocalGuest, RenderFrame, UiActions } from './contracts';
 import { createInput } from './input';
 import { Assist } from './input/assist';
 import { createNetClient } from './net';
 import { clearStatusBar, holdScreen, isPhone } from './phone';
 import { createRenderer } from './render';
 import { Cursor } from './render/cursor';
-import { lastGuest, loadGuest, loadProfile, loadSettings, saveGuest, saveProfile, saveSettings } from './storage';
+import { lastGuests, loadGuest, loadProfile, loadSettings, saveGuest, saveGuestNames, saveProfile, saveSettings } from './storage';
 import { Telemetry, createSender, forgetBrowser } from './telemetry';
 import { createUi } from './ui';
+
+/** Somebody else at this computer: who they are, and what they are holding once they have said so. */
+interface Seated extends LocalGuest {
+  input: GuestInput | null;
+  assist: Assist;
+  origin: { x: number; y: number };
+}
 
 /** Enemies that stand still for this long need an explanation. */
 const QUIET_MS = 1000;
@@ -43,7 +50,10 @@ export async function startApp(): Promise<void> {
 
   let room: RoomState | null = null;
   let localId = 0;
-  let guestName = lastGuest();
+  /** In the order they sat down. */
+  let guests: Seated[] = [];
+  /** The name for whoever is being waited for, null while nobody is. */
+  let asking: string | null = null;
   /** Set when the host has already told the player why the session is ending. */
   let explained = false;
   /** The banner is up because the world has stopped arriving, though the line has not been given up yet. */
@@ -57,14 +67,83 @@ export async function startApp(): Promise<void> {
     history.replaceState(null, '', url);
   };
 
-  const dropGuest = (): void => {
-    input.dropGuest();
-    net.dropGuest();
-    ui.setGuest('none', 0);
+  const showGuests = (): void => ui.setGuests(guests, asking);
+  const guestOf = (id: number): Seated | undefined => guests.find((g) => g.id === id);
+
+  const stopAsking = (): void => {
+    input.stopWaiting();
+    asking = null;
+  };
+
+  const dropGuest = (gone: Seated): void => {
+    if (gone.input) input.dropGuest(gone.input);
+    if (gone.id) net.dropGuest(gone.id);
+    guests = guests.filter((g) => g !== gone);
+  };
+
+  const dropGuests = (): void => {
+    stopAsking();
+    for (const g of guests) dropGuest(g);
+    showGuests();
+  };
+
+  /** Progress is kept by name, so two people here cannot share one. */
+  const freeName = (wanted: string): string => {
+    const taken = (name: string): boolean => guests.some((g) => g.name.toLowerCase() === name.toLowerCase());
+    const base = wanted.trim().replace(/\s+/g, ' ');
+    if (!base) {
+      let n = guests.length + 2;
+      while (taken(`Player ${n}`)) n += 1;
+      return `Player ${n}`;
+    }
+    let name = base;
+    for (let n = 2; taken(name); n += 1) name = `${base.slice(0, 14)} ${n}`;
+    return name;
+  };
+
+  const seat = (guest: Pick<Seated, 'id' | 'name' | 'profile' | 'input'>): void => {
+    guests = [...guests, { ...guest, device: guest.input?.device ?? null, assist: new Assist(), origin: { x: 0, y: 0 } }];
+  };
+
+  const askGuest = (): void => {
+    if (guests.length + 1 >= MAX_PLAYERS) return;
+    // Somebody already here comes first.
+    if (guests.some((g) => !g.input)) {
+      reclaim();
+      return;
+    }
+    const last = lastGuests()[guests.length] ?? '';
+    asking = guests.some((g) => g.name.toLowerCase() === last.toLowerCase()) ? '' : last;
+    input.awaitGuest((how) => {
+      audio.ui('ready');
+      const name = freeName(asking ?? '');
+      const progress = loadGuest(name);
+      asking = null;
+      seat({ id: 0, name, profile: progress, input: how });
+      net.addGuest(name, progress);
+      showGuests();
+    });
+    showGuests();
+  };
+
+  /** The page was reloaded mid-game. Seats were kept, but nobody has said yet what they are holding; one after another. */
+  const reclaim = (): void => {
+    const next = guests.find((g) => !g.input);
+    if (!next) return;
+    const arrows = guests.some((g) => g.device === 'keys') ? '' : ', or Enter for the arrow keys,';
+    ui.showError(`${next.name}: press A on your controller${arrows} to carry on.`);
+    input.awaitGuest((how) => {
+      audio.ui('ready');
+      next.input = how;
+      next.device = how.device;
+      showGuests();
+      if (room) ui.setRoom(room, localId);
+      reclaim();
+    });
   };
 
   const backToTitle = (): void => {
-    dropGuest();
+    dropGuests();
     room = null;
     localId = 0;
     ui.setRoom(null, 0);
@@ -83,7 +162,7 @@ export async function startApp(): Promise<void> {
 
   const actions: UiActions = {
     startSolo: (name, couch) => connect(net.startSolo(name, profile).then(() => {
-      if (couch) actions.guest(true);
+      if (couch) askGuest();
     })),
     createRoom: (name) => connect(net.joinOnline(name, null, profile)),
     joinRoom: (name, code) => connect(net.joinOnline(name, code.toUpperCase(), profile)),
@@ -94,7 +173,7 @@ export async function startApp(): Promise<void> {
     },
     send: (message, from = localId) => {
       if (from !== localId) {
-        net.sendGuest(message);
+        net.sendGuest(from, message);
         return;
       }
       if (message.type === 'draft-pick') telemetry.chose(message.draftId, message.index);
@@ -111,18 +190,25 @@ export async function startApp(): Promise<void> {
     },
     sound: (sound) => audio.ui(sound),
     rate: (verdict) => telemetry.rated(verdict),
-    guest: (wanted) => {
-      if (wanted) {
-        input.awaitGuest((how) => {
-          audio.ui('ready');
-          guestName = guestName.trim().replace(/\s+/g, ' ') || 'Player 2';
-          net.addGuest(guestName, loadGuest(guestName));
-          ui.setGuest(how, 0, guestName);
-        });
-        ui.setGuest('waiting', 0, guestName);
-      } else dropGuest();
+    askGuest: (on) => {
+      if (on) askGuest();
+      else {
+        stopAsking();
+        showGuests();
+      }
     },
-    nameGuest: (name) => (guestName = name)
+    nameGuest: (name) => {
+      if (asking !== null) asking = name;
+    },
+    removeGuest: (id) => {
+      const gone = guestOf(id);
+      if (!gone) return;
+      stopAsking();
+      dropGuest(gone);
+      showGuests();
+      reclaim();
+      if (room) ui.setRoom(room, localId);
+    }
   };
 
   ui.mount(root, actions, renderer);
@@ -142,42 +228,48 @@ export async function startApp(): Promise<void> {
   new ResizeObserver(() => renderer.resize()).observe(canvas);
   window.addEventListener('resize', () => renderer.resize());
   holdScreen();
-  input.onAction((action, guest) => {
+  input.onAction((action, from) => {
+    const id = from ? guests.find((g) => g.input === from)?.id ?? 0 : 0;
+    // Sat down a moment ago, and the room has not answered yet.
+    if (from && !id) return;
     if (action === 'ping' && !ui.capturesInput) {
-      if (guest) return;
+      if (from) return;
       const at = lastAim;
       net.send({ type: 'ping-world', x: at.x, y: at.y });
       return;
     }
-    ui.handleAction(action, guest);
+    ui.handleAction(action, id);
   });
 
-  net.onGuest((message) => {
+  net.onGuest((message, id) => {
     if (message.type === 'draft') {
-      ui.setDraft(message.draft, net.guestId);
+      ui.setDraft(message.draft, id);
       return;
     }
     if (message.type === 'error') {
-      ui.showError(message.message);
-      dropGuest();
+      if (message.message) ui.showError(message.message);
+      // Without an id it is about somebody who never got a seat.
+      const gone = guests.find((g) => g.id === id);
+      if (gone) dropGuest(gone);
+      showGuests();
+      if (gone && !gone.input) {
+        input.stopWaiting();
+        reclaim();
+      }
       return;
     }
-    if (message.type === 'welcome') guestName = message.room.players.find((p) => p.id === message.playerId)?.name ?? guestName;
-    saveGuest(guestName, message.profile);
-    if (input.guest) {
-      ui.setGuest(input.guest.device, net.guestId, guestName, message.profile);
-      return;
+    const known = guestOf(id) ?? (message.type === 'welcome' ? guests.find((g) => g.id === 0) : undefined);
+    if (known) Object.assign(known, { id, profile: message.profile });
+    else if (message.type === 'welcome') seat({ id, name: '', profile: message.profile, input: null });
+    const guest = guestOf(id);
+    if (!guest) return;
+    if (message.type === 'welcome') {
+      guest.name = message.room.players.find((p) => p.id === id)?.name ?? guest.name;
+      saveGuestNames(guests.map((g) => g.name));
     }
-    // The page was reloaded mid-game. Their seat was kept, but nobody has said yet what they are holding.
-    if (message.type !== 'welcome') return;
-    const { profile: theirs } = message;
-    ui.showError(`${guestName}: press A on your controller, or Enter for the arrow keys, to carry on.`);
-    input.awaitGuest((how) => {
-      audio.ui('ready');
-      ui.setGuest(how, net.guestId, guestName, theirs);
-      if (room) ui.setRoom(room, localId);
-    });
-    ui.setGuest('waiting', net.guestId, guestName, theirs);
+    saveGuest(guest.name, message.profile);
+    showGuests();
+    if (!guest.input && guests.find((g) => !g.input) === guest) reclaim();
   });
 
   net.onStatus((status) => {
@@ -250,7 +342,6 @@ export async function startApp(): Promise<void> {
     if (!next.solo) setUrlRoom(next.code);
     renderer.setPlayers(next.players);
     audio.setPlayers(next.players);
-    if (input.guest) ui.setGuest(input.guest.device, net.guestId);
     ui.setRoom(next, localId);
   }
 
@@ -263,20 +354,20 @@ export async function startApp(): Promise<void> {
   const assist = new Assist();
   let view: RenderFrame | null = null;
 
-  const guestOrigin = { x: 0, y: 0 };
-  const guestAssist = new Assist();
-  function guestSample(): PlayerInput | null {
-    const { guest } = input;
-    if (!guest || !net.guestId) return null;
-    const sample = guest.sample(guestOrigin);
-    if (view && input.enabled) {
-      // The arrow keys have nothing to aim with and no key left to attack with.
-      const keys = guest.device === 'keys';
-      guestAssist.apply(
-        sample, { ...view, localId: net.guestId }, keys ? 'kbm' : 'gamepad', guest.aiming, keys || settings.autoFire, classIdOf(net.guestId)
-      );
+  const samples = new Map<number, PlayerInput>();
+  function guestSamples(): ReadonlyMap<number, PlayerInput> {
+    samples.clear();
+    for (const { id, input: held, assist: help, origin: at } of guests) {
+      if (!held || !id) continue;
+      const sample = held.sample(at);
+      if (view && input.enabled) {
+        // The arrow keys have nothing to aim with and no key left to attack with.
+        const keys = held.device === 'keys';
+        help.apply(sample, { ...view, localId: id }, keys ? 'kbm' : 'gamepad', held.aiming, keys || settings.autoFire, classIdOf(id));
+      }
+      samples.set(id, sample);
     }
-    return sample;
+    return samples;
   }
 
   const loop = (now: number): void => {
@@ -299,7 +390,7 @@ export async function startApp(): Promise<void> {
       // Pings go where the mouse points, even while Auto attack aims elsewhere.
       if (playing) lastAim = input.device === 'kbm' && input.aiming ? { x: ax, y: ay } : { x: sample.ax, y: sample.ay };
       if (input.enabled && input.device === 'gamepad') ui.holdsPad();
-      net.update(sample, now, playing ? guestSample() : null);
+      net.update(sample, now, playing ? guestSamples() : undefined);
       if (net.status === 'online' && quiet !== net.stats.quietMs > QUIET_MS) {
         quiet = !quiet;
         ui.setStatus(quiet ? 'reconnecting' : 'online');
@@ -311,10 +402,13 @@ export async function startApp(): Promise<void> {
     const events = net.takeEvents();
     if (frame) {
       const me = frame.snapshot.players.find((p) => p.id === localId);
-      const guest = net.guestId ? frame.snapshot.players.find((p) => p.id === net.guestId) : undefined;
-      if (guest) {
-        guestOrigin.x = guest.x;
-        guestOrigin.y = guest.y;
+      let standing = me?.status === 'alive';
+      for (const g of guests) {
+        const p = frame.snapshot.players.find((x) => x.id === g.id);
+        if (!p) continue;
+        g.origin.x = p.x;
+        g.origin.y = p.y;
+        standing ||= p.status === 'alive';
       }
       if (me) {
         origin.x = me.x;
@@ -335,7 +429,7 @@ export async function startApp(): Promise<void> {
       });
       audio.setIntensity(intensityOf(frame));
       audio.setHealth(me ? me.hp / me.maxHp : 1);
-      audio.setMuffled(frame.snapshot.paused || (me?.status !== 'alive' && guest?.status !== 'alive'));
+      audio.setMuffled(frame.snapshot.paused || !standing);
     } else {
       renderer.renderMenu(dt, room ? 'lobby' : 'title');
       audio.setIntensity(0.3);
@@ -351,7 +445,7 @@ export async function startApp(): Promise<void> {
 
   function rumble(events: GameEvent[]): void {
     for (const e of events) {
-      const guest = 'player' in e && e.player === net.guestId ? input.guest : null;
+      const guest = 'player' in e ? guestOf(e.player)?.input : null;
       if (guest && e.type === 'hurt') guest.rumble(0.6, 120);
       else if (guest && e.type === 'cast' && e.ability === 'ultimate') guest.rumble(0.9, 260);
       else if (e.type === 'hurt' && e.player === localId) input.rumble(0.6, 120);

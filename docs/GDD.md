@@ -24,10 +24,11 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
 ## Progression
 - **In run, class tree**: every even level offers the next node of each of your three branches. Tier 5 is a capstone.
 - **In run, mutations**: every odd level, shard and elite chest offers three random mutations by rarity. They stack.
-- **Couch**: two people at one computer share a screen, on their own or in a room with friends elsewhere. The camera holds both and leans out a
-  little; its edge stops whoever walks away (`shared/src/couch.ts`). Drafts pause and are dealt side by side. No second wind: you have a friend. Online
-  nothing pauses, so each hand waits in its owner's corner. The second player's seat hangs on the first one's connection.
-  The second player's stardust and Silo are their own, saved in this browser under their name.
+- **Couch**: up to four people at one computer share a screen, on their own or in a room with friends elsewhere (four in all). One has the mouse
+  and keyboard or a controller, one may have the arrow keys, everybody else a controller. The camera holds them all and leans out a little; its edge
+  stops whoever walks away (`shared/src/couch.ts`). Each has a corner for their health. Drafts pause and are dealt side by side. No second wind: you
+  have friends. Online nothing pauses, so each hand waits in its owner's corner. Everyone's seat hangs on the first one's connection.
+  Each guest's stardust and Silo are their own, saved in this browser under their name.
 - **Together or free**: online friends start "All on one screen", which gives everyone the same view and the same edge, unless
   the host picks "Everyone roams free". Someone who lost their line holds nobody back.
 - **Room for four**: a friend's effects are drawn fainter for every friend there is; shelter, revives and danger never are. On

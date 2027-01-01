@@ -191,7 +191,7 @@ export class Creatures {
     for (const p of frame.snapshot.players) {
       this.drawPlayer(p, classOf(p.id), step);
       // On a shared screen you look at your friends anyway, so that is where to show who is hurt.
-      if (p.id === frame.localId || p.id === frame.guestId || !frame.crew.includes(p.id) || p.status !== 'alive' || p.hp >= p.maxHp) continue;
+      if (p.id === frame.localId || frame.guestIds.includes(p.id) || !frame.crew.includes(p.id) || p.status !== 'alive' || p.hp >= p.maxHp) continue;
       const top = HERO_GEM_HEIGHT[classOf(p.id)] + 13;
       this.bars.add(this.anchorX(p.x, top), top, this.anchorZ(p.y, top), 13, p.hp / p.maxHp, p.shield / p.maxHp, -1);
     }

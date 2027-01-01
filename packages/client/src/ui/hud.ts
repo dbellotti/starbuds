@@ -21,8 +21,9 @@ interface PartyFrame {
   update(p: PlayerSnap | undefined): void;
 }
 
-/** The second player's controls, in their own corner while a run is young. */
-const GUEST_HINT: Record<GuestDevice, string> = {
+/** A guest's controls, in their own corner while a run is young. */
+const GUEST_HINT: Record<GuestDevice | 'none', string> = {
+  none: 'Press {take} on a controller, or Enter for the arrow keys, to carry on.',
   pad: '{move} to move, {primary} to attack, {dash} to dash.',
   keys: '{move} to move, {dash} to dash. You attack by yourself.'
 };
@@ -41,7 +42,7 @@ export interface Hud {
   setTouch(on: boolean): void;
 }
 
-export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLElement): Hud {
+export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: readonly HTMLElement[]): Hud {
   let cardLeft = 0;
 
   /* Top centre: clock and shards, or the boss */
@@ -83,7 +84,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
     }));
   });
 
-  /* Bottom centre: vitals. With two at this computer, one in each corner. */
+  /* Bottom centre: vitals. With others at this computer, one in each corner. */
   const own = createVitals(ctx);
   const { secondary, dash, ult } = own;
   const vitals = own.el;
@@ -141,11 +142,11 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
   const arrows = new Arrows();
   const tips = new Tips();
   const bottom = h('div', 'hud-bottom', tips.el, draftRow, vitals);
-  const left = h('div', 'couch-side');
-  const right = h('div', 'couch-side is-right');
+  /* In seat order: the bottom corners first, so two never have to look up. */
+  const corners = ['', 'is-right', 'is-top', 'is-top is-right'].map((where) => h('div', `couch-side ${where}`));
   const el = h(
     'section', 'hud', ouch, danger, arrows.el, top, partyBox, perfText, strip,
-    bottom, left, right, h('div', 'xp', xpFill), stageCard, fallen, pad, corner
+    bottom, ...corners, h('div', 'xp', xpFill), stageCard, fallen, pad, corner
   );
 
   /* ---------- State ---------- */
@@ -157,24 +158,37 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
   let stageIndex = -1;
   let calloutUntil = 0;
   const calloutQueue: Array<[string, string]> = [];
-  let guest: { device: string; vitals: Vitals; strip: HTMLElement; build: string } | null = null;
-  let showHint: (on: boolean) => void = () => {};
+  interface GuestCorner {
+    id: number;
+    vitals: Vitals;
+    strip: HTMLElement;
+    build: string;
+    showHint(on: boolean): void;
+  }
+  let guests: GuestCorner[] = [];
+  let couchKey = '';
   /** A corner each while somebody shares the screen, or everything back in the middle. */
-  function setCouch(device: GuestDevice | null): void {
-    if ((guest?.device ?? null) === device) return;
-    el.classList.toggle('is-couch', device !== null);
-    if (device) {
-      guest = { device, vitals: createVitals(ctx, device), strip: h('div', 'build-strip'), build: '' };
-      left.replaceChildren(draftRow, strip, vitals);
-      const hint = h('div', 'tip', ...withKeys(GUEST_HINT[device], device));
-      showHint = bindShow(hint);
-      right.replaceChildren(guestDraftRow, hint, guest.strip, guest.vitals.el);
-    } else {
-      guest = null;
-      right.replaceChildren();
+  function setCouch(): void {
+    const here = ctx.guestPlayers.map((p) => ({ id: p.id, device: ctx.guest(p.id)?.device ?? null }));
+    const next = here.map((g) => `${g.id}${g.device}`).join();
+    if (next === couchKey) return;
+    couchKey = next;
+    el.classList.toggle('is-couch', here.length > 0);
+    el.dataset.here = String(here.length + 1);
+    if (here.length > 0) corners[0].replaceChildren(draftRow, strip, vitals);
+    else {
       bottom.append(draftRow, vitals);
       el.append(strip);
     }
+    guests = here.map(({ id, device }) => {
+      const hint = h('div', 'tip', ...withKeys(GUEST_HINT[device ?? 'none'], device ?? 'pad'));
+      const show = bindShow(hint);
+      return { id, vitals: createVitals(ctx, device ?? 'pad'), strip: h('div', 'build-strip'), build: '', showHint: device ? show : () => show(true), hint };
+    }).map(({ hint, ...corner }, i) => {
+      corners[i + 1].replaceChildren(guestDraftRows[i], hint, corner.strip, corner.vitals.el);
+      return corner;
+    });
+    for (const empty of corners.slice(here.length + 1)) empty.replaceChildren();
   }
   const chips = (build: string[]): HTMLElement[] =>
     [...stacksOf(build)].map(([id, n]) => h('span', 'chip', ctx.icon(id, 1.7), n > 1 && h('b', '', String(n))));
@@ -243,15 +257,15 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
       if (!room || !me) return;
       names.clear();
       for (const p of room.players) names.set(p.id, p);
-      const shared = ctx.guestPlayer;
-      setCouch(shared && (ctx.guest === 'pad' || ctx.guest === 'keys') ? ctx.guest : null);
-      const mates = room.players.filter((p) => p.id !== ctx.localId && p !== shared);
-      const nextArt = `${me.classId}|${shared?.classId ?? ''}${guest?.device ?? ''}|${mates.map((p) => `${p.id}${p.classId}${p.name}`).join()}`;
+      const shared = ctx.guestPlayers;
+      setCouch();
+      const mates = room.players.filter((p) => p.id !== ctx.localId && !shared.includes(p));
+      const nextArt = `${me.classId}|${shared.map((p) => p.classId).join()}${couchKey}|${mates.map((p) => `${p.id}${p.classId}${p.name}`).join()}`;
       if (nextArt !== artKey) {
         artKey = nextArt;
         el.dataset.gem = me.classId;
         own.setHero(me.classId);
-        if (shared) guest?.vitals.setHero(shared.classId);
+        shared.forEach((p, i) => guests[i].vitals.setHero(p.classId));
         ping.hidden = mates.length === 0;
         frames = mates.map((p) => ({ id: p.id, frame: partyFrame(p) }));
         partyBox.replaceChildren(...frames.map((f) => f.frame.el));
@@ -262,10 +276,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
         tipState.picks = me.build.length;
         strip.replaceChildren(...chips(me.build));
       }
-      if (guest && shared && shared.build.join() !== guest.build) {
-        guest.build = shared.build.join();
-        guest.strip.replaceChildren(...chips(shared.build));
-      }
+      shared.forEach((p, i) => {
+        const guest = guests[i];
+        if (p.build.join() === guest.build) return;
+        guest.build = p.build.join();
+        guest.strip.replaceChildren(...chips(p.build));
+      });
     },
 
     reset() {
@@ -335,22 +351,29 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
       }
 
       /* Me */
-      const mate = frame.guestId ? s.players.find((p) => p.id === frame.guestId) : undefined;
-      own.update(me, mate ? names.get(me.id)?.name ?? '' : '');
-      if (mate) guest?.vitals.update(mate, names.get(mate.id)?.name ?? '');
-      showDanger(!mate && me.status === 'alive' && me.hp < me.maxHp * LOW_HEALTH);
+      const shares = guests.length > 0;
+      own.update(me, shares ? names.get(me.id)?.name ?? '' : '');
+      let allDead = me.status === 'dead';
+      for (const guest of guests) {
+        let snap: PlayerSnap | undefined;
+        for (const p of s.players) if (p.id === guest.id) snap = p;
+        if (!snap) continue;
+        guest.vitals.update(snap, names.get(guest.id)?.name ?? '');
+        if (snap.status !== 'dead') allDead = false;
+      }
+      showDanger(!shares && me.status === 'alive' && me.hp < me.maxHp * LOW_HEALTH);
       setXp(me.xpNext > 0 ? me.xp / me.xpNext : 0);
       if (me.secondaryCd > 0) tipState.usedSecondary = true;
 
-      // Two on one screen: "you" means nobody, and the corners say who is down.
-      showFallen(mate ? me.status === 'dead' && mate.status === 'dead' : me.status !== 'alive');
+      // Several on one screen: "you" means nobody, and the corners say who is down.
+      showFallen(shares ? allDead : me.status !== 'alive');
       if (me.status === 'downed') {
         setFallenMode(me.revive > 0 ? 'reviving' : 'downed');
         setWatching('');
         setFallenFill(me.revive > 0 ? me.revive : me.bleedout / BLEEDOUT_SECONDS);
       } else if (me.status === 'dead') {
         setFallenMode('dead');
-        const friend = watched(s.players, frame.localId, frame.guestId);
+        const friend = watched(s.players, frame.localId, frame.guestIds);
         setWatching(friend && friend.id !== me.id ? `Watching ${names.get(friend.id)?.name ?? 'a friend'}` : '');
       }
 
@@ -363,9 +386,9 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
 
       // Arrows start from the middle of the screen, which is a friend once you are dead.
       const crew = s.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
-      const shares = crew.length > 1;
-      const eye = shares ? { id: frame.localId, ...couchCentre(crew) } : watched(s.players, frame.localId, frame.guestId) ?? me;
-      arrows.update(s, eye, classOf, shares ? couchSpan(crew, arrows.aspect) : VIEW_HEIGHT);
+      const tied = crew.length > 1;
+      const eye = tied ? { id: frame.localId, ...couchCentre(crew) } : watched(s.players, frame.localId, frame.guestIds) ?? me;
+      arrows.update(s, eye, classOf, tied ? couchSpan(crew, arrows.aspect) : VIEW_HEIGHT);
 
       if (now > calloutUntil) {
         const next = calloutQueue.shift();
@@ -382,7 +405,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
         tipState.s = s;
         tipState.me = me;
         tipState.t += dt;
-        showHint(tipState.t > 1 && tipState.t < 16);
+        for (const guest of guests) guest.showHint(tipState.t > 1 && tipState.t < 16);
         tipState.friendDown = friendDown;
         tipState.aimsByHand = !ctx.settings.autoFire && el.closest<HTMLElement>('.ui')?.dataset.device === 'kbm';
         tips.update(tipState, dt);
@@ -401,7 +424,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
           case 'hurt':
             if (e.player !== localId) break;
             tipState.hurt = true;
-            if (!guest) ouch.animate(
+            if (guests.length === 0) ouch.animate(
               [{ opacity: (ctx.settings.reducedFlashing ? 0.15 : 0.35) + Math.min(0.3, e.amount / 90) }, { opacity: 0 }],
               { duration: 380, easing: 'ease-out' }
             );
@@ -417,13 +440,13 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
             announce(`${ENEMIES[e.kind].name} is not getting up`, 'good');
             break;
           case 'downed':
-            if (guest || e.player !== localId) announce(`${names.get(e.player)?.name ?? 'A friend'} is down`, 'bad');
+            if (guests.length > 0 || e.player !== localId) announce(`${names.get(e.player)?.name ?? 'A friend'} is down`, 'bad');
             break;
           case 'revived':
-            announce(e.player === localId && !guest ? 'You are up' : `${names.get(e.player)?.name ?? 'A friend'} is back up`, 'good');
+            announce(e.player === localId && guests.length === 0 ? 'You are up' : `${names.get(e.player)?.name ?? 'A friend'} is back up`, 'good');
             break;
           case 'died':
-            if (guest || e.player !== localId) announce(`${names.get(e.player)?.name ?? 'A friend'} is gone until the next stage`, 'bad');
+            if (guests.length > 0 || e.player !== localId) announce(`${names.get(e.player)?.name ?? 'A friend'} is gone until the next stage`, 'bad');
             break;
           default:
             break;
@@ -440,7 +463,7 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
         pad.append(secondary, ult);
         el.append(draftRow);
       } else {
-        if (guest) left.prepend(draftRow);
+        if (guests.length > 0) corners[0].prepend(draftRow);
         else bottom.append(draftRow, vitals);
         vitals.prepend(secondary);
         vitals.append(ult);
