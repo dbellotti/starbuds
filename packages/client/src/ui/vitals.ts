@@ -4,7 +4,7 @@ import type { ClassId, PlayerSnap } from '@starbuds/shared';
 import type { GuestDevice } from '../contracts';
 import { key } from './controls';
 import type { Ctx } from './ctx';
-import { bind, bindClass, bindFill, bindText, gem, h } from './dom';
+import { bind, bindClass, bindFill, bindShow, bindText, gem, h } from './dom';
 
 export const LOW_HEALTH = 0.3;
 
@@ -32,6 +32,10 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
   const level = h('span', 'level', '');
   const dashes = h('span', 'dashes');
   const health = h('div', 'health', h('div', 'health-row', level, dashes), h('div', 'trough', hpTrail, hpFill, shieldFill, hpText));
+  // Two sharing a screen cannot share the bar along its bottom edge, so each has one under their health.
+  const xpFill = h('i', 'fill');
+  const xpBar = h('div', 'trough own-xp', xpFill);
+  health.append(xpBar);
   const ultFill = h('span', 'ult-fill', gem());
   const ultIcon = h('span', 'ult-art');
   const ult = h('div', 'ult', gem('ult-empty'), ultFill, ultIcon, key('ultimate', true, device));
@@ -46,6 +50,8 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
   const setHp = bindFill(hpFill);
   const setHpTrail = bindFill(hpTrail);
   const setShield = bindFill(shieldFill);
+  const setXp = bindFill(xpFill);
+  const showXp = bindShow(xpBar);
   const setHpNumbers = bindText(hpText);
   const setLevel = bindText(level);
   const setLow = bindClass(health, 'is-low');
@@ -96,6 +102,9 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
       setShield(p.status === 'alive' ? p.shield / p.maxHp : 0);
       setLow(p.status === 'alive' && p.hp < p.maxHp * LOW_HEALTH);
       setLevel(name ? `${name}, level ${p.level}` : `Level ${p.level}`);
+
+      showXp(name !== '');
+      setXp(p.xpNext > 0 ? p.xp / p.xpNext : 0);
 
       const cd = p.secondaryCd;
       setSecondaryCover(p.secondaryCdMax > 0 ? cd / p.secondaryCdMax : 0);

@@ -1,10 +1,12 @@
 import { CLASSES, CLASS_IDS, MAX_NIGHT, MAX_PLAYERS } from '@starbuds/shared';
 import type { ClassId, RoomPlayer } from '@starbuds/shared';
 
+import { key } from './controls';
 import { setDisabled } from './ctx';
 import type { Ctx } from './ctx';
 import { bind, bindClass, bindShow, bindText, gem, h } from './dom';
 import { focusable, setAdjust } from './nav';
+import type { Direction } from './nav';
 import { COUCH_LINES, NIGHT_LINES } from './words';
 
 export interface LobbyScreen {
@@ -12,6 +14,10 @@ export interface LobbyScreen {
   refresh(): void;
   /** Ready up (and start, if this player may) as soon as the lobby allows it. Used by "Play again" and "Play now". */
   startWhenPossible(on?: boolean): void;
+  /** With two at this computer, left and right change the host's animal at once, as they do for the guest. True if handled. */
+  steer(dir: Direction): boolean;
+  /** Coming back to the cards lands on the host's own animal, whichever card was nearest. */
+  settle(): void;
 }
 
 export function createLobby(ctx: Ctx): LobbyScreen {
@@ -33,7 +39,21 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   // All four sit in the same cell and one shows, so the panel is always as tall as the longest and nothing jumps.
   const pages = CLASS_IDS.map((id) => ({ id, el: h('div', 'detail-page', ...detailOf(id)) }));
   const detail = h('div', 'class-detail panel', ...pages.map((p) => p.el));
+  /* With two here, half the panel each: who they are playing and what it does. The skill trees wait for the run. */
+  const halves = [1, 2].map((n) => {
+    const name = h('strong', 'who', '');
+    const heroes = CLASS_IDS.map((id) => ({ id, el: h('div', 'duo-page', ...duoPage(id)) }));
+    const half = h('div', 'duo-half', h('p', 'duo-who', seat(n), name), h('div', 'duo-pages', ...heroes.map((p) => p.el)));
+    const setName = bindText(name);
+    const setHero = bind((id: ClassId) => {
+      for (const p of heroes) p.el.classList.toggle('is-shown', p.id === id);
+      half.dataset.gem = id;
+    });
+    return { el: half, setName, setHero };
+  });
+  const duo = h('div', 'class-detail class-duo panel', ...halves.map((x) => x.el));
   const showDetail = bind((id: ClassId) => {
+    halves[0].setHero(id);
     for (const p of pages) p.el.classList.toggle('is-shown', p.id === id);
     detail.dataset.gem = id;
   });
@@ -71,7 +91,9 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   const tie = ctx.button(tieLabel, () => ctx.actions.send({ type: 'set-together', together: ctx.room?.together !== true }), 'tie');
 
   const dust = h('span', 'dust', '');
-  const silo = ctx.button([h('span', '', 'The Silo'), dust], () => ctx.open('silo'), 'silo-button');
+  const siloName = h('span', '', '');
+  const setSilo = bindText(siloName);
+  const silo = ctx.button([siloName, dust], () => ctx.open('silo'), 'silo-button');
   const goLabel = h('span', '', '');
   const setGo = bindText(goLabel);
   const go = ctx.button(goLabel, onGo, 'primary big go', null);
@@ -89,9 +111,12 @@ export function createLobby(ctx: Ctx): LobbyScreen {
   couchName.addEventListener('keydown', (event) => event.stopPropagation());
   couchName.addEventListener('input', () => ctx.actions.nameGuest(couchName.value));
   const couchField = h('label', 'field', h('span', '', 'Player 2 is called'), couchName);
+  const couchRows = h('ul', 'couch-rows');
+  const couchSiloName = h('span', '', '');
+  const setCouchSilo = bindText(couchSiloName);
   const couchSiloDust = h('span', 'dust', '');
-  const couchSilo = ctx.button([h('span', '', 'Their Silo'), couchSiloDust], () => ctx.open('silo', ctx.guestId), 'silo-button');
-  const couchBox = h('div', 'side-box panel couch-box', couchField, couchLine, couchSilo, couchButton);
+  const couchSilo = ctx.button([couchSiloName, couchSiloDust], () => ctx.open('silo', ctx.guestId), 'silo-button');
+  const couchBox = h('div', 'side-box panel couch-box', couchField, couchRows, couchLine, couchSilo, couchButton);
   /** Straight to the name as soon as somebody is asked for, with whoever played last filled in. */
   const askName = bind((asking: boolean) => {
     couchField.hidden = !asking;
@@ -106,8 +131,20 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     h('header', 'lobby-top', heading, codeBox, h('div', 'lobby-links', howto, settings, leave)),
     h('div', 'lobby-classes', ...cards.map((c) => c.el)),
     detail,
+    duo,
     h('aside', 'lobby-side', partyBox, couchBox, recordBox, tie, nightBox, silo, go)
   );
+
+  /** "P1" or "P2", the same mark wherever one of the two is meant. */
+  function seat(n: number): HTMLElement {
+    return h('b', 'seat', `P${n}`);
+  }
+
+  function couchRow(n: number, p: RoomPlayer, ...how: Array<Node | string>): HTMLElement {
+    const row = h('li', '', seat(n), h('div', '', h('strong', 'who', p.name), h('p', 'dim', ...how)));
+    row.dataset.gem = p.classId;
+    return row;
+  }
 
   function classCard(id: ClassId): { id: ClassId; el: HTMLElement; mine: (on: boolean) => void; pickers: HTMLElement } {
     const def = CLASSES[id];
@@ -130,11 +167,22 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     return { id, el: card, mine: bindClass(card, 'is-mine'), pickers };
   }
 
+  function abilityRow(id: ClassId, slot: 'primary' | 'secondary' | 'ultimate' | 'dash'): HTMLElement {
+    const { name, description } = CLASSES[id][slot];
+    return h('li', '', ctx.icon(`${id}.${slot}`, 2.6), h('div', '', h('strong', '', name), h('p', '', description)));
+  }
+
+  function duoPage(id: ClassId): Node[] {
+    const def = CLASSES[id];
+    return [
+      h('p', 'duo-hero', h('strong', '', def.hero), h('span', 'class-role', gem(), def.title)),
+      h('ul', 'abilities', ...(['primary', 'secondary', 'ultimate', 'dash'] as const).map((slot) => abilityRow(id, slot)))
+    ];
+  }
+
   function detailOf(id: ClassId): Node[] {
     const def = CLASSES[id];
-    const ability = (slot: 'primary' | 'secondary' | 'ultimate'): HTMLElement => h(
-      'li', '', ctx.icon(`${id}.${slot}`, 2.6), h('div', '', h('strong', '', def[slot].name), h('p', '', def[slot].description))
-    );
+    const ability = (slot: 'primary' | 'secondary' | 'ultimate'): HTMLElement => abilityRow(id, slot);
     // Shows the dash until the mouse rests on a branch node.
     const note = h('div', 'branch-note');
     const describe = (icon: string, name: string, text: string): void =>
@@ -167,6 +215,12 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     copyLabel.textContent = copied ? 'Copied. Send it.' : url;
     setTimeout(() => (copyLabel.textContent = 'Copy invite link'), copied ? 1800 : 8000);
   }
+
+  /** As soon as somebody joins, the host's left and right choose an animal too. */
+  const setCouch = bind((on: boolean) => {
+    el.classList.toggle('is-couch', on);
+    if (on && !el.hidden && !document.querySelector('.modal:not([hidden])')) myCard()?.focus({ preventScroll: true });
+  });
 
   /** Friends are already out there. The host is only ever marked ready while in a run; see sim/room.ts. */
   const underway = (): boolean => (ctx.room?.players ?? []).some((p) => p.id !== ctx.localId && p.couch !== ctx.localId && (p.build.length > 0 || (p.isHost && p.ready)));
@@ -219,18 +273,40 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     setDisabled(tie, !ctx.isHost);
     couchBox.classList.toggle('is-idle', ctx.guest === 'none');
     askName(ctx.guest === 'waiting');
+    const guest = ctx.guestPlayer;
     setCouchLine(COUCH_LINES[ctx.guest]);
+    couchLine.hidden = COUCH_LINES[ctx.guest] === '';
+    // Online the party list above has both of them already.
+    couchRows.hidden = !guest || !room.solo;
+    if (me && guest) {
+      couchRows.replaceChildren(
+        couchRow(1, me, key('steer'), ' or a click changes animal.'),
+        couchRow(2, guest, key('steer', false, ctx.guest === 'keys' ? 'keys' : 'pad'), ' changes animal. Up opens the Silo.')
+      );
+    }
     // Online the column is full, and The Silo has a tab for each of them anyway.
     couchSilo.hidden = !ctx.guestPlayer || !room.solo;
+    setCouchSilo(`${guest?.name ?? 'Player 2'}'s Silo`);
+    setSilo(guest && room.solo && me ? `${me.name}'s Silo` : 'The Silo');
     couchSiloDust.replaceChildren(gem(), String(ctx.guestProfile.stardust));
     setCouchLabel(ctx.guest === 'none' ? 'Add player 2 here' : ctx.guest === 'waiting' ? 'Never mind' : `Remove ${ctx.guestPlayer?.name ?? 'player 2'}`);
 
     for (const card of cards) {
-      card.mine(me?.classId === card.id);
+      card.mine(me?.classId === card.id || guest?.classId === card.id);
       card.pickers.replaceChildren(...room.players
-        .filter((p) => p.classId === card.id && p.id !== ctx.localId).map((p) => h('span', 'who', p.name)));
+        .filter((p) => p.classId === card.id && (guest || p.id !== ctx.localId))
+        .map((p) => h('span', 'who', guest && p === me && seat(1), p === guest && seat(2), p.name)));
     }
-    if (me && !el.contains(document.activeElement?.closest('.class-card') ?? null)) showDetail(me.classId);
+    detail.hidden = !!guest;
+    duo.hidden = !guest;
+    setCouch(!!guest);
+    if (me && guest) {
+      halves[0].setName(me.name);
+      halves[1].setName(guest.name);
+      halves[1].setHero(guest.classId);
+      settle();
+      if (!cards.some((c) => c.el.matches(':hover'))) showDetail(me.classId);
+    } else if (me && !el.contains(document.activeElement?.closest('.class-card') ?? null)) showDetail(me.classId);
 
     if (room.solo) {
       const levels = CLASS_IDS.map((id) => [id, profile.bestByClass[id] ?? 0] as const);
@@ -268,5 +344,26 @@ export function createLobby(ctx: Ctx): LobbyScreen {
     }
   }
 
-  return { el, refresh, startWhenPossible: (on = true) => void (wantStart = on) };
+  const myCard = (): HTMLElement | undefined => cards.find((c) => c.id === ctx.me?.classId)?.el;
+  const onCards = (): boolean => cards.some((c) => c.el === document.activeElement);
+
+  function settle(): void {
+    if (ctx.guestPlayer && onCards()) myCard()?.focus({ preventScroll: true });
+  }
+
+  function steer(dir: Direction): boolean {
+    const { me } = ctx;
+    if (!me || !ctx.guestPlayer || !onCards()) return false;
+    if (dir === 'up') return true;
+    ctx.sound('click');
+    if (dir === 'down') {
+      go.focus({ preventScroll: true });
+      return true;
+    }
+    const at = CLASS_IDS.indexOf(me.classId) + (dir === 'right' ? 1 : -1) + CLASS_IDS.length;
+    ctx.actions.send({ type: 'pick-class', classId: CLASS_IDS[at % CLASS_IDS.length] });
+    return true;
+  }
+
+  return { el, refresh, steer, settle, startWhenPossible: (on = true) => void (wantStart = on) };
 }

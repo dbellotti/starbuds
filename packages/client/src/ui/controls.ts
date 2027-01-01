@@ -3,7 +3,7 @@ import { h } from './dom';
 
 export type Control =
   | 'move' | 'aim' | 'primary' | 'secondary' | 'dash' | 'ultimate' | 'build' | 'pause' | 'ping'
-  | 'card1' | 'card2' | 'card3' | 'reroll' | 'reroll-menu' | 'choose' | 'take';
+  | 'card1' | 'card2' | 'card3' | 'reroll' | 'reroll-menu' | 'choose' | 'steer' | 'take';
 
 /** [keyboard + mouse, gamepad, touch]. Must match packages/client/src/input. */
 export const CONTROLS: Record<Control, readonly [string, string, string]> = {
@@ -23,6 +23,8 @@ export const CONTROLS: Record<Control, readonly [string, string, string]> = {
   /** While a solo draft has the menu open the d-pad walks the cards, so reroll moves to a face button. */
   'reroll-menu': ['F', 'X', 'Tap'],
   choose: ['W S', 'Left stick', 'Tap'],
+  /** Changes animal in the lobby while two share a computer. */
+  steer: ['A D', 'Left stick', 'Tap'],
   take: ['Enter', 'A', 'Tap']
 };
 /** Abbreviated where space is tight. */
@@ -30,7 +32,7 @@ const SHORT: Partial<Record<Control, readonly [string, string, string]>> = { pri
 
 /** Must match packages/client/src/input/guest.ts. */
 const GUEST_KEYS: Partial<Record<Control, string>> = {
-  move: 'Arrows', secondary: '.', dash: '/', ultimate: ',', card1: '7', card2: '8', card3: '9', reroll: '0', choose: '\u2191 \u2193', take: '/', 'reroll-menu': '.'
+  move: 'Arrows', secondary: '.', dash: '/', ultimate: ',', card1: '7', card2: '8', card3: '9', reroll: '0', choose: '\u2191 \u2193', steer: 'Arrows', take: '/', 'reroll-menu': '.'
 };
 
 /** Key cap that follows the active device; CSS shows one of the three. A guest's never changes: `device` settles it. */

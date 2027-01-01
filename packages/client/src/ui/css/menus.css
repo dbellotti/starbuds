@@ -247,6 +247,24 @@
 .lobby-side:has(.couch-box.is-online:not(.is-idle)) .party-box { padding-block: 0.7rem; }
 .tie .btn-face { font-size: 0.95rem; }
 .tie[aria-disabled='true'] { opacity: 0.65; }
+.seat { display: inline-grid; place-items: center; padding: 0.22rem 0.4rem 0.12rem; font: 400 0.9rem/1 var(--display); background: var(--gem); color: #1b1020; clip-path: polygon(0.25rem 0, 100% 0, 100% 100%, 0 100%, 0 0.25rem); }
+.couch-rows { display: grid; gap: 0.7rem; }
+.couch-rows[hidden] { display: none; }
+.couch-rows li { display: flex; gap: 0.7rem; align-items: flex-start; }
+.couch-rows li > div { min-width: 0; }
+.couch-rows .dim { margin-top: 0.15rem; }
+.is-couch .pickers { left: 0.6rem; justify-items: center; z-index: 1; }
+.is-couch .pickers .who { display: inline-flex; align-items: center; gap: 0.35rem; max-width: 100%; padding: 0.15rem 0.6rem 0.15rem 0.2rem; font-size: 0.95rem; }
+.is-couch .pickers .seat { background: #1b1020; color: var(--gem); }
+.class-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.4rem; }
+.class-duo[hidden] { display: none; }
+.duo-who { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+.duo-who .who { font-size: 1.15rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.duo-pages { display: grid; }
+.duo-page { grid-area: 1 / 1; visibility: hidden; }
+.duo-page.is-shown { visibility: visible; }
+.duo-hero { display: flex; align-items: baseline; gap: 0.7rem; margin-bottom: 0.5rem; }
+.duo-hero strong { font-size: 1.35rem; }
 .draft-turn { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; color: var(--gem); margin-bottom: 0.3rem; }
 .who-tabs { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; }
 .who-tabs[hidden] { display: none; }
@@ -266,6 +284,9 @@
   .class-name { font-size: 1.2rem; }
   .class-skills, .detail-right, .detail-blurb { display: none; }
   .class-detail { min-height: 0; padding: 0.7rem 1rem; }
+  .class-duo { gap: 1.2rem; }
+  .duo-hero, .duo-page .abilities li:last-child { display: none; }
+  .duo-who { margin-bottom: 0.35rem; }
   .detail-page { grid-template-columns: minmax(0, 1fr); }
   .lobby-side { gap: 0.5rem; overflow-y: auto; }
   .side-box { padding: 0.6rem 0.9rem; }

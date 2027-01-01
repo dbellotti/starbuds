@@ -13,6 +13,8 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2026-12-31',
     changes: [
+      'Two at one computer each have their own experience bar, under their health.',
+      'Choosing animals together is clearer: both picks light up with your names, and you can read about both at once.',
       'On iPad, the clock no longer covers the top of the game, and every screen fits when you hold it upright.',
       'Held upright, enemies walk in from beyond the edge instead of appearing in front of you.',
       'Online, when the connection stalls and enemies stand still, the game says so and reconnects sooner.',
