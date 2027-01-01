@@ -13,6 +13,7 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2026-12-31',
     changes: [
+      'Opened from a home screen icon, the title screen has a Refresh button. It says Update when a new version is ready.',
       'Two at one computer each have their own experience bar, under their health.',
       'Choosing animals together is clearer: both picks light up with your names, and you can read about both at once.',
       'On iPad, the clock no longer covers the top of the game, and every screen fits when you hold it upright.',

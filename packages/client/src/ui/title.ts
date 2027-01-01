@@ -1,4 +1,5 @@
-import { needsHomeScreen } from '../phone';
+import { installed, needsHomeScreen } from '../phone';
+import { refreshPage, updateReady } from '../update';
 import type { Ctx } from './ctx';
 import { bindFill, gem, h } from './dom';
 import { focusable, move } from './nav';
@@ -89,11 +90,32 @@ export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
     news.setAttribute('aria-label', unread ? 'What\'s new, with changes since your last visit' : 'What\'s new');
   };
 
+  const refreshLabel = h('span', '', 'Refresh');
+  const refreshDot = h('i', 'news-dot');
+  refreshDot.hidden = true;
+  const refresh = installed() && ctx.button([refreshLabel, refreshDot], () => {
+    refreshLabel.textContent = 'Refreshing';
+    void refreshPage().then((ok) => {
+      if (!ok) refreshLabel.textContent = 'No connection';
+    });
+  }, 'quiet');
+  /** Icons keep the game open for days, so it looks again whenever the player comes back to the title. */
+  const lookForUpdate = async (): Promise<void> => {
+    if (!refresh) return;
+    const ready = await updateReady();
+    refreshLabel.textContent = ready ? 'Update' : 'Refresh';
+    refreshDot.hidden = !ready;
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !el.hidden) void lookForUpdate();
+  });
+
   const small = h(
     'div', 'title-small',
     ctx.button('Settings', () => ctx.open('settings'), 'quiet'),
     ctx.button('How to play', () => ctx.open('howto'), 'quiet'),
     news,
+    refresh,
     needsHomeScreen() && ctx.button('Full screen', () => ctx.open('homescreen'), 'quiet'),
     ctx.button('Privacy', () => void window.open('/privacy.html', '_blank', 'noopener'), 'quiet')
   );
@@ -166,6 +188,7 @@ export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
       loading.hidden = true;
       menu.hidden = false;
       showNewsDot();
+      void lookForUpdate();
       layout();
     },
     setBusy(on) {

@@ -10,7 +10,8 @@ const ZOOMED = 1.02;
 
 export const isPhone = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
-const installed = (): boolean =>
+/** Opened from an icon, so without the browser's own buttons. */
+export const installed = (): boolean =>
   window.matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches
   || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
