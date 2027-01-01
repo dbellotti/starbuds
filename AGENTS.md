@@ -1,4 +1,7 @@
-# Working on Starbuds
+# Working on Stardust Stampede
+
+The game was called Starbuds until January 2027. The repository, the `@starbuds/*` packages, the Fly app and the
+`starbuds.*` keys in the browser's storage keep the old name on purpose: renaming the keys would wipe every player's progress.
 
 Browser co-op action roguelike. Read `docs/GDD.md` for what we are making and `docs/ROADMAP.md` for where we are.
 

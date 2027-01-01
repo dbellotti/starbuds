@@ -65,8 +65,10 @@
 
   .title-shade { width: 48rem; }
   .title-column { left: 2rem; width: 26rem; transform: translateY(-50%); }
-  .logo { width: 22rem; margin-left: -0.6rem; }
-  .title-line { margin: 0.1rem 0 0.6rem; font-size: 1rem; }
+  .logo { width: 15rem; margin-left: -0.4rem; }
+  .logo-bud { font-size: 1.7rem; }
+  .logo-ring { width: 2.9rem; height: 2.9rem; margin: -1.45rem; }
+  .title-line { margin: 0.1rem 0 0.6rem; font-size: 0.9rem; white-space: nowrap; }
   .title-menu { width: 25rem; }
   .title-main { grid-template-columns: 1fr 1fr; margin: 0.7rem 0; }
   .title-main > .primary, .title-main > .code-row { grid-column: 1 / -1; }
@@ -189,7 +191,7 @@
 @media (orientation: portrait) and (min-width: 600.02px) {
   .title-shade { inset: auto 0 0; width: auto; height: 58%; background: linear-gradient(172deg, rgb(30 24 50 / 0.72) 0 24%, rgb(24 19 40 / 0.9) 24% 40%, rgb(20 16 31 / 0.96) 40%); clip-path: polygon(0 14%, 38% 7%, 61% 11%, 100% 0, 100% 100%, 0 100%); }
   .title-column { left: 50%; top: auto; bottom: calc(4.5rem + var(--safe-b)); width: 36rem; margin: 0; transform: translateX(-50%); }
-  .logo { width: 100%; margin: 0; }
+  .logo { width: 30rem; margin: 0 auto; }
   .title-line { margin: 0.4rem 0 1.4rem; font-size: 1.15rem; text-align: center; }
   .loading, .title-menu { width: 100%; }
   .title-main { gap: 0.8rem; margin: 1.1rem 0; }

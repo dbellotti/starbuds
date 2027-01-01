@@ -10,7 +10,7 @@ const server = await startServer({
   clientDist: process.env.CLIENT_DIST || null,
   seed: process.env.LEVEL_SEED ? number(process.env.LEVEL_SEED, 1) : null
 });
-console.log(`Starbuds server listening on ${server.port}`);
+console.log(`Stardust Stampede server listening on ${server.port}`);
 
 let closing = false;
 const shutdown = (signal: string): void => {

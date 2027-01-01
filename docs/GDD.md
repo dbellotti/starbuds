@@ -1,8 +1,8 @@
-# Starbuds - Game Design Document
+# Stardust Stampede - Game Design Document
 
 > The night the meteor hit Hollow Creek Farm, the animals started to think. Then they started to push.
 
-Starbuds is a 1-4 player, top-down co-op action roguelike. You are a farm animal soaking up the
+Stardust Stampede is a 1-4 player, top-down co-op action roguelike. You are a farm animal soaking up the
 meteor's psi. The predators in the woods are soaking it up too. Cross the farm and the orchard wood to
 the impact site, and shut the thing off before dawn. A full run lasts about 15 minutes.
 

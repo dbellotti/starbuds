@@ -11,6 +11,10 @@ export interface NewsDay {
 
 export const NEWS: readonly NewsDay[] = [
   {
+    date: '2027-01-01',
+    changes: ['The game has a new name: Stardust Stampede. Same link, same farm, and your progress is where you left it.']
+  },
+  {
     date: '2026-12-31',
     changes: [
       'Opened from a home screen icon, the title screen has a Refresh button. It says Update when a new version is ready.',

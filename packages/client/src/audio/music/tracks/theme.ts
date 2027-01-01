@@ -1,5 +1,5 @@
 /**
- * The Starbuds theme. Its head, "the call", is a rising fifth that reaches one step further and falls back:
+ * The Stardust Stampede theme. Its head, "the call", is a rising fifth that reaches one step further and falls back:
  *
  *     1 . 5 5 | 6 . 5 4
  *
