@@ -298,7 +298,7 @@ export class World {
         id: e.id, kind: e.kind, x: e.x, y: e.y, vx: e.vx, vy: e.vy, aim: e.aim, hp: e.hp / e.maxHp,
         shield: e.maxShield > 0 ? e.shield / e.maxShield : 0, action: e.action, actionT: e.actionT,
         awakened: e.awakened, elite: e.elite, affixes: e.affixes, scale: e.scale, slowed: e.slowT > 0,
-        bleeding: e.bleeds.length > 0, phase: e.phase
+        bleeds: e.bleeds.length, phase: e.phase
       })),
       projectiles: this.projectiles.map((p) => ({
         id: p.id, kind: p.kind, hostile: p.hostile, x: p.x, y: p.y, vx: p.vx, vy: p.vy, radius: p.radius, z: p.z,

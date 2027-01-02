@@ -1,4 +1,4 @@
-import { TICK_DT, clamp, moveCircle } from '@starbuds/shared';
+import { MAX_BLEEDS, TICK_DT, clamp, moveCircle } from '@starbuds/shared';
 
 import { damageEnemy } from './combat';
 import { stepAffixes } from './enemies/affixes';
@@ -214,12 +214,10 @@ function shove(enemies: Enemy[], i: number, j: number): void {
 
 /* ----- Incoming damage ----- */
 
-const ARTERIAL_STACKS = 5;
-
 /** Boar armour, bleed vulnerability (bat.rend.3), the Heart's shell. Returns adjusted damage. */
 export function scaleIncoming(w: World, e: Enemy, amount: number, o: HitOptions): number {
   let out = amount;
-  if (e.bleeds.length >= ARTERIAL_STACKS && w.players.some((p) => (p.build.get('bat.rend.3') ?? 0) > 0)) out *= 1.25;
+  if (e.bleeds.length >= MAX_BLEEDS && w.players.some((p) => (p.build.get('bat.rend.3') ?? 0) > 0)) out *= 1.25;
   if (e.kind === 'boar' && e.awakened && e.action !== 'stunned' && o.via !== 'dot') {
     const from = w.player(o.source);
     const x = o.fromX ?? from?.x;

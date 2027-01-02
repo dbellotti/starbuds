@@ -96,7 +96,7 @@ if (mode === 'fight') {
     const kind = FOES[i % FOES.length];
     enemies.push({
       id: 200 + i, kind, x: 0, y: 0, vx: 0, vy: 0, aim: 0, hp: 0.7, shield: 0, action: 'move', actionT: 0, awakened: i % 5 === 0,
-      elite: i % 23 === 0, affixes: i % 23 === 0 ? ['storm'] : [], scale: 1, slowed: false, bleeding: false, phase: 0
+      elite: i % 23 === 0, affixes: i % 23 === 0 ? ['storm'] : [], scale: 1, slowed: false, bleeds: 0, phase: 0
     });
   }
   snapshot.enemies = enemies;
@@ -286,7 +286,7 @@ async function main(): Promise<void> {
   renderer.setPlayers(CLASS_IDS.map((classId, i) => ({ id: i + 1, classId, name: classId })));
   if (mode === 'sim') {
     const w = openSim();
-    renderer.setPlayers(w.players.map((p) => ({ id: p.id, classId: p.classId, name: p.name })));
+    renderer.setPlayers(w.players.map((p) => ({ id: p.id, classId: p.classId, name: p.name, build: p.buildOrder })));
     renderer.loadLevel(w.level);
   } else if (mode !== 'title' && mode !== 'lobby') renderer.loadLevel(level);
   const ui = q.has('ui') && world ? createUi() : null;

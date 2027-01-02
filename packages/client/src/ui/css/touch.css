@@ -31,6 +31,7 @@
 [data-device='touch'] .stack .card-text { font-size: 0.9rem; line-height: 1.15; text-wrap: wrap; }
 [data-device='touch'] .stack .reroll { position: absolute; right: calc(100% + 0.5rem); top: 0; }
 [data-device='touch'] .stack .reroll .btn-face { min-height: 44px; }
+[data-device='touch'] .hud:has(> .draft-coop:not([hidden])) .fallen { left: calc((100% - 25.5rem - var(--safe-r)) / 2); width: calc(100% - 27rem - var(--safe-r)); }
 .title-column { margin-left: var(--safe-l); }
 .ui .lobby { padding-left: max(1.2rem, var(--safe-l)); padding-right: max(1.2rem, var(--safe-r)); }
 

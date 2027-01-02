@@ -33,7 +33,7 @@ function enemy(r: Rng, id: number): EnemySnap {
     action: r.pick(['idle', 'move', 'windup', 'attack', 'recover', 'stunned', 'hidden'] as const),
     actionT: r.range(0, 4), awakened: r.chance(0.5), elite: r.chance(0.2),
     affixes: AFFIX_IDS.filter(() => r.chance(0.2)), scale: r.range(0.5, 2), slowed: r.chance(0.3),
-    bleeding: r.chance(0.3), phase: r.int(0, 3)
+    bleeds: r.int(0, 5), phase: r.int(0, 3)
   };
 }
 const shot = (r: Rng, id: number): ProjectileSnap => ({

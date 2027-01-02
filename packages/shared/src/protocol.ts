@@ -88,7 +88,8 @@ export interface EnemySnap {
   /** 1 = normal size. */
   scale: number;
   slowed: boolean;
-  bleeding: boolean;
+  /** 0..MAX_BLEEDS, from every player together. */
+  bleeds: number;
   /** Boss phase, 0-based. */
   phase: number;
 }

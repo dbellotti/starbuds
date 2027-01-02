@@ -1,7 +1,7 @@
 import { BLEEDOUT_SECONDS, ENEMIES, STAGES, VIEW_HEIGHT, couchCentre, couchSpan } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerSnap, RoomPlayer, Snapshot } from '@starbuds/shared';
 
-import { watched, type GuestDevice, type RenderFrame } from '../contracts';
+import { canCashIn, watched, type GuestDevice, type RenderFrame } from '../contracts';
 import { Arrows } from './arrows';
 import { withKeys } from './controls';
 import type { Ctx } from './ctx';
@@ -153,6 +153,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: reado
   let frames: Array<{ id: number; frame: PartyFrame }> = [];
   const names = new Map<number, RoomPlayer>();
   const classOf = (id: number): ClassId => names.get(id)?.classId ?? 'hen';
+  const ripeFor = (s: Snapshot, p: PlayerSnap): boolean => {
+    const build = names.get(p.id)?.build;
+    return build !== undefined && s.enemies.some((e) => canCashIn(p, build, e));
+  };
   let last = 0;
   let perfAt = 0;
   let stageIndex = -1;
@@ -352,13 +356,13 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: reado
 
       /* Me */
       const shares = guests.length > 0;
-      own.update(me, shares ? names.get(me.id)?.name ?? '' : '');
+      own.update(me, shares ? names.get(me.id)?.name ?? '' : '', ripeFor(s, me));
       let allDead = me.status === 'dead';
       for (const guest of guests) {
         let snap: PlayerSnap | undefined;
         for (const p of s.players) if (p.id === guest.id) snap = p;
         if (!snap) continue;
-        guest.vitals.update(snap, names.get(guest.id)?.name ?? '');
+        guest.vitals.update(snap, names.get(guest.id)?.name ?? '', ripeFor(s, snap));
         if (snap.status !== 'dead') allDead = false;
       }
       showDanger(!shares && me.status === 'alive' && me.hp < me.maxHp * LOW_HEALTH);
