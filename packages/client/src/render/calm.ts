@@ -67,3 +67,17 @@ export function concern(distance: number): number {
   const k = Math.max(0, Math.min(1, (distance - NEAR) / (FAR - NEAR)));
   return 1 - 0.6 * k;
 }
+
+/** Warnings near you that are still easy to tell apart. Up to here every one is drawn in full. */
+const FEW = 2;
+const MANY = 6;
+
+/** How crowded the ground around the local heroes is with warnings: 0 for a few, 1 for a tangle. */
+export function tangle(warnings: number): number {
+  return Math.max(0, Math.min(1, (warnings - FEW) / (MANY - FEW)));
+}
+
+/** How far to quiet one warning, 0..1. Never one that would hit you where you stand, however crowded it gets. */
+export function hush(distance: number, crowd: number): number {
+  return crowd * Math.max(0, Math.min(1, (distance - 6) / 30));
+}

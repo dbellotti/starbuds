@@ -6,7 +6,7 @@ import { Instances } from './pool';
 
 /** Ground shapes evaluated in the fragment shader. One quad each, one draw call for all of them. */
 export const Shape = {
-  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle. */
+  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle; `seed` 0..1 quiets one that is only part of a crowd. */
   circle: 0, line: 1, cone: 2, band: 3,
   /** Broken shock ring: `inner` = thickness. */
   shock: 4,
@@ -21,7 +21,11 @@ export const Shape = {
   /** Jagged radial cracks. */
   crack: 9,
   /** Unbroken ring: `inner` = thickness. */
-  ring: 10
+  ring: 10,
+  /** Ground that stays dangerous, round or (`inner` 1) a strip filling its quad. `t` 0 = rims, 1 = the surface. Draw every rim first and overlapping pools join into one. */
+  pool: 11,
+  /** Something spilled on or torn out of the ground, ragged and uneven. Same `t` and `inner` as a pool. */
+  spill: 12
 } as const;
 
 const quad = (): THREE.BufferGeometry => {
@@ -35,12 +39,12 @@ export class Decals extends Instances {
   /** Multiplies the alpha of what is added next. */
   fade = 1;
 
-  constructor(capacity = 320) {
+  constructor(capacity = 400) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'decals', uniforms: shared, transparent: true, depthWrite: false, ...PREMULTIPLIED,
       vertexShader: /* glsl */ `
 attribute vec4 i0; attribute vec4 i1; attribute vec4 i2; attribute vec4 i3;
-varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB;
+varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB; varying vec2 vW;
 void main() {
   vec2 p = position.xz * i1.xy;
   vP = p;
@@ -48,11 +52,12 @@ void main() {
   vA = vec4(i1.zw, i3.x, i3.y);
   vB = vec4(i1.xy, i3.zw);
   float c = cos(i0.z), s = sin(i0.z);
+  vW = i0.xy + vec2(p.x * c - p.y * s, p.x * s + p.y * c);
   gl_Position = projectionMatrix * viewMatrix * vec4(i0.x + p.x * c - p.y * s, i0.w, i0.y + p.x * s + p.y * c, 1.0);
 }`,
       fragmentShader: /* glsl */ `
 uniform float uTime;
-varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB;
+varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB; varying vec2 vW;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // Distance to an n-gon, so round things keep the faceted look.
 float ngon(vec2 p, float n) {
@@ -66,6 +71,11 @@ float cells(vec2 p, float size) {
   p.x += p.y * 0.5;
   vec2 i = floor(p), f = p - i;
   return hash(i + step(1.0, f.x + f.y) * 0.37);
+}
+float lump(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
 }
 void main() {
   int shape = int(vA.x + 0.5);
@@ -93,15 +103,17 @@ void main() {
       fill = r - (R - inner) - inner * t;
     }
     float w = fwidth(d);
+    // Quiet, in a crowd: same shape and place, but nothing travels across it and it never turns white.
+    float loud = 1.0 - seed;
     float inside = smoothstep(w, -w, d);
     float edge = smoothstep(w, -w, abs(d + 1.5) - 1.5);
     float outline = smoothstep(w, -w, abs(d + 1.0) - 3.6) * (1.0 - edge);
-    float filled = smoothstep(w, -w, fill);
-    float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside;
-    float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 : 0.0;
+    float filled = mix(t, smoothstep(w, -w, fill), loud);
+    float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside * loud;
+    float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 * loud : 0.0;
     float late = smoothstep(0.82, 1.0, t);
-    float body = inside * (0.07 + filled * (0.09 + chevron + late * 0.36));
-    c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late), front * 0.7));
+    float body = inside * (0.07 + filled * (0.09 + chevron + late * (0.1 + 0.26 * loud)));
+    c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late) * loud, front * 0.7));
     a = max(body, max(edge, front * 0.8));
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
     a = max(a, outline * 0.55);
@@ -147,6 +159,33 @@ void main() {
     a = max(a, smoothstep(w, -w, abs(r - R - 2.0) - 0.7) * 0.5);
     a = max(a, step(r, R - inner) * (0.05 + 0.07 * on));
     c = mix(c, vec3(1.0), on * 0.3 * step(R - inner, r));
+  } else if (shape == 11) {
+    vec2 q = abs(vP) - vB.xy + 5.0;
+    float d = inner > 0.5 ? max(q.x, q.y) : ngon(vP, 9.0 + floor(hash(vec2(seed, 1.0)) * 4.0)) - R;
+    float w = fwidth(d);
+    if (t < 0.5) a = smoothstep(w, -w, d);
+    else {
+      a = smoothstep(w, -w, d + 2.6) * 0.93;
+      float stripe = abs(fract((vW.x + vW.y) / 13.0) - 0.5) * 2.0;
+      float sw = fwidth((vW.x + vW.y) / 13.0) * 2.0;
+      float on = smoothstep(0.72 - sw, 0.72 + sw, stripe);
+      c = mix(vec3(0.085, 0.045, 0.11), vColor.rgb * 0.5, on * 0.75);
+    }
+  } else if (shape == 12) {
+    vec2 q = abs(vP) - vB.xy + 5.0;
+    // Lumps are laid out on the ground itself, so spills that touch share one outline and one surface.
+    float d = (inner > 0.5 ? max(q.x, q.y) : length(vP) - R) + (lump(vW / 9.0) - 0.35) * 7.0;
+    float w = fwidth(d);
+    if (t < 0.5) {
+      a = smoothstep(w, -w, d) * 0.8;
+      c = vColor.rgb * 0.28;
+    } else {
+      a = smoothstep(w, -w, d + 2.4) * 0.95;
+      // Three flat tones, slowly folding into each other, and a wet lip along the edge.
+      float depth = lump(vW / 17.0 + vec2(20.0, uTime * 0.12)) + (1.0 - inner) * 0.35 * smoothstep(-14.0, 0.0, d);
+      c = vColor.rgb * (depth < 0.42 ? 0.76 : depth < 0.78 ? 0.88 : 1.0);
+      c = mix(c, vColor.rgb * 1.3 + 0.06, (1.0 - inner) * 0.7 * smoothstep(w, -w, abs(d + 5.0) - 0.8) * step(0.5, lump(vW / 12.0 + 7.0)));
+    }
   } else if (shape == 8) {
     float r = length(vP) / R;
     a = smoothstep(1.0, 0.45, r);

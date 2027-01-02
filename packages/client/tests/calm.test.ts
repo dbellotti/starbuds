@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Calm, concern, modest, overHero, reach } from '../src/render/calm';
+import { Calm, concern, hush, modest, overHero, reach, tangle } from '../src/render/calm';
 
 const run = (effects: number, seconds: number, calm = new Calm()): Calm => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -62,4 +62,10 @@ test('friends step back the more of them there are, but never vanish', () => {
   assert.equal(modest(0), 1);
   assert.ok(modest(1) < 0.75 && modest(2) < modest(1) && modest(3) < modest(2));
   assert.ok(modest(9) >= 0.4);
+});
+
+test('a few warnings are all drawn in full, and one that would hit you always is', () => {
+  for (const n of [0, 1, 2]) assert.equal(hush(500, tangle(n)), 0);
+  for (const n of [0, 5, 50]) assert.equal(hush(0, tangle(n)), 0);
+  assert.equal(hush(500, tangle(50)), 1);
 });
