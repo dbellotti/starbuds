@@ -15,10 +15,12 @@ const CLOUD: Rgb = rgb(0x5c6a94);
 /** Pulls that hurt nobody by themselves are a dull bruise of the hostile colour. */
 const BRUISE: Rgb = rgb(0xa32c62);
 
-/** Hostile ground that is a dark pool and nothing else. */
-const SURFACES: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores']);
-/** Ground that hurts for as long as it is there: all of it is drawn as dark, still, striped pools. */
-const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'fire', 'burning-row', 'feather-wall']);
+/** Ground that burns for as long as it is there: a dark, still pool under the flames. */
+const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['fire', 'burning-row']);
+/** What a hostile spill is made of. These look like what they are, never like a warning, so they are not magenta. */
+const SPILLS: Partial<Record<ZoneSnap['kind'], Rgb>> = { poison: rgb(0xa9a034), spores: rgb(0xa9a034), 'feather-wall': rgb(0x54402f) };
+const BUBBLE: Rgb = rgb(0xe0dc7c);
+const PLUMES: readonly Rgb[] = [rgb(0xa9552f), rgb(0x7d3b26), rgb(0xe3cda2)];
 const WARNINGS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['warn-circle', 'warn-line', 'warn-cone', 'warn-ring']);
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['gravity', 'cracked']);
 const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
@@ -40,7 +42,7 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
   veil(b, 1);
   // What lingers goes under what is about to land, and what lands first goes on top.
   drawPools(b, zones);
-  const hostile = zones.filter((z) => z.hostile && !SURFACES.has(z.kind)).sort((m, n) => n.life - n.t - (m.life - m.t));
+  const hostile = zones.filter((z) => z.hostile && z.kind !== 'poison' && z.kind !== 'spores').sort((m, n) => n.life - n.t - (m.life - m.t));
   const nearest = (z: ZoneSnap): number => (heroes.length > 0 ? Math.min(...heroes.map((p) => reach(z, p.x, p.y))) : 0);
   const close = hostile.reduce((n, z) => n + (WARNINGS.has(z.kind) && nearest(z) < CLOSE ? 1 : 0), 0);
   crowd += (tangle(close) - crowd) * Math.min(1, b.dt * 8);
@@ -56,19 +58,40 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
   veil(b, 1);
 }
 
-/** Every rim, then every surface, so puddles that touch become one area with one edge. Nothing in them moves. */
+/** Every rim, then every surface, so areas that touch become one with one edge. */
 function drawPools(b: Brush, zones: ZoneSnap[]): void {
   for (let pass = 0; pass < 2; pass += 1) {
     for (const z of zones) {
-      if (!z.hostile || !POOLS.has(z.kind)) continue;
+      const spill = SPILLS[z.kind];
+      if (!z.hostile || !(spill || POOLS.has(z.kind))) continue;
       const alive = Math.min(1, z.t * 8, (z.life - z.t) * 4 + 0.05);
+      const shape = spill ? Shape.spill : Shape.pool;
+      const c = spill ?? HOSTILE;
       if (z.length > 0) {
         const x = z.x + Math.cos(z.angle) * z.length * 0.5;
         const y = z.y + Math.sin(z.angle) * z.length * 0.5;
-        b.decals.add(Shape.pool, x, y, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, HOSTILE, alive, pass, 1);
-      } else b.decals.round(Shape.pool, z.x, z.y, z.radius * Math.min(1, 0.6 + z.t * 3), HOSTILE, alive, pass, 0, z.id * 0.37);
+        b.decals.add(shape, x, y, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, c, alive, pass, 1);
+      } else b.decals.round(shape, z.x, z.y, z.radius * Math.min(1, 0.6 + z.t * 3), c, alive, pass, 0, z.id * 0.37);
+      if (pass === 1 && (z.kind === 'poison' || z.kind === 'spores')) bubbles(b, z, alive);
     }
   }
+}
+
+/** Slow bubbles that swell and pop, each in a new place. */
+function bubbles(b: Brush, z: ZoneSnap, alive: number): void {
+  const n = z.radius > 26 ? 4 : 2;
+  for (let i = 0; i < n; i += 1) {
+    const beat = b.time * 0.55 + z.id * 0.37 + i / n;
+    const k = beat % 1;
+    const a = Math.floor(beat) * 2.4 + i * 1.9 + z.id;
+    const d = z.radius * (0.2 + 0.5 * ((i * 0.37 + Math.floor(beat) * 0.61) % 1));
+    const size = (z.radius > 26 ? 5.4 : 3.8) * Math.sqrt(k) * alive;
+    if (k < 0.92) b.shapes.orb.add(z.x + Math.cos(a) * d, 1, z.y + Math.sin(a) * d, a, size, size * 0.85, size, BUBBLE, 0.35);
+  }
+  // One thin curl of stench, so it reads as foul from across the screen.
+  const k = (b.time * 0.4 + z.id * 0.29) % 1;
+  const size = Math.min(8, z.radius * 0.24) * (0.6 + 0.6 * k);
+  b.shapes.puff.add(z.x + Math.sin(k * 5 + z.id) * 5, 8 + k * 26, z.y, z.id, size, size, size, BUBBLE, 0.4, 0.26 * Math.sin(k * Math.PI) * alive);
 }
 
 /** `c` is magenta only for hostile zones; every kind can also belong to a player. */
@@ -202,11 +225,24 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb, quiet = 0): void {
     }
 
     case 'feather-wall': {
-      if (!z.hostile) decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, c, 0.8 * alive, 1);
+      if (z.hostile) {
+        // The hawk's own feathers, driven into the turned earth at every angle.
+        const n = Math.min(26, Math.ceil(z.length / 12));
+        for (let i = 0; i < n; i += 1) {
+          const wild = Math.sin(i * 12.9 + z.id) * 43758.5;
+          const k = wild - Math.floor(wild);
+          const d = ((i + 0.5) / n) * z.length;
+          const side = (k - 0.5) * z.width * 0.8;
+          const tall = (15 + k * 8) * alive;
+          s.blade.add(z.x + dx * d - dy * side, tall * 0.7, z.y + dy * d + dx * side, z.angle + k * 6.28, tall, 7, 14, PLUMES[i % 3], 0.12, 1, Math.PI / 2 - 0.25 - k * 0.5, 0.6);
+        }
+        break;
+      }
+      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, c, 0.8 * alive, 1);
       const n = Math.min(24, Math.ceil(z.length / 13));
       for (let i = 0; i < n; i += 1) {
         const d = ((i + 0.5) / n) * z.length;
-        const sway = z.hostile ? 0 : Math.sin(b.time * 6 + i) * 0.16;
+        const sway = Math.sin(b.time * 6 + i) * 0.16;
         s.blade.add(z.x + dx * d, 14 * alive, z.y + dy * d, z.angle, 19 * alive, 12, 15, i % 2 ? c : hot, 1, 1, Math.PI / 2 + sway, 0.7);
       }
       break;

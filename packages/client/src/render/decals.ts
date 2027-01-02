@@ -23,7 +23,9 @@ export const Shape = {
   /** Unbroken ring: `inner` = thickness. */
   ring: 10,
   /** Ground that stays dangerous, round or (`inner` 1) a strip filling its quad. `t` 0 = rims, 1 = the surface. Draw every rim first and overlapping pools join into one. */
-  pool: 11
+  pool: 11,
+  /** Something spilled on or torn out of the ground, ragged and uneven. Same `t` and `inner` as a pool. */
+  spill: 12
 } as const;
 
 const quad = (): THREE.BufferGeometry => {
@@ -69,6 +71,11 @@ float cells(vec2 p, float size) {
   p.x += p.y * 0.5;
   vec2 i = floor(p), f = p - i;
   return hash(i + step(1.0, f.x + f.y) * 0.37);
+}
+float lump(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
 }
 void main() {
   int shape = int(vA.x + 0.5);
@@ -163,6 +170,21 @@ void main() {
       float sw = fwidth((vW.x + vW.y) / 13.0) * 2.0;
       float on = smoothstep(0.72 - sw, 0.72 + sw, stripe);
       c = mix(vec3(0.085, 0.045, 0.11), vColor.rgb * 0.5, on * 0.75);
+    }
+  } else if (shape == 12) {
+    vec2 q = abs(vP) - vB.xy + 5.0;
+    // Lumps are laid out on the ground itself, so spills that touch share one outline and one surface.
+    float d = (inner > 0.5 ? max(q.x, q.y) : length(vP) - R) + (lump(vW / 9.0) - 0.35) * 7.0;
+    float w = fwidth(d);
+    if (t < 0.5) {
+      a = smoothstep(w, -w, d) * 0.8;
+      c = vColor.rgb * 0.28;
+    } else {
+      a = smoothstep(w, -w, d + 2.4) * 0.95;
+      // Three flat tones, slowly folding into each other, and a wet lip along the edge.
+      float depth = lump(vW / 17.0 + vec2(20.0, uTime * 0.12)) + (1.0 - inner) * 0.35 * smoothstep(-14.0, 0.0, d);
+      c = vColor.rgb * (depth < 0.42 ? 0.62 : depth < 0.78 ? 0.8 : 1.0);
+      c = mix(c, vColor.rgb * 1.3 + 0.06, (1.0 - inner) * 0.7 * smoothstep(w, -w, abs(d + 5.0) - 0.8) * step(0.5, lump(vW / 12.0 + 7.0)));
     }
   } else if (shape == 8) {
     float r = length(vP) / R;

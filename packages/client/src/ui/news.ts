@@ -13,7 +13,7 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2027-01-02',
     changes: [
-      'In a crowd, attack warnings that can\'t hit you go quiet, so the ones that can stand out. Poison and fire left on the ground are dark and striped.',
+      'In a crowd, attack warnings that can\'t hit you go quiet, so the ones that can stand out. Poison is now a murky, bubbling puddle, and the hawk leaves real feathers stuck in the ground. Both still hurt.',
       'Vesper\'s wings beat smoothly. They no longer flicker when you start, stop or change speed.'
     ]
   },
