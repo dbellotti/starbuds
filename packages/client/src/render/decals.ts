@@ -22,7 +22,7 @@ export const Shape = {
   crack: 9,
   /** Unbroken ring: `inner` = thickness. */
   ring: 10,
-  /** Ground that stays dangerous. `t` 0 = rims, 1 = the surface. Draw every rim first and overlapping pools join into one. */
+  /** Ground that stays dangerous, round or (`inner` 1) a strip filling its quad. `t` 0 = rims, 1 = the surface. Draw every rim first and overlapping pools join into one. */
   pool: 11
 } as const;
 
@@ -109,15 +109,12 @@ void main() {
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
     a = max(a, outline * 0.55);
     if (seed > 0.5) {
-      // A hostile warning. Thin and quiet until the last quarter second, then a solid flash: what is landing now outshouts what is not.
+      // A hostile warning. Nothing in it moves: a thin edge, an even tint that deepens, and one flash as it lands.
       float now = seed - 1.0;
-      float thin = smoothstep(w, -w, abs(d + 1.0 + now) - 1.0 - now);
-      float soft = smoothstep(0.0, 14.0, fill + 14.0);
-      float fillA = inside * (0.05 + filled * (0.10 + 0.12 * soft + chevron * 0.6 + now * 0.5));
-      float lineA = thin * (0.88 + 0.12 * now);
-      c = mix(vColor.rgb, vec3(1.0), max(thin * now * 0.9, now * 0.12));
-      a = max(fillA, lineA);
-      float dark = smoothstep(w, -w, abs(d + 1.0) - 3.2) * (1.0 - thin);
+      float lineA = smoothstep(w, -w, abs(d + 1.0 + now) - 1.0 - now) * (0.88 + 0.12 * now);
+      c = mix(vColor.rgb, vec3(1.0), max(lineA * (0.18 + 0.72 * now), now * 0.12));
+      a = max(inside * (0.07 + 0.17 * t * t + now * 0.42), lineA);
+      float dark = smoothstep(w, -w, abs(d + 1.0) - 3.2) * (1.0 - lineA);
       c = mix(c, vec3(0.09, 0.03, 0.10), dark * (1.0 - a));
       a = max(a, dark * 0.45);
     }
@@ -164,11 +161,12 @@ void main() {
     a = max(a, step(r, R - inner) * (0.05 + 0.07 * on));
     c = mix(c, vec3(1.0), on * 0.3 * step(R - inner, r));
   } else if (shape == 11) {
-    float r = ngon(vP, 9.0 + floor(hash(vec2(seed, 1.0)) * 4.0));
-    float w = fwidth(r);
-    if (t < 0.5) a = smoothstep(w, -w, r - R);
+    vec2 q = abs(vP) - vB.xy + 5.0;
+    float d = inner > 0.5 ? max(q.x, q.y) : ngon(vP, 9.0 + floor(hash(vec2(seed, 1.0)) * 4.0)) - R;
+    float w = fwidth(d);
+    if (t < 0.5) a = smoothstep(w, -w, d);
     else {
-      a = smoothstep(w, -w, r - R + 2.6) * 0.93;
+      a = smoothstep(w, -w, d + 2.6) * 0.93;
       float stripe = abs(fract((vW.x + vW.y) / 13.0) - 0.5) * 2.0;
       float sw = fwidth((vW.x + vW.y) / 13.0) * 2.0;
       float on = smoothstep(0.72 - sw, 0.72 + sw, stripe);

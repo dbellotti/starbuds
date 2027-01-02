@@ -15,8 +15,10 @@ const CLOUD: Rgb = rgb(0x5c6a94);
 /** Pulls that hurt nobody by themselves are a dull bruise of the hostile colour. */
 const BRUISE: Rgb = rgb(0xa32c62);
 
-/** Ground that hurts for as long as it is there. */
-const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores']);
+/** Hostile ground that is a dark pool and nothing else. */
+const SURFACES: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores']);
+/** Ground that hurts for as long as it is there: all of it is drawn as dark, still, striped pools. */
+const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'fire', 'burning-row', 'feather-wall']);
 const WARNINGS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['warn-circle', 'warn-line', 'warn-cone', 'warn-ring']);
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['gravity', 'cracked']);
 const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
@@ -33,7 +35,7 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
   veil(b, 1);
   // What lingers goes under what is about to land, and what lands first goes on top.
   drawPools(b, zones);
-  const hostile = zones.filter((z) => z.hostile && !POOLS.has(z.kind)).sort((m, n) => n.life - n.t - (m.life - m.t));
+  const hostile = zones.filter((z) => z.hostile && !SURFACES.has(z.kind)).sort((m, n) => n.life - n.t - (m.life - m.t));
   for (let pass = 0; pass < 2; pass += 1) {
     for (const z of hostile) {
       if (LINGERS.has(z.kind) !== (pass === 0)) continue;
@@ -51,7 +53,11 @@ function drawPools(b: Brush, zones: ZoneSnap[]): void {
     for (const z of zones) {
       if (!z.hostile || !POOLS.has(z.kind)) continue;
       const alive = Math.min(1, z.t * 8, (z.life - z.t) * 4 + 0.05);
-      b.decals.round(Shape.pool, z.x, z.y, z.radius * Math.min(1, 0.6 + z.t * 3), HOSTILE, alive, pass, 0, z.id * 0.37);
+      if (z.length > 0) {
+        const x = z.x + Math.cos(z.angle) * z.length * 0.5;
+        const y = z.y + Math.sin(z.angle) * z.length * 0.5;
+        b.decals.add(Shape.pool, x, y, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, HOSTILE, alive, pass, 1);
+      } else b.decals.round(Shape.pool, z.x, z.y, z.radius * Math.min(1, 0.6 + z.t * 3), HOSTILE, alive, pass, 0, z.id * 0.37);
     }
   }
 }
@@ -101,7 +107,7 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
       decals.round(Shape.swirl, z.x, z.y, r * alive, z.hostile ? BRUISE : c, (z.hostile ? 0.4 : 0.62) * alive, 0, 0, z.id * 0.37, z.hostile ? 0 : 0.3);
       s.orb.add(z.x, 15, z.y, b.time * 4, 7, 7, 7, hot, 1);
       s.ring.add(z.x, 15, z.y, b.time * 5, 14, 14, 14, c, 1, 0.9, 0.4, 0.9, 0.5);
-      inward(b, z, r, c, 34);
+      inward(b, z, r, c, z.hostile ? 10 : 34);
       lights.add(z.x, z.y, r * 1.7, c, (z.hostile ? 0.2 : 0.8) * alive);
       break;
     case 'black-hole': {
@@ -150,19 +156,19 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
       break;
     case 'fire': {
       const tint = z.hostile ? HOSTILE : EMBER;
-      decals.round(Shape.patch, z.x, z.y, r, tint, 0.6 * alive);
-      flames(b, z.x, z.y, r * 0.75, Math.ceil(r / 7), z.id, alive, tint);
-      lights.add(z.x, z.y, r * 2.2, tint, (0.9 + 0.15 * Math.sin(b.time * 13)) * alive);
+      if (!z.hostile) decals.round(Shape.patch, z.x, z.y, r, tint, 0.6 * alive);
+      flames(b, z.x, z.y, r * 0.75, Math.ceil(r / (z.hostile ? 14 : 7)), z.id, alive, tint);
+      lights.add(z.x, z.y, r * 2.2, tint, (z.hostile ? 0.3 : 0.9 + 0.15 * Math.sin(b.time * 13)) * alive);
       break;
     }
     case 'burning-row': {
       const tint = z.hostile ? HOSTILE : EMBER;
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, tint, 0.85 * alive, 1);
+      if (!z.hostile) decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, tint, 0.85 * alive, 1);
       const n = Math.min(18, Math.ceil(z.length / 26));
       for (let i = 0; i < n; i += 1) {
         const d = ((i + 0.5) / n) * z.length;
-        flames(b, z.x + dx * d, z.y + dy * d, z.width * 0.3, 2, z.id + i * 7, alive, tint);
-        if (i % 3 === 1) lights.add(z.x + dx * d, z.y + dy * d, 70, tint, 0.8 * alive);
+        flames(b, z.x + dx * d, z.y + dy * d, z.width * 0.3, z.hostile ? 1 : 2, z.id + i * 7, alive, tint);
+        if (i % 3 === 1) lights.add(z.x + dx * d, z.y + dy * d, 70, tint, (z.hostile ? 0.3 : 0.8) * alive);
       }
       break;
     }
@@ -189,18 +195,18 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
     }
 
     case 'feather-wall': {
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, c, 0.8 * alive, 1);
+      if (!z.hostile) decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, Math.max(8, z.width / 2) + 5, 0, c, 0.8 * alive, 1);
       const n = Math.min(24, Math.ceil(z.length / 13));
       for (let i = 0; i < n; i += 1) {
         const d = ((i + 0.5) / n) * z.length;
-        const sway = Math.sin(b.time * 6 + i) * 0.16;
+        const sway = z.hostile ? 0 : Math.sin(b.time * 6 + i) * 0.16;
         s.blade.add(z.x + dx * d, 14 * alive, z.y + dy * d, z.angle, 19 * alive, 12, 15, i % 2 ? c : hot, 1, 1, Math.PI / 2 + sway, 0.7);
       }
       break;
     }
     case 'beam': {
       const w = z.width * alive * (1 + Math.sin(b.time * 40) * 0.07);
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.75 * alive, 1);
+      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.75 * alive, 1, 0, z.hostile ? 2 : 0);
       s.beam.add(z.x, 16, z.y, z.angle, z.length, w * 1.1, w * 1.1, c, 1, 0.5, 0, b.time * 3, 0.4);
       s.beam.add(z.x, 16, z.y, z.angle, z.length, w * 0.5, w * 0.5, hot, 1, 1, 0, -b.time * 4);
       s.ring.add(z.x, 16, z.y, z.angle + Math.PI / 2, w, w, w, c, 1, 1, 0, 0, 0.4);

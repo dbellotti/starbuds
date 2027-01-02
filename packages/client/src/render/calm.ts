@@ -76,5 +76,5 @@ export function landing(left: number): number {
 /** A warning a step or more away from every local hero is turned down a little, until it is about to land. */
 export function hush(distance: number, left: number): number {
   const aside = Math.max(0, Math.min(1, (distance - 20) / 60));
-  return 1 - 0.3 * aside * Math.max(0, Math.min(1, (left - 0.15) / 0.2));
+  return 1 - 0.15 * aside * Math.max(0, Math.min(1, (left - 0.15) / 0.2));
 }

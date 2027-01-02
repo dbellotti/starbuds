@@ -13,7 +13,7 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2027-01-02',
     changes: [
-      'Enemy attacks are easier to read in a crowd. Warnings start thin and flash with a white edge just before they hit. Poison left on the ground is now dark and striped.'
+      'Enemy attacks are easier to read in a crowd. Warnings no longer move: they deepen, then flash with a white edge just before they hit. Poison and fire left on the ground are dark and striped.'
     ]
   },
   {

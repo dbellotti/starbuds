@@ -67,7 +67,7 @@ test('friends step back the more of them there are, but never vanish', () => {
 test('a warning that would hit you is never turned down, and every warning is at full strength as it lands', () => {
   for (const left of [0, 0.1, 0.3, 0.6, 1]) assert.equal(hush(0, left), 1);
   for (const far of [0, 50, 500]) assert.equal(hush(far, 0.1), 1);
-  assert.ok(hush(500, 1) >= 0.7 - 1e-9);
+  assert.ok(hush(500, 1) >= 0.85 - 1e-9);
 });
 
 test('a warning flashes only at the end', () => {
