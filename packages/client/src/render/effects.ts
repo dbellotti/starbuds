@@ -44,8 +44,6 @@ const NUMBER_BURST = 12;
 const TALLY_SECONDS = 0.28;
 const SPARKS_PER_FRAME = 130;
 
-/** Radius up to which an enemy effect counts as an ordinary enemy's. Bosses hit wider. */
-const SMALL_HIT = 78;
 const LIFE: Partial<Record<Style, number>> = {
   arc: 0.17, thunder: 0.26, 'meteor-impact': 0.75, slam: 0.6, spear: 0.16, claw: 0.24, dive: 0.4, 'clone-strike': 0.24,
   shockwave: 0.4, nova: 0.5, explosion: 0.42, howl: 0.8, blink: 0.35, collapse: 0.5, summon: 0.7, 'boulder-impact': 0.45,
@@ -242,12 +240,10 @@ export class Effects {
   private fx(kind: FxKind, x: number, y: number, x2: number, y2: number, radius: number, c: Rgb, part: number): void {
     const { kick } = this;
     // A build that hits twenty times a second must not shake the screen twenty times as hard.
-    // The warning has already said it: an ordinary enemy's hit lands with one soft ring, a boss's with everything.
-    const soft = c === HOSTILE && radius <= SMALL_HIT;
-    const shake = soft ? 0.4 : c === HOSTILE ? 1 : (part === 1 ? 1 : 0.4) * this.b.calm;
+    const shake = c === HOSTILE ? 1 : (part === 1 ? 1 : 0.4) * this.b.calm;
     const r = radius || 30;
-    this.spawn(kind, x, y, r, c, x2, y2, 0, soft ? 0.6 : 1).share = part;
-    this.b.spray = soft ? 0.4 : part;
+    this.spawn(kind, x, y, r, c, x2, y2).share = part;
+    this.b.spray = part;
     switch (kind) {
       case 'bolt-hit':
         this.burst(Mote.spark, x, 14, y, 5, 120, c, 2.2, 0.3);
@@ -352,6 +348,9 @@ export class Effects {
         }
         return;
       }
+      case 'enemy-cast':
+        this.burst(Mote.spark, e.x, 22, e.y, 4, 60, HOSTILE, 2.4, 0.35);
+        return;
       case 'pickup':
         if (e.kind === 'chest') {
           this.spawn('pillar', e.x, e.y, 26, GOLD);
@@ -468,12 +467,12 @@ export class Effects {
 
   private wave(f: Live, k: number, reach: number, weight: number, c: Rgb = f.c, alpha = 1): void {
     const ease = 1 - (1 - k) ** 3;
-    const a = (1 - k) ** 1.4 * alpha * (f.c === HOSTILE ? f.weight > 1 ? 1 : f.weight : 0.72);
+    const a = (1 - k) ** 1.4 * alpha * (f.c === HOSTILE ? 1 : 0.72);
     this.b.decals.round(Shape.shock, f.x, f.y, f.r * reach * (0.25 + 0.75 * ease), c, a, 0, (3 + f.r * 0.05) * weight * (1 - k * 0.6), f.seed, 0.75);
   }
 
   private flash(f: Live, k: number, r: number, c: Rgb = f.c, power = 1): void {
-    this.b.lights.add(f.x, f.y, r, c, (1 - k) ** 2 * 2.2 * power * Math.min(1, f.weight) * this.b.flash);
+    this.b.lights.add(f.x, f.y, r, c, (1 - k) ** 2 * 2.2 * power * this.b.flash);
   }
 
   private slash(f: Live, k: number, angle: number, length: number, width: number, offset: number): void {
@@ -569,12 +568,11 @@ export class Effects {
         this.flash(f, k, f.r * 1.8);
         break;
       case 'explosion': {
-        const quiet = Math.min(1, f.weight);
-        const p = f.r * (0.35 + 0.4 * k) * Math.min(1, out * 2) * quiet;
-        s.puff.add(f.x, 14, f.y, f.seed, p, p, p, k < 0.25 && quiet === 1 ? WHITE : f.c, 1, 0.85 * quiet * b.flash);
+        const p = f.r * (0.35 + 0.4 * k) * Math.min(1, out * 2);
+        s.puff.add(f.x, 14, f.y, f.seed, p, p, p, k < 0.25 ? WHITE : f.c, 1, 0.85 * b.flash);
         for (let i = 0; i < 4; i += 1) {
           const a = i * 1.57 + f.seed;
-          s.puff.add(f.x + Math.cos(a) * f.r * 0.55 * k, 14 + 14 * k, f.y + Math.sin(a) * f.r * 0.55 * k, a, p * 0.6, p * 0.6, p * 0.6, i % 2 ? WARM : f.c, 1, 0.75 * quiet);
+          s.puff.add(f.x + Math.cos(a) * f.r * 0.55 * k, 14 + 14 * k, f.y + Math.sin(a) * f.r * 0.55 * k, a, p * 0.6, p * 0.6, p * 0.6, i % 2 ? WARM : f.c, 1, 0.75);
         }
         this.wave(f, k, 1, 1.6);
         this.flash(f, k, f.r * 2.4, f.c, 1.1);

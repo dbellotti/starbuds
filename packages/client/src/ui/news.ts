@@ -13,7 +13,8 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2027-01-02',
     changes: [
-      'Enemy attacks are easier to read in a crowd. Warnings no longer move: they deepen, then flash with a white edge just before they hit. Poison and fire left on the ground are dark and striped.'
+      'In a crowd, attack warnings that can\'t hit you go quiet, so the ones that can stand out. Poison and fire left on the ground are dark and striped.',
+      'Vesper\'s wings beat smoothly. They no longer flicker when you start, stop or change speed.'
     ]
   },
   {

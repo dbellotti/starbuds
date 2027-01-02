@@ -6,7 +6,7 @@ import { Instances } from './pool';
 
 /** Ground shapes evaluated in the fragment shader. One quad each, one draw call for all of them. */
 export const Shape = {
-  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle; `seed` 1..2 is a hostile one, 2 as it lands. */
+  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle; `seed` 0..1 quiets one that is only part of a crowd. */
   circle: 0, line: 1, cone: 2, band: 3,
   /** Broken shock ring: `inner` = thickness. */
   shock: 4,
@@ -96,28 +96,20 @@ void main() {
       fill = r - (R - inner) - inner * t;
     }
     float w = fwidth(d);
+    // Quiet, in a crowd: same shape and place, but nothing travels across it and it never turns white.
+    float loud = 1.0 - seed;
     float inside = smoothstep(w, -w, d);
     float edge = smoothstep(w, -w, abs(d + 1.5) - 1.5);
     float outline = smoothstep(w, -w, abs(d + 1.0) - 3.6) * (1.0 - edge);
-    float filled = smoothstep(w, -w, fill);
-    float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside;
-    float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 : 0.0;
+    float filled = mix(t, smoothstep(w, -w, fill), loud);
+    float front = smoothstep(w * 1.5, 0.0, abs(fill) - 1.1) * inside * loud;
+    float chevron = shape == 1 ? step(0.62, fract((vP.x - abs(vP.y) * 0.7) / 34.0 - uTime * 0.9)) * 0.16 * loud : 0.0;
     float late = smoothstep(0.82, 1.0, t);
-    float body = inside * (0.07 + filled * (0.09 + chevron + late * 0.36));
-    c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late), front * 0.7));
+    float body = inside * (0.07 + filled * (0.09 + chevron + late * (0.1 + 0.26 * loud)));
+    c = mix(c, mix(vColor.rgb, vec3(1.0), 0.8), max(edge * (0.35 + 0.5 * late) * loud, front * 0.7));
     a = max(body, max(edge, front * 0.8));
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
     a = max(a, outline * 0.55);
-    if (seed > 0.5) {
-      // A hostile warning. Nothing in it moves: a thin edge, an even tint that deepens, and one flash as it lands.
-      float now = seed - 1.0;
-      float lineA = smoothstep(w, -w, abs(d + 1.0 + now) - 1.0 - now) * (0.88 + 0.12 * now);
-      c = mix(vColor.rgb, vec3(1.0), max(lineA * (0.18 + 0.72 * now), now * 0.12));
-      a = max(inside * (0.07 + 0.17 * t * t + now * 0.42), lineA);
-      float dark = smoothstep(w, -w, abs(d + 1.0) - 3.2) * (1.0 - lineA);
-      c = mix(c, vec3(0.09, 0.03, 0.10), dark * (1.0 - a));
-      a = max(a, dark * 0.45);
-    }
     glow = 0.0;
   } else if (shape == 4 || shape == 10) {
     float r = ngon(vP, 22.0);

@@ -1,6 +1,6 @@
 import type { ZoneSnap } from '@starbuds/shared';
 
-import { concern, hush, landing, reach } from './calm';
+import { concern, hush, reach, tangle } from './calm';
 import { Shape } from './decals';
 import { HOSTILE, HOSTILE_HOT, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
@@ -23,6 +23,11 @@ const WARNINGS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['warn
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['gravity', 'cracked']);
 const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
 
+/** Warnings this near to a local hero count towards the crowd. */
+const CLOSE = 180;
+/** Eased, so nothing flickers as warnings come and go. */
+let crowd = 0;
+
 export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, heroes: ReadonlyArray<{ x: number; y: number }>): void {
   // Friendly first, so a telegraph is never buried under our own fireworks.
   for (const z of zones) {
@@ -36,18 +41,22 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
   // What lingers goes under what is about to land, and what lands first goes on top.
   drawPools(b, zones);
   const hostile = zones.filter((z) => z.hostile && !SURFACES.has(z.kind)).sort((m, n) => n.life - n.t - (m.life - m.t));
+  const nearest = (z: ZoneSnap): number => (heroes.length > 0 ? Math.min(...heroes.map((p) => reach(z, p.x, p.y))) : 0);
+  const close = hostile.reduce((n, z) => n + (WARNINGS.has(z.kind) && nearest(z) < CLOSE ? 1 : 0), 0);
+  crowd += (tangle(close) - crowd) * Math.min(1, b.dt * 8);
   for (let pass = 0; pass < 2; pass += 1) {
     for (const z of hostile) {
       if (LINGERS.has(z.kind) !== (pass === 0)) continue;
-      const near = heroes.length > 0 ? Math.min(...heroes.map((p) => reach(z, p.x, p.y))) : 0;
-      veil(b, concern(near) * (WARNINGS.has(z.kind) ? hush(near, z.life - z.t) : 1));
-      drawZone(b, z, HOSTILE);
+      const near = nearest(z);
+      const quiet = WARNINGS.has(z.kind) ? hush(near, crowd) : 0;
+      veil(b, concern(near) * (1 - 0.4 * quiet));
+      drawZone(b, z, HOSTILE, quiet);
     }
   }
   veil(b, 1);
 }
 
-/** Every rim, then every surface, so puddles that touch become one area with one edge. Nothing moves: only what is about to land does. */
+/** Every rim, then every surface, so puddles that touch become one area with one edge. Nothing in them moves. */
 function drawPools(b: Brush, zones: ZoneSnap[]): void {
   for (let pass = 0; pass < 2; pass += 1) {
     for (const z of zones) {
@@ -63,7 +72,7 @@ function drawPools(b: Brush, zones: ZoneSnap[]): void {
 }
 
 /** `c` is magenta only for hostile zones; every kind can also belong to a player. */
-function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
+function drawZone(b: Brush, z: ZoneSnap, c: Rgb, quiet = 0): void {
   const { shapes: s, decals, lights } = b;
   const t = z.life > 0 ? Math.min(1, z.t / z.life) : 1;
   const r = z.radius;
@@ -75,21 +84,19 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
   const midX = z.x + dx * z.length * 0.5;
   const midY = z.y + dy * z.length * 0.5;
   const alpha = z.hostile ? 1 : 0.6;
-  // Above 0 picks the hostile look in the shader: 1 when it has just appeared, 2 as it lands.
-  const soon = z.hostile ? 1 + landing(z.life - z.t) : 0;
 
   switch (z.kind) {
     case 'warn-circle':
-      decals.round(Shape.circle, z.x, z.y, r, c, alpha, t, 0, soon);
+      decals.round(Shape.circle, z.x, z.y, r, c, alpha, t, 0, quiet);
       break;
     case 'warn-line':
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, alpha, t, 0, soon);
+      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, alpha, t, 0, quiet);
       break;
     case 'warn-cone':
-      decals.round(Shape.cone, z.x, z.y, z.length || r, c, alpha, t, z.width, soon, 0, z.angle);
+      decals.round(Shape.cone, z.x, z.y, z.length || r, c, alpha, t, z.width, quiet, 0, z.angle);
       break;
     case 'warn-ring':
-      decals.round(Shape.band, z.x, z.y, r, c, alpha, t, z.width, soon);
+      decals.round(Shape.band, z.x, z.y, r, c, alpha, t, z.width, quiet);
       break;
 
     case 'gravity':
@@ -107,7 +114,7 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
       decals.round(Shape.swirl, z.x, z.y, r * alive, z.hostile ? BRUISE : c, (z.hostile ? 0.4 : 0.62) * alive, 0, 0, z.id * 0.37, z.hostile ? 0 : 0.3);
       s.orb.add(z.x, 15, z.y, b.time * 4, 7, 7, 7, hot, 1);
       s.ring.add(z.x, 15, z.y, b.time * 5, 14, 14, 14, c, 1, 0.9, 0.4, 0.9, 0.5);
-      inward(b, z, r, c, z.hostile ? 10 : 34);
+      inward(b, z, r, c, 34);
       lights.add(z.x, z.y, r * 1.7, c, (z.hostile ? 0.2 : 0.8) * alive);
       break;
     case 'black-hole': {
@@ -206,7 +213,7 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
     }
     case 'beam': {
       const w = z.width * alive * (1 + Math.sin(b.time * 40) * 0.07);
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.75 * alive, 1, 0, z.hostile ? 2 : 0);
+      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.75 * alive, 1);
       s.beam.add(z.x, 16, z.y, z.angle, z.length, w * 1.1, w * 1.1, c, 1, 0.5, 0, b.time * 3, 0.4);
       s.beam.add(z.x, 16, z.y, z.angle, z.length, w * 0.5, w * 0.5, hot, 1, 1, 0, -b.time * 4);
       s.ring.add(z.x, 16, z.y, z.angle + Math.PI / 2, w, w, w, c, 1, 1, 0, 0, 0.4);

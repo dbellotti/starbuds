@@ -533,8 +533,9 @@ export class Creatures {
     d[o + 2] = smooth(m.dissolve);
     d[o + 3] = e.awakened || e.elite || boss ? 1 : 0;
     if (e.action === 'windup' && !boss) {
-      // Everything that is about to hurt you warms up first, steadily: a crowd of them must not strobe.
-      this.tint(d, o, HOSTILE, 0.1 + 0.16 * clamp01(m.t * 2.2));
+      // Everything that is about to hurt you warms up first.
+      const w = clamp01(m.t * 2.2);
+      this.tint(d, o, HOSTILE, 0.1 + 0.2 * w * (0.5 + 0.5 * Math.sin(m.clock * 26)));
     } else if (e.shield > 0) this.tint(d, o, WARD, 0.3);
     else if (e.slowed) this.tint(d, o, FROST, 0.36);
     else if (e.bleeds > 0) this.tint(d, o, BLOOD, 0.3 + 0.12 * Math.sin(m.clock * 9));

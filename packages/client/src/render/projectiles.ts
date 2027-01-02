@@ -54,10 +54,10 @@ export class ProjectileArt {
     }
   }
 
-  /** Everything airborne is pinned to the ground by a blob; hostile ones get a faint glow, never bright enough to pass for a warning. */
+  /** Everything airborne is pinned to the ground by a blob; hostile ones get a hot pool so they never blend in. */
   private ground(b: Brush, p: ProjectileSnap, size: number): void {
     b.decals.round(Shape.blob, p.x, p.y, size, DARK, 0.42 / (1 + p.z * 0.006));
-    if (p.hostile) b.lights.add(p.x, p.y, size * 2.4, HOSTILE, 0.5);
+    if (p.hostile) b.lights.add(p.x, p.y, size * 3.2, HOSTILE, 1.1);
   }
 
   private one(b: Brush, p: ProjectileSnap, c: Rgb): void {
@@ -144,7 +144,7 @@ export class ProjectileArt {
         const wob = Math.sin(spin * 1.6) * 0.18;
         s.orb.add(p.x, y, p.y, yaw, r * (1 + wob), r * (1 - wob), r, c, 0.85);
         s.orb.add(p.x + 2, y + r * 0.8, p.y, yaw, r * 0.45, r * 0.45, r * 0.45, HOSTILE_HOT, 1);
-        this.sparks(b, p, c, 5, 2.2);
+        this.sparks(b, p, c, 16, 2.2);
         this.ground(b, p, r * 1.15);
         break;
       }

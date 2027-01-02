@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Calm, concern, hush, landing, modest, overHero, reach } from '../src/render/calm';
+import { Calm, concern, hush, modest, overHero, reach, tangle } from '../src/render/calm';
 
 const run = (effects: number, seconds: number, calm = new Calm()): Calm => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -64,14 +64,8 @@ test('friends step back the more of them there are, but never vanish', () => {
   assert.ok(modest(9) >= 0.4);
 });
 
-test('a warning that would hit you is never turned down, and every warning is at full strength as it lands', () => {
-  for (const left of [0, 0.1, 0.3, 0.6, 1]) assert.equal(hush(0, left), 1);
-  for (const far of [0, 50, 500]) assert.equal(hush(far, 0.1), 1);
-  assert.ok(hush(500, 1) >= 0.85 - 1e-9);
-});
-
-test('a warning flashes only at the end', () => {
-  assert.equal(landing(0.35), 0);
-  assert.equal(landing(0.05), 1);
-  assert.ok(landing(0.2) > landing(0.3));
+test('a few warnings are all drawn in full, and one that would hit you always is', () => {
+  for (const n of [0, 1, 2]) assert.equal(hush(500, tangle(n)), 0);
+  for (const n of [0, 5, 50]) assert.equal(hush(0, tangle(n)), 0);
+  assert.equal(hush(500, tangle(50)), 1);
 });
