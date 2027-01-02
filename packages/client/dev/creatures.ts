@@ -30,7 +30,7 @@ const player = (id: number, over: Partial<PlayerSnap>): PlayerSnap => ({
 });
 const enemy = (id: number, kind: EnemyKind, over: Partial<EnemySnap>): EnemySnap => ({
   id, kind, x: 0, y: 0, vx: 0, vy: 0, aim: 0, hp: 1, shield: 0, action: 'idle', actionT: 0, awakened: false, elite: false,
-  affixes: [], scale: 1, slowed: false, bleeding: false, phase: 0, ...over
+  affixes: [], scale: 1, slowed: false, bleeds: 0, phase: 0, ...over
 });
 const world = (players: PlayerSnap[], enemies: EnemySnap[]): Snapshot => ({
   tick: 0, paused: false, stage: { index: 0, phase: 'hunt', timer: 0, threat: 0, shards: [], rift: null, bossId: 0 },
@@ -99,7 +99,7 @@ function sideCamera(span: number, focus: number, elevation: number): THREE.Persp
 
 const extras = (): Partial<EnemySnap> => ({
   awakened: q.has('awake'), elite: q.has('elite'), affixes: q.has('elite') ? [(q.get('elite') || 'storm') as AffixId] : [],
-  phase: Number(q.get('phase') ?? 0), slowed: q.has('slowed'), bleeding: q.has('bleeding'), shield: q.has('shield') ? 1 : 0, hp: Number(q.get('hp') ?? 1)
+  phase: Number(q.get('phase') ?? 0), slowed: q.has('slowed'), bleeds: Number(q.get('bleeds') ?? 0), shield: q.has('shield') ? 1 : 0, hp: Number(q.get('hp') ?? 1)
 });
 const kindSpan = (k: string) => (isHero(k) ? 66 : k === 'heart' ? 190 : k === 'harvester' ? 170 : k === 'howler' ? 130 : k === 'boar' || k === 'husk' ? 76 : 56) * Number(q.get('zoom') ?? 1);
 
@@ -235,7 +235,7 @@ function crowd(): void {
     const elite = i % 23 === 5 && kind !== 'howler';
     return enemy(100 + i, i > 12 && kind === 'howler' ? 'crow' : kind, {
       x: Math.cos(a) * r * 1.35, y: Math.sin(a) * r * 0.85, awakened: i % 5 === 1, elite, affixes: elite ? [(['storm', 'warded', 'leech', 'volatile', 'blink', 'splitting'] as const)[i % 6]] : [],
-      scale: elite ? 1.35 : 1, hp: elite ? 0.6 : 1, slowed: i % 29 === 0, bleeding: i % 31 === 3,
+      scale: elite ? 1.35 : 1, hp: elite ? 0.6 : 1, slowed: i % 29 === 0, bleeds: i % 31 === 3 ? 1 + (i % 5) : 0,
       action: i % 17 === 4 ? 'windup' : i % 13 === 2 ? 'hidden' : 'move'
     });
   });

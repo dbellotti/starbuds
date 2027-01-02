@@ -12,7 +12,10 @@ export interface NewsDay {
 export const NEWS: readonly NewsDay[] = [
   {
     date: '2027-01-01',
-    changes: ['The game has a new name: Stardust Stampede. Same link, same farm, and your progress is where you left it.']
+    changes: [
+      'The game has a new name: Stardust Stampede. Same link, same farm, and your progress is where you left it.',
+      'Playing Vesper with Rake, bosses show how many bleeds they have. With Exsanguinate, Skill glows red when it is time to dive.'
+    ]
   },
   {
     date: '2026-12-31',

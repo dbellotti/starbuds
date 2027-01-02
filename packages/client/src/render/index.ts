@@ -60,6 +60,7 @@ class WorldRenderer implements GameRenderer {
   private last: RenderFrame | null = null;
   private needsSnap = true;
 
+  private readonly builds = new Map<number, readonly string[]>();
   private readonly classOf = (id: number): ClassId => this.classes.get(id) ?? 'hen';
   private readonly colorOf = (id: number): Rgb => {
     const cls = this.classes.get(id);
@@ -183,11 +184,13 @@ class WorldRenderer implements GameRenderer {
     this.level = null;
   }
 
-  setPlayers(players: Array<{ id: number; classId: ClassId; name: string }>): void {
+  setPlayers(players: Array<{ id: number; classId: ClassId; name: string; build?: readonly string[] }>): void {
     this.classes.clear();
+    this.builds.clear();
     this.picked.clear();
     for (const p of players) {
       this.classes.set(p.id, p.classId);
+      this.builds.set(p.id, p.build ?? []);
       this.picked.add(p.classId);
     }
   }
@@ -249,7 +252,7 @@ class WorldRenderer implements GameRenderer {
     drawLocalRing(b, snapshot.players, this.colorOf, localId, guestId);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
-    this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera);
+    this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera, this.builds);
     this.finish(this.rig.camera, started);
   }
 
