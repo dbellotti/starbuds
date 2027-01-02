@@ -13,6 +13,8 @@ export const NEWS: readonly NewsDay[] = [
   {
     date: '2027-01-01',
     changes: [
+      'In co-op, upgrade cards are laid out like the d-pad: press left, up or right to take one, down to reroll. It works the same at one computer and online.',
+      'Choosing animals together is simpler: everybody has one seat, whether they are beside you or online.',
       'Three or four can play at one computer. Pick Play together here, then add players in the lobby. Players 3 and 4 need a controller each.'
     ]
   },

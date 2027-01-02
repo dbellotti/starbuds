@@ -1,4 +1,3 @@
-import { CLASS_IDS } from '@starbuds/shared';
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
 import type { ConnectionStatus, GameRenderer, GameUi, InputAction, LocalGuest, RenderFrame, Settings, UiActions } from '../contracts';
@@ -180,6 +179,10 @@ class Ui implements GameUi {
     return this.view !== 'playing' || this.stack.length > 0 || this.soloDraft;
   }
 
+  get drafting(): boolean {
+    return this.soloDraft && this.stack.length === 0;
+  }
+
   holdsPad(): void {
     this.setDevice('pad', this.root.dataset.keys === 'on');
   }
@@ -220,6 +223,8 @@ class Ui implements GameUi {
       if (action === 'reroll') return this.draft.reroll();
     }
     if (!this.capturesInput) return;
+    // One press takes a card. A stick or a dash still held from the fight must not.
+    if (this.drafting && this.ctx.guestPlayers.length > 0) return;
     const scope = this.scope;
     if (action === 'nav-accept') {
       const active = document.activeElement;
@@ -234,7 +239,6 @@ class Ui implements GameUi {
       const dir = action.slice(4) as Direction;
       if (scope === this.lobby?.el && this.lobby.steer(dir)) return;
       move(scope, dir);
-      if (scope === this.lobby?.el) this.lobby.settle();
       if (document.activeElement !== before) this.ctx.sound('hover');
     }
   }
@@ -249,9 +253,7 @@ class Ui implements GameUi {
       const mine = ctx.guestPlayers.find((p) => p.id === from);
       const turn = action === 'nav-right' ? 1 : action === 'nav-left' ? -1 : 0;
       if (mine && turn) {
-        ctx.sound('click');
-        const at = CLASS_IDS.indexOf(mine.classId) + turn + CLASS_IDS.length;
-        ctx.actions.send({ type: 'pick-class', classId: CLASS_IDS[at % CLASS_IDS.length] }, mine.id);
+        this.lobby.turn(mine, turn);
       } else if (mine && action === 'nav-up') {
         ctx.sound('click');
         this.open('silo', mine.id);
@@ -289,7 +291,8 @@ class Ui implements GameUi {
     const { ctx } = this;
     this.lobby = createLobby(ctx);
     this.draft = createDraft(ctx, () => {
-      if (this.soloDraft && this.stack.length === 0) focusFirst(this.draft.scope);
+      // With others here nobody's cards start out chosen: one press takes one.
+      if (this.drafting && ctx.guestPlayers.length === 0) focusFirst(this.draft.scope);
     });
     this.hud = createHud(ctx, this.draft.coop, this.draft.guestCoops);
     this.hud.setTouch(this.root.dataset.device === 'touch');

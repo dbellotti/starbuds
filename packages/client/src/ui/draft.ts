@@ -2,7 +2,7 @@ import { CLASSES, MAX_PLAYERS, MUTATIONS, SKILL_NODES } from '@starbuds/shared';
 import type { Draft, DraftCard, RoomPlayer } from '@starbuds/shared';
 
 import type { GuestDevice, InputAction } from '../contracts';
-import { key, withKeys } from './controls';
+import { key } from './controls';
 import type { Ctx } from './ctx';
 import { gem, h } from './dom';
 import { focusable } from './nav';
@@ -18,7 +18,7 @@ const RARITY_NAME: Record<DraftCard['rarity'], string> = { common: 'Common', rar
 export interface DraftView {
   /** Solo and couch: a full-screen layer. */
   solo: HTMLElement;
-  /** Co-op: a row the HUD places above the vitals. */
+  /** Co-op: a cross of cards the HUD places by the vitals. */
   coop: HTMLElement;
   /** The same for everyone else at this computer, in the order they sat down. */
   guestCoops: readonly HTMLElement[];
@@ -30,7 +30,7 @@ export interface DraftView {
   clear(): void;
   pick(index: number): void;
   reroll(): void;
-  /** A guest's buttons. The keyboard focus is the host's, so each has a cursor of their own. */
+  /** A guest's buttons. */
   guest(id: number, action: InputAction): void;
 }
 
@@ -45,8 +45,6 @@ interface Hand {
   deal(draft: Draft | null, compact: boolean): void;
   pick(index: number): void;
   reroll(): void;
-  point(step: number): void;
-  take(): void;
 }
 
 /** `place` is 0 for the host and counts up through the guests. */
@@ -57,7 +55,6 @@ function createHand(ctx: Ctx, place: number): Hand {
   let again: HTMLElement | null = null;
   let shownAt = 0;
   let settled = false;
-  let cursor = 0;
   const owner = (): RoomPlayer | undefined => (guest ? ctx.guestPlayers.find((p) => p.id === ctx.guests[place - 1]?.id) : ctx.me);
   /** The room's build list lags a pick by a tick; the next draft can arrive before it. */
   let lastPick = { id: '', buildSize: -1 };
@@ -82,8 +79,7 @@ function createHand(ctx: Ctx, place: number): Hand {
     }
     const face = focusable(h(
       'button', `card rarity-${card.rarity}`,
-      // While the game waits a guest has a cursor instead; see `point`.
-      !(guest && ctx.room?.solo) && h('span', 'card-key', key(SLOTS[index], false, device())),
+      h('span', 'card-key', key(SLOTS[index], false, device())),
       h('span', 'card-art', h('i', 'card-rays'), ctx.icon(card.id, compact ? 3.4 : 7.5)),
       h('span', 'card-rarity', RARITY_NAME[card.rarity]),
       h('strong', 'card-name', node?.name ?? mutation?.name ?? card.id),
@@ -120,14 +116,6 @@ function createHand(ctx: Ctx, place: number): Hand {
     ctx.actions.send({ type: 'draft-reroll', draftId: draft.id }, owner()?.id);
   }
 
-  function point(step: number): void {
-    if (!draft || settled) return;
-    const next = (cursor + step + cards.length) % cards.length;
-    if (step !== 0 && next !== cursor) ctx.sound('hover');
-    cursor = next;
-    cards.forEach((el, i) => el.classList.toggle('is-pointed', i === cursor));
-  }
-
   return {
     get draft() {
       return draft;
@@ -147,21 +135,17 @@ function createHand(ctx: Ctx, place: number): Hand {
     deal(next, compact) {
       draft = next;
       settled = false;
-      cursor = 0;
       cards = [];
       again = null;
       if (!next) return;
       shownAt = performance.now();
       cards = next.cards.map((card, i) => cardFace(card, i, compact));
-      const cap = key(ctx.room?.solo ? 'reroll-menu' : 'reroll', false, device());
+      const cap = key('reroll', false, device());
       again = ctx.button([cap, h('span', '', `Reroll ×${next.rerolls}`)], reroll, 'reroll', null);
       again.hidden = next.rerolls <= 0;
-      if (guest && ctx.room?.solo) point(0);
     },
     pick,
-    reroll,
-    point,
-    take: () => pick(cursor)
+    reroll
   };
 }
 
@@ -180,9 +164,15 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
   const titleOf = (draft: Draft): string => (draft.kind === 'skill' ? 'Learn something' : 'Mutate');
   const lineOf = (draft: Draft): string => DRAFT_LINES[draft.kind][draft.id % DRAFT_LINES[draft.kind].length];
 
+  /**
+   * Left, up and right, with the reroll below: the cards lie the way the d-pad points, here and in every co-op game.
+   * CSS does the placing.
+   */
+  const cross = ({ cards, again }: Hand): HTMLElement => h('div', 'cards cross', ...cards, h('i', 'dpad'), again);
+
   /** Side by side, each at their own pace. The night waits for all of them. */
   function column({ hand, el }: (typeof columns)[number]): void {
-    const { owner, draft, cards, again } = hand;
+    const { owner, draft } = hand;
     const who = h('strong', 'draft-turn', gem(), owner?.name ?? '');
     el.dataset.gem = owner?.classId ?? '';
     el.classList.toggle('is-waiting', !draft);
@@ -192,13 +182,12 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
       el.replaceChildren(h('header', '', who, h('p', '', `Ready. Waiting for ${names}.`)));
       return;
     }
-    const help = h('p', 'hand-help', ...withKeys('{choose} choose, {take} take', hand.device));
-    el.replaceChildren(h('header', '', who, h('p', '', `${titleOf(draft)}. ${lineOf(draft)}`)), h('div', 'cards', ...cards), h('footer', '', help, again));
+    el.replaceChildren(h('header', '', who, h('p', '', `${titleOf(draft)}. ${lineOf(draft)}`)), cross(hand));
   }
 
   function row(hand: Hand, el: HTMLElement): void {
     el.hidden = !hand.draft;
-    el.replaceChildren(...(hand.draft ? [h('div', 'cards', ...hand.cards), hand.again ?? ''] : []));
+    el.replaceChildren(...(hand.draft ? [cross(hand)] : []));
   }
 
   function lay(dealt: Hand): void {
@@ -218,6 +207,8 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
       const here = columns.slice(0, people);
       for (const c of here) if (c.hand === dealt || !c.hand.draft) column(c);
       solo.dataset.count = String(people);
+      // The corner their health is in.
+      here.forEach((c, i) => (c.el.dataset.place = String(i + 1)));
       if (solo.childElementCount !== people || here.some((c) => c.el.parentElement !== solo)) solo.replaceChildren(...here.map((c) => c.el));
       return;
     }
@@ -253,10 +244,7 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     guest(id, action) {
       const theirs = handOf(id);
       if (theirs === mine) return;
-      if (action === 'nav-up' || action === 'nav-left') theirs.point(-1);
-      else if (action === 'nav-down' || action === 'nav-right') theirs.point(1);
-      else if (action === 'nav-accept') theirs.take();
-      else if (action === 'reroll') theirs.reroll();
+      if (action === 'reroll') theirs.reroll();
       else if (action === 'card1') theirs.pick(0);
       else if (action === 'card2') theirs.pick(1);
       else if (action === 'card3') theirs.pick(2);

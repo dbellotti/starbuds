@@ -10,6 +10,7 @@ import { TouchInput } from './touch';
 
 class Input implements InputSource {
   private on = false;
+  drafting = false;
   device: InputDevice = 'kbm';
   private guests: Guest[] = [];
   /** Stops waiting for another player. */
@@ -44,7 +45,7 @@ class Input implements InputSource {
       if (!this.wait || (this.own >= 0 && this.own === this.pad.index)) this.tell(action, null);
     };
     this.kbm = new KeyboardMouse(canvas, playing, fire, () => (this.device = 'kbm'));
-    this.pad = new GamepadInput(playing, fire, () => (this.device = 'gamepad'));
+    this.pad = new GamepadInput(playing, fire, () => (this.device = 'gamepad'), () => this.drafting);
     this.touch = new TouchInput(canvas, playing, fire, () => (this.device = 'touch'));
   }
 
@@ -107,7 +108,7 @@ class Input implements InputSource {
     const join = (pad: number | null): void => {
       wait.abort();
       this.wait = null;
-      const guest: Guest = new Guest(pad, () => this.enabled, (action) => this.tell(action, guest));
+      const guest: Guest = new Guest(pad, () => this.enabled, (action) => this.tell(action, guest), () => this.drafting);
       this.guests.push(guest);
       this.share();
       this.kbm.releaseAll();

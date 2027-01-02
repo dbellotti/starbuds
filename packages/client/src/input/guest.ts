@@ -33,9 +33,9 @@ export class Guest implements GuestInput {
   private readonly off = new AbortController();
 
   /** `padIndex` null means the arrow keys. */
-  constructor(readonly padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void) {
+  constructor(readonly padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void, drafting: () => boolean) {
     this.device = padIndex === null ? 'keys' : 'pad';
-    this.pad = padIndex === null ? null : new GamepadInput(playing, action, () => {}, padIndex);
+    this.pad = padIndex === null ? null : new GamepadInput(playing, action, () => {}, drafting, padIndex);
     if (this.pad) return;
     const { signal } = this.off;
     window.addEventListener('keydown', (e) => this.onKey(e), { signal });

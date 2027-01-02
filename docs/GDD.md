@@ -26,14 +26,16 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
 - **In run, mutations**: every odd level, shard and elite chest offers three random mutations by rarity. They stack.
 - **Couch**: up to four people at one computer share a screen, on their own or in a room with friends elsewhere (four in all). One has the mouse
   and keyboard or a controller, one may have the arrow keys, everybody else a controller. The camera holds them all and leans out a little; its edge
-  stops whoever walks away (`shared/src/couch.ts`). Each has a corner for their health. Drafts pause and are dealt side by side. No second wind: you
+  stops whoever walks away (`shared/src/couch.ts`). Each has a corner for their health. Drafts pause and are dealt by each player's corner. No second wind: you
   have friends. Online nothing pauses, so each hand waits in its owner's corner. Everyone's seat hangs on the first one's connection.
   Each guest's stardust and Silo are their own, saved in this browser under their name.
 - **Together or free**: online friends start "All on one screen", which gives everyone the same view and the same edge, unless
   the host picks "Everyone roams free". Someone who lost their line holds nobody back.
 - **Room for four**: a friend's effects are drawn fainter for every friend there is; shelter, revives and danger never are. On
   phones a friend is a face in a ring of health that grows when they need help, and only your own damage numbers show.
-- Solo play pauses during a draft. Co-op does not: cards sit at the bottom of the screen and keys 1-3 choose.
+- Solo play and one shared computer pause during a draft. Online does not: cards sit by your health.
+- In co-op the three cards and the reroll are laid out as a d-pad, and one press takes a card: left, up, right, down to reroll (keys 1-3).
+- The co-op lobby is four seats, one per player, the same for somebody beside you and somebody online.
 - **Between runs**: stardust buys permanent ranks at the Silo. Winning unlocks harder Nights (1-5).
 
 ## Classes

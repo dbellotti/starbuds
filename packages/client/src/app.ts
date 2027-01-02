@@ -377,6 +377,7 @@ export async function startApp(): Promise<void> {
 
     const playing = room?.phase === 'playing';
     input.enabled = playing && !ui.capturesInput;
+    input.drafting = ui.drafting;
     // Somebody who lets Auto attack aim and leaves the mouse alone has no use for a cursor.
     const pointer = input.device === 'kbm' && (input.aiming || !settings.autoFire);
     cursor.show(!input.enabled ? null : pointer ? classIdOf(localId) : 'hidden');

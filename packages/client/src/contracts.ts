@@ -99,6 +99,8 @@ export interface InputSource {
   sample(toWorld: ToWorld, origin: { x: number; y: number }, toScreen: ToScreen): PlayerInput;
   /** False while a menu is open: returns neutral input. */
   enabled: boolean;
+  /** True while cards are up and the game waits for them. */
+  drafting: boolean;
   readonly device: InputDevice;
   /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick, a dragged thumb. */
   readonly aiming: boolean;
@@ -225,4 +227,6 @@ export interface GameUi {
   holdsPad(): void;
   /** True when gameplay input should be blocked. */
   readonly capturesInput: boolean;
+  /** True while cards are up, the game waits for them and no menu is in front. */
+  readonly drafting: boolean;
 }

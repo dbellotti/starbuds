@@ -48,6 +48,6 @@ export const SETTING_HINTS = {
 };
 
 /** What the lobby tells whoever is about to sit down at the same computer. */
-export const ASK_LINE = 'Then press A on their controller. No controller? Press Enter to use the arrow keys.';
+export const ASK_KEYS = 'Then press {take} on their controller, or Enter for the arrow keys.';
 /** Once somebody has the arrow keys. */
-export const ASK_LINE_PAD = 'Then press A on their controller. The arrow keys are taken.';
+export const ASK_PAD = 'Then press {take} on their controller.';
