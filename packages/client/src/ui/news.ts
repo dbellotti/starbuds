@@ -11,6 +11,12 @@ export interface NewsDay {
 
 export const NEWS: readonly NewsDay[] = [
   {
+    date: '2027-01-01',
+    changes: [
+      'Playing Vesper with Rake, bosses show how many bleeds they have. With Exsanguinate, Skill glows red when it is time to dive.'
+    ]
+  },
+  {
     date: '2026-12-31',
     changes: [
       'Opened from a home screen icon, the title screen has a Refresh button. It says Update when a new version is ready.',

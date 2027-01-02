@@ -195,7 +195,7 @@ const blank = (tick: number): Snapshot => ({
 });
 const fox = (id: number, x: number) => ({
   id, kind: 'fox' as const, x, y: 0, vx: 90, vy: 0, aim: 3, hp: 1, shield: 0, action: 'move' as const, actionT: 0,
-  awakened: false, elite: false, affixes: [], scale: 1, slowed: false, bleeding: false, phase: 0
+  awakened: false, elite: false, affixes: [], scale: 1, slowed: false, bleeds: 0, phase: 0
 });
 const at = (render: number, present = render + 3) => ({ render, present, impact: present });
 const none = (): void => {};

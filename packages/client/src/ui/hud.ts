@@ -1,7 +1,7 @@
 import { BLEEDOUT_SECONDS, ENEMIES, STAGES, VIEW_HEIGHT, couchCentre, couchSpan } from '@starbuds/shared';
 import type { ClassId, GameEvent, PlayerSnap, RoomPlayer, Snapshot } from '@starbuds/shared';
 
-import { watched, type GuestDevice, type RenderFrame } from '../contracts';
+import { canCashIn, watched, type GuestDevice, type RenderFrame } from '../contracts';
 import { Arrows } from './arrows';
 import { withKeys } from './controls';
 import type { Ctx } from './ctx';
@@ -152,6 +152,10 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
   let frames: Array<{ id: number; frame: PartyFrame }> = [];
   const names = new Map<number, RoomPlayer>();
   const classOf = (id: number): ClassId => names.get(id)?.classId ?? 'hen';
+  const ripeFor = (s: Snapshot, p: PlayerSnap): boolean => {
+    const build = names.get(p.id)?.build;
+    return build !== undefined && s.enemies.some((e) => canCashIn(p, build, e));
+  };
   let last = 0;
   let perfAt = 0;
   let stageIndex = -1;
@@ -336,8 +340,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRow: HTMLEl
 
       /* Me */
       const mate = frame.guestId ? s.players.find((p) => p.id === frame.guestId) : undefined;
-      own.update(me, mate ? names.get(me.id)?.name ?? '' : '');
-      if (mate) guest?.vitals.update(mate, names.get(mate.id)?.name ?? '');
+      own.update(me, mate ? names.get(me.id)?.name ?? '' : '', ripeFor(s, me));
+      if (mate) guest?.vitals.update(mate, names.get(mate.id)?.name ?? '', ripeFor(s, mate));
       showDanger(!mate && me.status === 'alive' && me.hp < me.maxHp * LOW_HEALTH);
       setXp(me.xpNext > 0 ? me.xp / me.xpNext : 0);
       if (me.secondaryCd > 0) tipState.usedSecondary = true;

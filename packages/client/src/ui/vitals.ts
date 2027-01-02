@@ -15,8 +15,8 @@ export interface Vitals {
   dash: HTMLElement;
   ult: HTMLElement;
   setHero(classId: ClassId): void;
-  /** `name` is shown when two people share the screen, and with it how they are doing once they stop standing. */
-  update(p: PlayerSnap, name: string): void;
+  /** `ripe`: a boss in reach is worth a Phase Dive right now. `name` is shown when two people share the screen, and with it how they are doing once they stop standing. */
+  update(p: PlayerSnap, name: string, ripe: boolean): void;
 }
 
 /** Health, dashes, ability and ultimate of one player at this computer. `device` fixes the key caps to a guest's controls. */
@@ -47,6 +47,7 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
   const setSecondaryCover = bindFill(secondaryCover, 'Y', 60);
   const setSecondaryText = bindText(secondaryText);
   const setSecondaryReady = bindClass(secondary, 'is-ready');
+  const setSecondaryRipe = bindClass(secondary, 'is-ripe');
   const setHp = bindFill(hpFill);
   const setHpTrail = bindFill(hpTrail);
   const setShield = bindFill(shieldFill);
@@ -97,7 +98,7 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
       ultIcon.replaceChildren(ctx.icon(`${classId}.ultimate`, 2.5));
     },
 
-    update(p, name) {
+    update(p, name, ripe) {
       condition(p, name);
       setShield(p.status === 'alive' ? p.shield / p.maxHp : 0);
       setLow(p.status === 'alive' && p.hp < p.maxHp * LOW_HEALTH);
@@ -110,6 +111,7 @@ export function createVitals(ctx: Ctx, device?: GuestDevice): Vitals {
       setSecondaryCover(p.secondaryCdMax > 0 ? cd / p.secondaryCdMax : 0);
       setSecondaryText(cd <= 0 ? '' : cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1));
       setSecondaryReady(cd <= 0);
+      setSecondaryRipe(ripe);
 
       setDashMax(p.dashMax);
       for (let i = 0; i < dashPips.length; i += 1) {

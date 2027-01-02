@@ -34,6 +34,9 @@
 .slot-count { position: absolute; inset: 0; display: grid; place-items: center; font: 400 1.45rem/1 var(--display); text-shadow: 0 0.1rem 0 var(--ink); }
 .slot .key, .ult .key { position: absolute; left: 50%; bottom: -0.45rem; transform: translateX(-50%); font-size: 0.68rem; }
 .slot.is-ready::before { background: linear-gradient(118deg, color-mix(in srgb, var(--gem) 55%, #251f3e) 0 45%, color-mix(in srgb, var(--gem) 38%, #251f3e) 45%); }
+.slot.is-ripe { filter: drop-shadow(0 0 0.55rem #ff4a2e); }
+.slot.is-ripe::before { background: linear-gradient(118deg, #ff6a3a 0 45%, #d8242c 45%); animation: ripe 0.7s ease-in-out infinite; }
+@keyframes ripe { 50% { filter: brightness(1.45); } }
 .health { width: 17.5rem; --fill: var(--health); }
 .health-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem; padding: 0 0.1rem; }
 .level { font: 400 0.92rem/1 var(--display); }
