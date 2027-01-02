@@ -7,8 +7,9 @@
  *   audio/  -> AudioEngine    music + SFX
  *   ui/     -> GameUi         DOM: title, lobby, HUD, drafts, menus, summary
  */
+import { MAX_BLEEDS } from '@starbuds/shared';
 import type {
-  PlayerSnap,
+  EnemySnap, PlayerSnap,
   ClassId, ClientMessage, CouchMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
 } from '@starbuds/shared';
 
@@ -43,6 +44,15 @@ export function watched(players: PlayerSnap[], localId: number, guestId = 0): Pl
   const guest = players.find((p) => p.id === guestId);
   if (guest && guest.status !== 'dead') return guest;
   return players.find((p) => p.status === 'alive') ?? mine ?? players[0];
+}
+
+/** How far from Vesper an enemy can be and still be dived on. */
+const DIVE_REACH = 240;
+
+/** Exsanguinate pays best on a full set of bleeds: true when this hero could dive on this enemy now and cash them in. */
+export function canCashIn(p: PlayerSnap, build: readonly string[], e: EnemySnap): boolean {
+  return e.bleeds >= MAX_BLEEDS && e.action !== 'hidden' && p.status === 'alive' && p.secondaryCd <= 0 &&
+    (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= DIVE_REACH ** 2 && build.includes('bat.rend.4');
 }
 
 /* ---------- Net ---------- */
@@ -130,8 +140,8 @@ export interface GameRenderer {
   /** Builds meshes. `onProgress` is 0..1. */
   init(canvas: HTMLCanvasElement, settings: Settings, onProgress: (p: number) => void): Promise<void>;
   loadLevel(level: LevelData): void;
-  /** `classOf` maps player ids to class and display name. */
-  setPlayers(players: Array<{ id: number; classId: ClassId; name: string }>): void;
+  /** Who plays what. `build` decides which cues their enemies wear. */
+  setPlayers(players: Array<{ id: number; classId: ClassId; name: string; build?: readonly string[] }>): void;
   handleEvents(events: GameEvent[], localId: number): void;
   render(frame: RenderFrame, dt: number): void;
   /** Animated backdrop for title and lobby screens. */

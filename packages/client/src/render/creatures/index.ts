@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 import {
-  CLASS_COLORS, CLASS_IDS, CLASSES, ENEMIES, HOSTILE_COLOR, MAX_ENEMIES,
+  CLASS_COLORS, CLASS_IDS, CLASSES, ENEMIES, HOSTILE_COLOR, MAX_BLEEDS, MAX_ENEMIES,
   type AffixId, type ClassId, type EnemyKind, type EnemySnap, type GameEvent, type PlayerAction, type PlayerSnap
 } from '@starbuds/shared';
 
@@ -12,9 +12,9 @@ import { drawIcon } from './icons';
 import { type Rig, Sculpt } from './kit';
 import { FOE_BUILDERS, HERO_BUILDERS } from './models';
 import { type Animator, clamp01, Motion, smooth, wrapAngle } from './motion';
-import { Bars, Debris, Gems, Shadows } from './overlays';
+import { Bars, Debris, Gems, Shadows, Wounds } from './overlays';
 import { renderPortraits } from './portrait';
-import type { RenderFrame } from '../../contracts';
+import { canCashIn, type RenderFrame } from '../../contracts';
 
 export type CreatureQuality = 'low' | 'medium' | 'high';
 
@@ -106,6 +106,11 @@ export class Creatures {
   private readonly shadows = new Shadows(MAX_ENEMIES * 2 + 32);
   private readonly gems = new Gems(MAX_ENEMIES * 2 + 32, this.lighting);
   private readonly bars = new Bars(MAX_ENEMIES);
+  private readonly wounds = new Wounds(MAX_ENEMIES);
+  /** Somebody has Arterial, so five bleeds mean more damage from everyone. */
+  private arterial = false;
+  /** Heroes at this screen whose Phase Dive cashes bleeds in. */
+  private readonly divers: Array<{ p: PlayerSnap; build: readonly string[] }> = [];
   private debris: Debris;
   private readonly players = new Map<number, Motion>();
   private readonly enemies = new Map<number, Motion>();
@@ -137,7 +142,7 @@ export class Creatures {
       });
     }
     this.debris = new Debris(DEBRIS_CAPACITY[quality], this.lighting);
-    this.group.add(this.shadows.mesh, this.debris.mesh, this.gems.mesh, this.bars.mesh);
+    this.group.add(this.shadows.mesh, this.debris.mesh, this.gems.mesh, this.bars.mesh, this.wounds.mesh);
   }
 
   /**
@@ -169,7 +174,7 @@ export class Creatures {
     onProgress?.(1);
   }
 
-  update(frame: RenderFrame, classOf: (id: number) => ClassId, dt: number, camera: THREE.Camera): void {
+  update(frame: RenderFrame, classOf: (id: number) => ClassId, dt: number, camera: THREE.Camera, builds?: ReadonlyMap<number, readonly string[]>): void {
     this.finishModels();
     const started = performance.now();
     const step = Math.min(dt, 0.05);
@@ -185,6 +190,15 @@ export class Creatures {
     this.shadows.begin();
     this.gems.begin();
     this.bars.begin();
+    this.wounds.begin();
+    this.arterial = false;
+    this.divers.length = 0;
+    for (const p of frame.snapshot.players) {
+      const build = builds?.get(p.id);
+      if (!build) continue;
+      this.arterial ||= build.includes('bat.rend.3');
+      if (p.id === frame.localId || p.id === frame.guestId) this.divers.push({ p, build });
+    }
     for (const cast of this.casts) cast.batch.begin();
     this.stats.drawn = 0;
 
@@ -204,6 +218,7 @@ export class Creatures {
     this.shadows.end();
     this.gems.end();
     this.bars.end();
+    this.wounds.end();
     this.debris.update(step);
     this.stats.ms = performance.now() - started;
   }
@@ -294,6 +309,7 @@ export class Creatures {
     this.shadows.dispose();
     this.gems.dispose();
     this.bars.dispose();
+    this.wounds.dispose();
     this.debris.dispose();
     this.group.removeFromParent();
     this.group.clear();
@@ -522,7 +538,7 @@ export class Creatures {
       this.tint(d, o, HOSTILE, 0.1 + 0.2 * w * (0.5 + 0.5 * Math.sin(m.clock * 26)));
     } else if (e.shield > 0) this.tint(d, o, WARD, 0.3);
     else if (e.slowed) this.tint(d, o, FROST, 0.36);
-    else if (e.bleeding) this.tint(d, o, BLOOD, 0.3 + 0.12 * Math.sin(m.clock * 9));
+    else if (e.bleeds > 0) this.tint(d, o, BLOOD, 0.3 + 0.12 * Math.sin(m.clock * 9));
     else this.tint(d, o, WHITE, 0);
     d[o + 8] = affix.r;
     d[o + 9] = affix.g;
@@ -548,6 +564,13 @@ export class Creatures {
     if (!boss && e.elite && (e.hp < 0.999 || m.ghostHp > e.hp)) {
       const top = (cast.batch.rig.height + 9) * e.scale + m.lift;
       this.bars.add(this.anchorX(e.x, top), top, this.anchorZ(e.y, top), 13 * e.scale, e.hp, e.shield, m.ghostHp);
+    }
+    if (e.bleeds > 0 && !hidden) {
+      // A boss is taller than the view has room for, so its marks ride on its chest.
+      const y = (cast.batch.rig.height * (boss ? 0.6 : 1) + (e.elite && !boss ? 14 : 8)) * e.scale + m.lift;
+      const ripe = this.divers.some(({ p, build }) => canCashIn(p, build, e));
+      const beat = ripe ? 0.5 + 0.5 * Math.sin(this.time.value * 9) : 0;
+      this.wounds.add(this.anchorX(e.x, y), y, this.anchorZ(e.y, y), boss ? 18 : 13, e.bleeds, this.arterial && e.bleeds >= MAX_BLEEDS, beat);
     }
   }
 

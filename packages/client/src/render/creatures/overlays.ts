@@ -304,6 +304,72 @@ export class Bars {
   }
 }
 
+/** Five drops over a bleeding enemy, one lit for each bleed. With Arterial a full set burns bright; when a dive would cash it in, it beats. */
+export class Wounds {
+  private readonly batch: Batch;
+  constructor(capacity: number) {
+    this.batch = new Batch(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      name: 'creature-wounds',
+      vertexShader: /* glsl */ `
+        attribute vec4 i0; // position, half width
+        attribute vec4 i1; // bleeds, full set, beat, unused
+        varying vec2 vP; varying vec3 vV;
+        void main() {
+          vec4 mv = viewMatrix * vec4(i0.xyz, 1.0);
+          // Five cells of two units each, with a unit of margin for the glow.
+          vP = position.xy * vec2(12.0, 4.0);
+          vV = i1.xyz;
+          mv.xy += vP * i0.w / 5.0 * (1.0 + 0.3 * i1.z);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        varying vec2 vP; varying vec3 vV;
+        void main() {
+          float cell = clamp(floor((vP.x + 5.0) / 2.0), 0.0, 4.0);
+          vec2 q = vec2(vP.x + 4.0 - cell * 2.0, vP.y);
+          // A cut gem with a long tip: a drop, in the facets the rest of the game is made of.
+          float d = abs(q.x) * 1.25 + (q.y > 0.0 ? q.y * 0.72 : -q.y * 1.05);
+          float lit = step(cell + 0.5, vV.x);
+          vec3 c = vec3(0.16, 0.05, 0.09);
+          if (lit > 0.5) {
+            c = mix(vec3(0.90, 0.13, 0.15), vec3(1.0, 0.45, 0.16), vV.y);
+            c = mix(c, vec3(1.0, 0.82, 0.5), max(vV.z * 0.25, vV.y * step(d, 0.34)));
+            if (q.x < 0.0) c *= 1.18;
+          }
+          float inside = step(d, 0.78);
+          float rim = step(d, 1.12);
+          float glow = lit * vV.y * (0.35 + 0.45 * vV.z) * smoothstep(2.0, 0.9, d);
+          float a = max(rim, glow);
+          if (a < 0.02) discard;
+          vec3 dark = vec3(0.055, 0.03, 0.06);
+          gl_FragColor = vec4(rim > 0.5 ? mix(dark, c, inside) : vec3(1.0, 0.3, 0.12), a);
+        }`,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true
+    }), 8, capacity);
+    this.batch.mesh.renderOrder = 21;
+  }
+  get mesh(): THREE.Mesh {
+    return this.batch.mesh;
+  }
+  begin(): void {
+    this.batch.count = 0;
+  }
+  /** `beat` is 0..1. */
+  add(x: number, y: number, z: number, halfWidth: number, bleeds: number, full: boolean, beat: number): void {
+    const o = this.batch.next();
+    if (o < 0) return;
+    this.batch.data.set([x, y, z, halfWidth, bleeds, full ? 1 : 0, beat, 0], o);
+  }
+  end(): void {
+    this.batch.flush();
+  }
+  dispose(): void {
+    this.batch.dispose();
+  }
+}
+
 const DEBRIS_LIFE = 1.1;
 
 /** Tumbling facets. Motion is analytic in the vertex shader, so a burst costs one buffer write. */

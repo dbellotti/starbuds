@@ -1,4 +1,4 @@
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 /** Fixed simulation rate, identical on server, in the solo worker and in client prediction. */
 export const TICK_RATE = 30;
 export const TICK_DT = 1 / TICK_RATE;
@@ -22,6 +22,8 @@ export const SHARD_SECONDS = 9;
 export const STAGE_SECONDS = 240;
 export const RIFT_RADIUS = 44;
 export const MAX_ENEMIES = 160;
+/** Bleeds one enemy can hold, and how many Arterial asks for. */
+export const MAX_BLEEDS = 5;
 
 /** World units visible vertically. Width follows the aspect ratio. */
 export const VIEW_HEIGHT = 400;

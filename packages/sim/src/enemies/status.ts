@@ -1,3 +1,5 @@
+import { MAX_BLEEDS } from '@starbuds/shared';
+
 import type { Enemy } from '../types';
 
 /** Bosses shrug stuns off; elites get a breather between them so nothing important is ever locked forever. */
@@ -24,8 +26,6 @@ export function tauntEnemy(e: Enemy, playerId: number, seconds: number): void {
   e.tauntedBy = playerId;
   e.tauntT = Math.max(e.tauntT, e.boss ? seconds * 0.5 : seconds);
 }
-
-export const MAX_BLEEDS = 5;
 
 /** At the cap the stack with the least damage left is replaced. */
 export function addBleed(e: Enemy, dps: number, seconds: number, owner: number): void {

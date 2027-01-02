@@ -32,7 +32,7 @@ export const player = (id: number, over: Partial<PlayerSnap> = {}): PlayerSnap =
 
 const enemy = (id: number, over: Partial<EnemySnap> = {}): EnemySnap => ({
   id, kind: 'fox', x: 1000 + (id % 13) * 40, y: 900 + (id % 7) * 40, vx: 0, vy: 0, aim: 0, hp: 1, shield: 0, action: 'move', actionT: 0,
-  awakened: false, elite: false, affixes: [], scale: 1, slowed: false, bleeding: false, phase: 0, ...over
+  awakened: false, elite: false, affixes: [], scale: 1, slowed: false, bleeds: 0, phase: 0, ...over
 });
 
 export function snapshot(phase: StagePhase, players: PlayerSnap[], index = 0): Snapshot {

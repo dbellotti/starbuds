@@ -129,13 +129,13 @@ export const ENEMY: Schema<EnemySnap> = {
   pack: (e) => [
     e.id, quantise(e.x, POS), quantise(e.y, POS), quantise(e.vx, 1), quantise(e.vy, 1), angle(e.aim),
     enumIndex(ENEMY_ACTION, e.action), ratio(e.hp), quantise(e.actionT, CLOCK), ratio(e.shield),
-    flags(e.awakened, e.elite, e.slowed, e.bleeding), enumIndex(ENEMY_KIND, e.kind), affixMask(e.affixes),
+    flags(e.awakened, e.elite, e.slowed) | (e.bleeds << 3), enumIndex(ENEMY_KIND, e.kind), affixMask(e.affixes),
     quantise(e.scale, 32), quantise(e.phase, 1)
   ],
   unpack: (r) => ({
     id: r[0], x: r[1] / POS, y: r[2] / POS, vx: r[3], vy: r[4], aim: unangle(r[5]),
     action: enumValue(ENEMY_ACTION, r[6]), hp: r[7] / 255, actionT: r[8] / CLOCK, shield: r[9] / 255,
-    awakened: (r[10] & 1) > 0, elite: (r[10] & 2) > 0, slowed: (r[10] & 4) > 0, bleeding: (r[10] & 8) > 0,
+    awakened: (r[10] & 1) > 0, elite: (r[10] & 2) > 0, slowed: (r[10] & 4) > 0, bleeds: r[10] >> 3,
     kind: enumValue(ENEMY_KIND, r[11]), affixes: AFFIX_IDS.filter((_, i) => (r[12] & (1 << i)) > 0),
     scale: r[13] / 32, phase: r[14]
   })
