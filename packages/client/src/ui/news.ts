@@ -11,6 +11,10 @@ export interface NewsDay {
 
 export const NEWS: readonly NewsDay[] = [
   {
+    date: '2027-01-02',
+    changes: ['Vesper\'s wings beat smoothly. They no longer flicker when you start, stop or change speed.']
+  },
+  {
     date: '2027-01-01',
     changes: [
       'In co-op, upgrade cards stack above your right thumb. With a controller, press up, right or down to take one, left to reroll. It works the same at one computer and online.',

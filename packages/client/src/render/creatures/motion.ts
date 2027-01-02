@@ -33,6 +33,8 @@ export class Motion {
   pace = 0;
   /** Walk phase, radians. */
   stride = 0;
+  /** Wing phase, radians, for wings whose rate varies. See `flutter`. */
+  beat = 0;
   action: PlayerAction | EnemyAction = 'none';
   t = 0;
   combo = 0;
@@ -84,7 +86,7 @@ export class Motion {
     this.yaw = yaw;
     this.seed = ((id * 0.61803398875) % 1 + 1) % 1;
     this.clock = this.seed * 20;
-    this.stride = this.seed * 6.28;
+    this.stride = this.beat = this.seed * 6.28;
     this.pace = this.t = this.combo = this.flash = this.fallen = this.buried = this.look = this.phase = 0;
     this.lift = this.prevSpeed = this.reviving = 0;
     this.action = 'none';
@@ -104,6 +106,11 @@ export type Animator = (p: Pose, m: Motion) => void;
 export type AnimatorFactory = (rig: Rig) => Animator;
 
 export const TAU = Math.PI * 2;
+/**
+ * Advances the wing phase at `rate` radians per second. Never write `clock * rate` when the rate changes: the clock is
+ * large, so the smallest change of rate throws the wings to a random point of the beat.
+ */
+export const flutter = (m: Motion, rate: number): number => (m.beat = (m.beat + rate * m.dt) % TAU);
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const smooth = (v: number) => {
   const t = clamp01(v);
