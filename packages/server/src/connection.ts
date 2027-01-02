@@ -11,8 +11,11 @@ const HELLO_TIMEOUT_MS = 10_000;
 /** Unsent bytes at which we stop adding snapshots, and at which we give up on the client. */
 const SLOW_BYTES = 24 * 1024;
 const DEAD_BYTES = 1024 * 1024;
-/** Far above any honest client; the room's own limits handle the merely chatty. */
-const MAX_MESSAGES_PER_SECOND = 400;
+/**
+ * Far above any honest client; the room's own limits handle the merely chatty. Four people at one computer send 240 a
+ * second, and a line that stalled for a moment delivers them all at once.
+ */
+const MAX_MESSAGES_PER_SECOND = 1000;
 
 /** Close codes the client understands: do not try to reconnect after these. */
 export const CLOSE_REFUSED = 4000;

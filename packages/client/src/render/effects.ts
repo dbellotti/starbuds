@@ -114,8 +114,8 @@ export class Effects {
     this.b.calm = 1;
   }
 
-  /** The second player at this computer gets the same numbers and jolts as the first. */
-  guestId = 0;
+  /** The others at this computer get the same numbers and jolts as the first player. */
+  guestIds: readonly number[] = [];
 
   handle(events: GameEvent[], localId: number): void {
     this.localId = localId;
@@ -322,7 +322,7 @@ export class Effects {
     const { kick } = this;
     switch (e.type) {
       case 'hurt': {
-        const mine = e.player === localId || e.player === this.guestId;
+        const mine = e.player === localId || this.guestIds.includes(e.player);
         const at = this.whereIs(e.player) ?? e;
         this.burst(Mote.chip, at.x, 16, at.y, mine ? 9 : 4, 150, HURT, 3.4, 0.5, 340, 1.3);
         if (!mine) return;

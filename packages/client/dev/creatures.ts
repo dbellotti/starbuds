@@ -57,7 +57,7 @@ function stage(width: number, height: number) {
 /** Runs the animation clock so springs, dissolves and paces settle, then leaves the last frame posed. */
 function settle(c: Creatures, at: (t: number) => Snapshot, camera: THREE.Camera, seconds: number, classOf: (id: number) => ClassId): void {
   const n = Math.max(1, Math.round(seconds * 60));
-  for (let i = 1; i <= n; i++) c.update({ snapshot: at((i / n) * seconds), localId: 1, guestId: 0, crew: [] }, classOf, 1 / 60, camera);
+  for (let i = 1; i <= n; i++) c.update({ snapshot: at((i / n) * seconds), localId: 1, guestIds: [], crew: [] }, classOf, 1 / 60, camera);
 }
 
 function gameCamera(aspect: number, viewHeight: number, x: number, z: number): THREE.PerspectiveCamera {
@@ -176,7 +176,7 @@ function strip(): void {
       return world([], [enemy(id, kind as EnemyKind, { aim, action, actionT, ...v, ...extras() })]);
     };
     if (isHero(kind)) {
-      s.creatures.update({ snapshot: snap(0), localId: 1, guestId: 0, crew: [] }, () => kind, 1 / 60, camera);
+      s.creatures.update({ snapshot: snap(0), localId: 1, guestIds: [], crew: [] }, () => kind, 1 / 60, camera);
       s.creatures.handleEvent({ type: 'cast', player: id, ability: 'primary', combo });
     }
     settle(s.creatures, snap, camera, 0.8 + t + 0.001, () => (isHero(kind) ? kind : 'hen'));
@@ -260,12 +260,12 @@ function crowd(): void {
   let cost = 0;
   for (let i = 0; i < 400; i++) {
     const snapshot = step(i / 60);
-    s.creatures.update({ snapshot, localId: 1, guestId: 0, crew: [] }, classOf, 1 / 60, camera);
+    s.creatures.update({ snapshot, localId: 1, guestIds: [], crew: [] }, classOf, 1 / 60, camera);
     if (i > 100) times.push(s.creatures.stats.ms);
   }
   if (q.has('kill')) {
     for (const e of enemies.slice(0, 60)) s.creatures.handleEvent({ type: 'kill', kind: e.kind, x: e.x, y: e.y, elite: e.elite, awakened: e.awakened, source: 1 });
-    for (let i = 0; i < 9; i++) s.creatures.update({ snapshot: world(players, enemies.slice(60)), localId: 1, guestId: 0, crew: [] }, classOf, 1 / 60, camera);
+    for (let i = 0; i < 9; i++) s.creatures.update({ snapshot: world(players, enemies.slice(60)), localId: 1, guestIds: [], crew: [] }, classOf, 1 / 60, camera);
   }
   s.ground.visible = q.get('ground') !== 'off';
   const t0 = performance.now();

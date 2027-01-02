@@ -1,7 +1,5 @@
 import { STAGES, type EnemyKind } from '@starbuds/shared';
 
-import type { GuestState } from '../contracts';
-
 /** Every line that is voice rather than data. Dry, short, and never at the cost of being clear. */
 
 /** `index` counts from 0. Says plainly when there is nothing after this one. */
@@ -49,10 +47,7 @@ export const SETTING_HINTS = {
   shareStats: 'Anonymous. Never your name.'
 };
 
-/** What the lobby tells a second player at the same computer. */
-export const COUCH_LINES: Record<GuestState, string> = {
-  none: '',
-  waiting: 'Then press A on their controller. No controller? Press Enter to use the arrow keys.',
-  pad: '',
-  keys: ''
-};
+/** What the lobby tells whoever is about to sit down at the same computer. */
+export const ASK_KEYS = 'Then press {take} on their controller, or Enter for the arrow keys.';
+/** Once somebody has the arrow keys. */
+export const ASK_PAD = 'Then press {take} on their controller.';

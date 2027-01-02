@@ -1,4 +1,4 @@
-import type { InputAction } from '../contracts';
+import type { CardLayout, InputAction } from '../contracts';
 
 const DEAD = 0.22;
 const REPEAT_FIRST_MS = 380;
@@ -6,12 +6,14 @@ const REPEAT_NEXT_MS = 120;
 const DPAD: Partial<Record<number, InputAction>> = { 12: 'nav-up', 13: 'nav-down', 14: 'nav-left', 15: 'nav-right' };
 
 /** Standard mapping: A B X Y, LB RB LT RT, Back Start, L3 R3, d-pad up down left right. */
-const PLAY: Partial<Record<number, InputAction>> = {
-  5: 'ping', 8: 'build', 9: 'pause', 14: 'card1', 12: 'card2', 15: 'card3', 13: 'reroll'
-};
+const STACK: Partial<Record<number, InputAction>> = { 12: 'card1', 15: 'card2', 13: 'card3', 14: 'reroll' };
+const ROW: typeof STACK = { 14: 'card1', 12: 'card2', 15: 'card3', 13: 'reroll' };
+const PLAY: typeof STACK = { 5: 'ping', 8: 'build', 9: 'pause', ...STACK };
 const MENU: Partial<Record<number, InputAction>> = {
   0: 'nav-accept', 1: 'nav-back', 2: 'reroll', 8: 'build', 9: 'pause'
 };
+/** Where a card lies is the way to press for it, whether or not the game waits. */
+const DRAFT: Record<CardLayout, typeof MENU> = { row: { ...MENU, ...ROW }, stack: { ...MENU, ...STACK } };
 
 export interface Stick {
   x: number;
@@ -39,9 +41,10 @@ export class GamepadInput {
   secondary = false;
   dash = false;
   ultimate = false;
-  /** Somebody else's controller: never listen to it. */
-  skip = -1;
-  private index = -1;
+  /** Other people's controllers: never listen to them. */
+  skip: ReadonlySet<number> = new Set();
+  /** The one listened to, -1 before there is any. */
+  index = -1;
   private raf = 0;
   private readonly was: boolean[] = [];
   private nav: InputAction | null = null;
@@ -55,6 +58,8 @@ export class GamepadInput {
     private readonly playing: () => boolean,
     private readonly action: (action: InputAction) => void,
     private readonly active: () => void,
+    /** Cards are up and the game waits for them: the d-pad picks one, as it does when nothing waits. */
+    private readonly drafting: () => CardLayout | null,
     /** Listen to this controller and no other. */
     private readonly only = -1
   ) {
@@ -79,11 +84,11 @@ export class GamepadInput {
     if (typeof navigator.getGamepads !== 'function') return null;
     const pads = navigator.getGamepads();
     if (this.only >= 0) return pads[this.only]?.connected ? pads[this.only] : null;
-    if (this.index === this.skip) this.index = -1;
+    if (this.skip.has(this.index)) this.index = -1;
     const current = this.index >= 0 ? pads[this.index] : null;
     if (current?.connected) return current;
     for (const p of pads) {
-      if (p?.connected && p.index !== this.skip && p.buttons.length >= 10) {
+      if (p?.connected && !this.skip.has(p.index) && p.buttons.length >= 10) {
         this.index = p.index;
         return p;
       }
@@ -104,6 +109,7 @@ export class GamepadInput {
         if (b.pressed) this.muted.add(i);
       });
     }
+    const drafting = playing ? null : this.drafting();
     let busy = false;
     for (let i = 0; i < pad.buttons.length; i += 1) {
       const pressed = pad.buttons[i].pressed || pad.buttons[i].value > 0.35;
@@ -111,7 +117,7 @@ export class GamepadInput {
       this.was[i] = pressed;
       if (pressed) busy = true;
       else this.muted.delete(i);
-      const action = edge ? (playing ? PLAY : MENU)[i] : undefined;
+      const action = edge ? (playing ? PLAY : drafting ? DRAFT[drafting] : MENU)[i] : undefined;
       if (action) {
         this.active();
         this.action(action);
@@ -125,16 +131,16 @@ export class GamepadInput {
     const moved = readStick(pad.axes[0] ?? 0, pad.axes[1] ?? 0, this.move);
     const aimed = readStick(pad.axes[2] ?? 0, pad.axes[3] ?? 0, this.aim);
     if (busy || moved > 0 || aimed > 0) this.active();
-    if (!playing) this.navigate(performance.now());
+    if (!playing) this.navigate(performance.now(), !drafting);
   }
 
-  private navigate(now: number): void {
+  private navigate(now: number, dpad: boolean): void {
     const { x, y } = this.move;
     let dir: InputAction | null = null;
     if (Math.hypot(x, y) > 0.5) {
       if (Math.abs(x) > Math.abs(y)) dir = x > 0 ? 'nav-right' : 'nav-left';
       else dir = y > 0 ? 'nav-down' : 'nav-up';
-    } else for (let i = 12; i < 16; i += 1) if (this.was[i] && !this.muted.has(i)) dir = DPAD[i] ?? null;
+    } else if (dpad) for (let i = 12; i < 16; i += 1) if (this.was[i] && !this.muted.has(i)) dir = DPAD[i] ?? null;
     if (dir === this.nav && (dir === null || now < this.navAt)) return;
     this.navAt = now + (dir === this.nav ? REPEAT_NEXT_MS : REPEAT_FIRST_MS);
     this.nav = dir;

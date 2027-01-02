@@ -2,7 +2,7 @@ import { emptyProfile } from '@starbuds/shared';
 import type { ClassId, Profile, RoomPlayer, RoomState } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS } from '../contracts';
-import type { GameRenderer, GuestState, Settings, UiActions, UiSound } from '../contracts';
+import type { CardLayout, GameRenderer, LocalGuest, Settings, UiActions, UiSound } from '../contracts';
 import { gem, h } from './dom';
 import type { Child } from './dom';
 import { focusable } from './nav';
@@ -17,11 +17,10 @@ export class Ctx {
   profile: Profile = emptyProfile();
   room: RoomState | null = null;
   localId = 0;
-  /** Second player at this computer. */
-  guestId = 0;
-  guest: GuestState = 'none';
-  guestName = '';
-  guestProfile: Profile = emptyProfile();
+  /** Everyone else at this computer, in the order they sat down. */
+  guests: readonly LocalGuest[] = [];
+  /** The name suggested for a player being waited for, null while nobody is. */
+  asking: string | null = null;
   /** Whose Silo or build is open. */
   viewing = 0;
   private readonly art = new Map<string, HTMLCanvasElement>();
@@ -41,22 +40,38 @@ export class Ctx {
     return this.room?.solo === true || this.me?.isHost === true;
   }
 
-  get guestPlayer(): RoomPlayer | undefined {
-    return this.guestId ? this.room?.players.find((p) => p.id === this.guestId) : undefined;
+  get cardLayout(): CardLayout {
+    return this.waits && this.guestPlayers.length === 0 ? 'row' : 'stack';
+  }
+
+  guest(id: number): LocalGuest | undefined {
+    return id === 0 ? undefined : this.guests.find((g) => g.id === id);
+  }
+
+  /** The guests the room knows about, in the order they sat down. */
+  get guestPlayers(): RoomPlayer[] {
+    return this.guests.flatMap((g) => this.room?.players.find((p) => g.id !== 0 && p.id === g.id) ?? []);
   }
 
   /** The player whose Silo or build is open. */
   get viewed(): RoomPlayer | undefined {
-    return this.viewing === this.guestId ? this.guestPlayer ?? this.me : this.me;
+    return this.guestPlayers.find((p) => p.id === this.viewing) ?? this.me;
   }
 
   profileOf(id: number): Profile {
-    return id !== 0 && id === this.guestId ? this.guestProfile : this.profile;
+    return this.guest(id)?.profile ?? this.profile;
   }
 
   /** Nobody else in the run at all, online or on the couch. */
   get alone(): boolean {
     return this.room?.solo === true && this.room.players.length < 2;
+  }
+
+  /** Everybody in the run is at this computer, so it stands still while anybody has cards. */
+  get waits(): boolean {
+    const { room, localId } = this;
+    if (!room || room.solo) return room?.solo === true;
+    return this.guestPlayers.length > 0 && room.players.every((p) => p.id === localId || p.couch === localId);
   }
 
   sound(sound: UiSound): void {
@@ -127,16 +142,16 @@ export function modal(title: string, className: string, ...body: Child[]): HTMLE
   return el;
 }
 
-/** One button per player at this computer, to switch whose Silo or build is shown. Hidden without a second player. */
+/** One button per player at this computer, to switch whose Silo or build is shown. Hidden while there is only one. */
 export function whoTabs(ctx: Ctx, changed: () => void): { el: HTMLElement; refresh(): void } {
   const el = h('div', 'who-tabs');
   let shown = '';
   return {
     el,
     refresh() {
-      const { me, guestPlayer } = ctx;
-      el.hidden = !guestPlayer;
-      const people = me && guestPlayer ? [me, guestPlayer] : [];
+      const { me, guestPlayers } = ctx;
+      el.hidden = guestPlayers.length === 0;
+      const people = me && guestPlayers.length > 0 ? [me, ...guestPlayers] : [];
       const next = people.map((p) => p.id + p.classId + p.name).join('|');
       if (next !== shown) {
         shown = next;

@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, type Settings } from './contracts';
 
 const PROFILE_KEY = 'starbuds.profile';
 const SETTINGS_KEY = 'starbuds.settings';
-/** Friends who play at this computer: the last one's name, and progress for each name. */
+/** Friends who play at this computer: the last ones' names, and progress for each name. */
 const GUEST_KEY = 'starbuds.guest';
 const guestKey = (name: string): string => `${GUEST_KEY}.${name.toLowerCase()}`;
 const QUALITIES: readonly unknown[] = ['auto', 'low', 'medium', 'high'];
@@ -65,11 +65,15 @@ export const saveProfile = (profile: Profile): void => write(PROFILE_KEY, profil
 export const loadGuest = (name: string): Profile => cleanProfile(read(guestKey(name)));
 export function saveGuest(name: string, profile: Profile): void {
   write(guestKey(name), profile);
-  write(GUEST_KEY, { name });
 }
-export function lastGuest(): string {
-  const { name } = read(GUEST_KEY);
-  return typeof name === 'string' ? name : '';
+/** Whoever sat here last, in order. Older saves knew only one. */
+export function lastGuests(): string[] {
+  const { name, names } = read(GUEST_KEY);
+  return (Array.isArray(names) ? names : [name]).map((n: unknown) => (typeof n === 'string' ? n : ''));
+}
+/** Keeps the names of seats that are empty this time. */
+export function saveGuestNames(names: readonly string[]): void {
+  write(GUEST_KEY, { names: [...names, ...lastGuests().slice(names.length)] });
 }
 export const loadSettings = (): Settings => cleanSettings(read(SETTINGS_KEY));
 export const saveSettings = (settings: Settings): void => write(SETTINGS_KEY, settings);

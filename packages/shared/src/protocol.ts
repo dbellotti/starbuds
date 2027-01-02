@@ -328,10 +328,13 @@ export type ClientMessage =
   | { type: 'abandon' }
   | { type: 'pause'; paused: boolean }
   | { type: 'latency'; time: number }
-  /** From a second player at the same computer, over the first one's connection. Null gives up their seat. */
-  | { type: 'couch'; message: Exclude<ClientMessage, { type: 'couch' }> | null };
+  /**
+   * From somebody else at the same computer, over the first one's connection. Null gives up their seat. `id` says who;
+   * without it, the first of them.
+   */
+  | { type: 'couch'; id?: number; message: Exclude<ClientMessage, { type: 'couch' }> | null };
 
-/** What a second player needs to hear; everything else they see on the first one's screen. */
+/** What others at the same computer need to hear; everything else they see on the first one's screen. */
 export type CouchMessage = Extract<ServerMessage, { type: 'welcome' | 'draft' | 'profile' | 'error' }>;
 
 export type ServerMessage =
@@ -343,5 +346,6 @@ export type ServerMessage =
   | { type: 'profile'; profile: Profile }
   | { type: 'latency'; time: number }
   | { type: 'error'; code: 'protocol' | 'full' | 'no-room' | 'kicked' | 'invalid'; message: string }
-  | { type: 'couch'; message: CouchMessage }
+  /** `id` is who it is for; 0 when somebody could not be seated at all. */
+  | { type: 'couch'; id: number; message: CouchMessage }
   | { type: 'snapshot'; snapshot: Snapshot };

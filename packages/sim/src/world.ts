@@ -44,6 +44,8 @@ export class World {
   readonly seed: number;
   readonly night: number;
   readonly solo: boolean;
+  /** Everybody in this online run is at one computer, so nobody elsewhere minds waiting for cards. */
+  gathered = false;
   /** Nobody to pick you up, so you get to do it yourself once. */
   readonly alone: boolean;
   tick = 0;
@@ -114,7 +116,7 @@ export class World {
   }
 
   get paused(): boolean {
-    return this.solo && (this.userPaused || this.drafts.size > 0);
+    return (this.solo && this.userPaused) || ((this.solo || this.gathered) && this.drafts.size > 0);
   }
 
   step(): void {

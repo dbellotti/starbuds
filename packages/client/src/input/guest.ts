@@ -1,7 +1,7 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { GuestDevice, GuestInput, InputAction } from '../contracts';
+import type { CardLayout, GuestDevice, GuestInput, InputAction } from '../contracts';
 import { GamepadInput } from './gamepad';
 import { PadAim } from './padAim';
 
@@ -22,7 +22,7 @@ const MENU: Partial<Record<string, InputAction>> = {
 /** Keys the host gives up while a guest plays on this keyboard. */
 export const isGuestKey = (code: string): boolean => code in KEYS;
 
-/** The second player at this computer, on a controller of their own or on the arrow keys. */
+/** Another player at this computer, on a controller of their own or on the arrow keys. */
 export class Guest implements GuestInput {
   readonly device: GuestDevice;
   private readonly pad: GamepadInput | null;
@@ -33,9 +33,9 @@ export class Guest implements GuestInput {
   private readonly off = new AbortController();
 
   /** `padIndex` null means the arrow keys. */
-  constructor(padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void) {
+  constructor(readonly padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void, drafting: () => CardLayout | null) {
     this.device = padIndex === null ? 'keys' : 'pad';
-    this.pad = padIndex === null ? null : new GamepadInput(playing, action, () => {}, padIndex);
+    this.pad = padIndex === null ? null : new GamepadInput(playing, action, () => {}, drafting, padIndex);
     if (this.pad) return;
     const { signal } = this.off;
     window.addEventListener('keydown', (e) => this.onKey(e), { signal });

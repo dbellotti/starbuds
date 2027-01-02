@@ -58,7 +58,7 @@ export function createSummary(ctx: Ctx, playAgain: () => void): SummaryScreen {
     ];
     if (coop) rows.push(['Friends rescued', String(p.revives)]);
     // One big number would be the host's; at one computer everybody wants to see their own.
-    if (ctx.guestId) rows.push(['Stardust', `+${p.stardust}`]);
+    if (ctx.guests.length > 0) rows.push(['Stardust', `+${p.stardust}`]);
     const box = h(
       'article', `summary-player panel${p.id === ctx.localId ? ' is-me' : ''}`,
       h('div', 'summary-who', ctx.portrait(p.classId, 6.5), h('div', '', h('strong', 'who', p.name), h('span', 'class-role', gem(), def.title))),
@@ -95,7 +95,7 @@ export function createSummary(ctx: Ctx, playAgain: () => void): SummaryScreen {
         }))
       );
       list.replaceChildren(...summary.players.map((p) => player(p, summary.players.length > 1)));
-      dust.hidden = ctx.guestId !== 0;
+      dust.hidden = ctx.guests.length > 0;
       list.dataset.count = String(summary.players.length);
       countTo(summary.players.find((p) => p.id === ctx.localId)?.stardust ?? 0);
     }

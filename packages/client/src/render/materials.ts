@@ -20,6 +20,8 @@ export const shared = {
   uHero: { value: new THREE.Vector4(0, 0, 0, 1) },
   /** The same for the boss: a fight cannot be read through a silo. */
   uBoss: { value: new THREE.Vector4(0, 0, 0, 1) },
+  /** The same for the others at this computer. */
+  uFriends: { value: Array.from({ length: 3 }, () => new THREE.Vector4(0, 0, 0, 1)) },
   uRight: { value: new THREE.Vector3(1, 0, 0) },
   uUp: { value: new THREE.Vector3(0, 1, 0) }
 };
@@ -42,8 +44,8 @@ export function createStaticMaterial(): THREE.ShaderMaterial {
     name: 'world', uniforms: shared,
     vertexShader: /* glsl */ `
 attribute vec4 aColor; attribute vec4 aAux;
-uniform float uTime; uniform vec3 uPush[4]; uniform vec4 uHero, uBoss;
-varying vec3 vColor; varying vec2 vOver;
+uniform float uTime; uniform vec3 uPush[4]; uniform vec4 uHero, uBoss, uFriends[3];
+varying vec3 vColor; varying vec2 vOver; varying vec3 vOverFriends;
 ${FALLOFF}
 void main() {
   vec3 p = position;
@@ -67,19 +69,22 @@ void main() {
   vColor = mix(c, uFog, falloff(p) * (1.0 - aAux.y * 0.35));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   vOver = step(5.0, p.y) * step(gl_Position.w, vec2(uHero.z, uBoss.z) - 12.0);
+  vOverFriends = step(5.0, p.y) * step(gl_Position.w, vec3(uFriends[0].z, uFriends[1].z, uFriends[2].z) - 12.0);
 }`,
     fragmentShader: /* glsl */ `
-uniform vec4 uHero, uBoss;
-varying vec3 vColor; varying vec2 vOver;
+uniform vec4 uHero, uBoss, uFriends[3];
+varying vec3 vColor; varying vec2 vOver; varying vec3 vOverFriends;
 void main() {
-  // Screen-door holes so scenery never hides the local hero or the boss.
-  if (max(vOver.x, vOver.y) > 0.5) {
+  // Screen-door holes so scenery never hides anybody playing here or the boss.
+  if (max(max(vOver.x, vOver.y), max(vOverFriends.x, max(vOverFriends.y, vOverFriends.z))) > 0.5) {
     ivec2 q = ivec2(gl_FragCoord.xy) & 3;
     int m = (q.x ^ q.y) & 1, a = ((q.x ^ q.y) >> 1) & 1;
     float bayer = float(8 * m + 4 * (q.y & 1) + 2 * a + ((q.y >> 1) & 1)) / 16.0;
     float hero = vOver.x > 0.5 ? distance(gl_FragCoord.xy, uHero.xy) / uHero.w : 2.0;
     float boss = vOver.y > 0.5 ? distance(gl_FragCoord.xy, uBoss.xy) / uBoss.w : 2.0;
-    float keep = smoothstep(0.55, 1.0, min(hero, boss));
+    float near = min(hero, boss);
+    for (int i = 0; i < 3; i++) if (vOverFriends[i] > 0.5) near = min(near, distance(gl_FragCoord.xy, uFriends[i].xy) / uFriends[i].w);
+    float keep = smoothstep(0.55, 1.0, near);
     if (keep <= bayer * 0.96 + 0.02) discard;
   }
   gl_FragColor = vec4(vColor, 1.0);

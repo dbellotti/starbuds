@@ -83,9 +83,10 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
     case 'view':
       return { type: 'view', aspect: num(raw.aspect, 0.4, 4, USUAL_ASPECT) };
     case 'couch': {
-      if (raw.message === null) return { type: 'couch', message: null };
+      const who = typeof raw.id === 'number' ? { id: int(raw.id, 0, 99) } : {};
+      if (raw.message === null) return { type: 'couch', ...who, message: null };
       const message = isBag(raw.message) && raw.message.type !== 'couch' ? parseClientMessage(raw.message) : null;
-      return message && message.type !== 'couch' ? { type: 'couch', message } : null;
+      return message && message.type !== 'couch' ? { type: 'couch', ...who, message } : null;
     }
     case 'draft-pick':
       return { type: 'draft-pick', draftId: int(raw.draftId, 0, 2 ** 31), index: int(raw.index, -1, 9, -1) };

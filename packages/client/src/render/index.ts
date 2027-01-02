@@ -211,20 +211,20 @@ class WorldRenderer implements GameRenderer {
   render(frame: RenderFrame, dt: number): void {
     const started = performance.now();
     const b = this.brush;
-    const { snapshot, localId, guestId } = frame;
+    const { snapshot, localId, guestIds } = frame;
     if (this.mode !== 'game' && this.level) this.enter('game', PALETTES[this.level.biome]);
     this.last = frame;
     this.construct(FRAME_SLICE);
     const step = Math.min(dt, 0.1);
     this.begin(snapshot.paused ? 0 : step);
 
-    const hero = watched(snapshot.players, localId, guestId);
-    this.effects.guestId = guestId;
+    const hero = watched(snapshot.players, localId, guestIds);
+    this.effects.guestIds = guestIds;
     // Whoever is being watched has the stage to themselves.
-    b.own = [localId, guestId, hero?.id ?? 0].filter((id) => id > 0);
+    b.own = [localId, ...guestIds, hero?.id ?? 0].filter((id) => id > 0);
     b.modest = modest(snapshot.players.filter((p) => p.status === 'alive' && !b.own.includes(p.id)).length);
     this.effects.friendNumbers = this.canvas.clientHeight > SMALL_SCREEN;
-    const couch = snapshot.players.filter((p) => (p.id === localId || p.id === guestId) && p.status !== 'dead');
+    const couch = snapshot.players.filter((p) => (p.id === localId || guestIds.includes(p.id)) && p.status !== 'dead');
     if (hero) {
       const crew = snapshot.players.filter((p) => frame.crew.includes(p.id) && p.status !== 'dead');
       const shares = crew.length > 1;
@@ -233,7 +233,7 @@ class WorldRenderer implements GameRenderer {
       this.needsSnap = false;
       this.rig.follow(at.x, at.y, hero.aim, step, shares ? couchSpan(crew, this.rig.aspect) : 0);
     }
-    this.openView(hero, couch.find((p) => p !== hero), snapshot);
+    this.openView(hero, couch.filter((p) => p !== hero), snapshot);
     for (let i = 0; i < 4; i += 1) {
       const p = snapshot.players[i];
       if (p) shared.uPush.value[i].set(p.x, p.y, 26);
@@ -243,30 +243,31 @@ class WorldRenderer implements GameRenderer {
     if (this.world && this.level) {
       drawAmbience(b, this.world, this.rig.focus.x, this.rig.focus.z, PALETTES[this.level.biome].mote);
     }
-    drawHeroGround(b, snapshot.players, this.colorOf, localId, guestId);
+    drawHeroGround(b, snapshot.players, this.colorOf, localId, guestIds);
     drawStage(b, snapshot.stage, snapshot.enemies);
     drawPickups(b, snapshot.pickups);
     drawOrbitals(b, snapshot.orbitals, snapshot.players, this.colorOf);
     this.effects.update(b.dt);
     drawZones(b, snapshot.zones, this.colorOf, couch.length > 0 || !hero ? couch : [hero]);
-    drawLocalRing(b, snapshot.players, this.colorOf, localId, guestId);
+    drawLocalRing(b, snapshot.players, this.colorOf, localId, guestIds);
     this.projectiles.draw(b, snapshot.projectiles, this.colorOf);
     this.stats.worldMs += (performance.now() - started - this.stats.worldMs) * 0.1;
     this.creatures?.update(frame, this.classOf, snapshot.paused ? 0 : step, this.rig.camera, this.builds);
     this.finish(this.rig.camera, started);
   }
 
-  private openView(hero: PlayerSnap | undefined, friend: PlayerSnap | undefined, snapshot: Snapshot): void {
-    const { uHero, uBoss } = shared;
+  private openView(hero: PlayerSnap | undefined, friends: PlayerSnap[], snapshot: Snapshot): void {
+    const { uHero, uBoss, uFriends } = shared;
     const { width, height } = this.canvas;
     uHero.value.set(0, 0, 0, 1);
     uBoss.value.set(0, 0, 0, 1);
     if (hero && hero.status !== 'dead') this.rig.reveal(uHero.value, hero.x, hero.y, 62, width, height);
-    if (snapshot.stage.bossId === 0) {
-      // The boss's hole is free until there is one, and boss arenas have nothing tall to hide a second player.
-      if (friend) this.rig.reveal(uBoss.value, friend.x, friend.y, 62, width, height);
-      return;
-    }
+    uFriends.value.forEach((hole, i) => {
+      hole.set(0, 0, 0, 1);
+      const friend = friends[i];
+      if (friend) this.rig.reveal(hole, friend.x, friend.y, 62, width, height);
+    });
+    if (snapshot.stage.bossId === 0) return;
     for (const e of snapshot.enemies) if (e.id === snapshot.stage.bossId) this.rig.reveal(uBoss.value, e.x, e.y - 14, 105, width, height);
   }
 
@@ -278,6 +279,7 @@ class WorldRenderer implements GameRenderer {
     this.begin(step);
     shared.uHero.value.set(0, 0, 0, 1);
     shared.uBoss.value.set(0, 0, 0, 1);
+    for (const hole of shared.uFriends.value) hole.set(0, 0, 0, 1);
     for (const p of shared.uPush.value) p.set(1e6, 1e6, 1);
     const frame = this.vista.draw(this.brush, scene, step, this.rig.camera.aspect, this.picked);
     this.creatures?.update(frame, this.vista.classOf, step, this.vista.camera);
