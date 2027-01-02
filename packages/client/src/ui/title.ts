@@ -34,7 +34,7 @@ export function createTitle(ctx: Ctx, straightIn: () => void): TitleScreen {
 
   const logo = h('canvas', 'logo-art');
   logo.setAttribute('role', 'img');
-  logo.setAttribute('aria-label', 'Starbuds');
+  logo.setAttribute('aria-label', 'Stardust Stampede');
   const bud = h('div', 'logo-bud', h('i', 'logo-ring'), gem());
   bud.style.left = `${LOGO_GEM.x * 100}%`;
   bud.style.top = `${LOGO_GEM.y * 100}%`;

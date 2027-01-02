@@ -1,5 +1,5 @@
 /**
- * "Starbuds Cut": our display face, hand-cut on a 10-unit cap height. Straight edges only, slightly
+ * "Stampede Cut": our display face, hand-cut on a 10-unit cap height. Straight edges only, slightly
  * uneven on purpose. Contours are "x,y x,y ..." separated by "|"; the first is solid, the rest are
  * holes unless prefixed with "+".
  */

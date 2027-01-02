@@ -20,7 +20,7 @@ const script = 'console.log("starbuds");'.repeat(400);
 before(async () => {
   dist = await mkdtemp(path.join(tmpdir(), 'starbuds-dist-'));
   await mkdir(path.join(dist, 'assets'));
-  await writeFile(path.join(dist, 'index.html'), '<!doctype html><title>Starbuds</title>');
+  await writeFile(path.join(dist, 'index.html'), '<!doctype html><title>Stardust Stampede</title>');
   await writeFile(path.join(dist, 'assets/main-abc123.js'), script);
   server = await startServer({ port: 0, clientDist: dist, maxRooms: 3 });
 });
