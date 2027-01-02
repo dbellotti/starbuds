@@ -1,6 +1,6 @@
 import type { ZoneSnap } from '@starbuds/shared';
 
-import { concern, reach } from './calm';
+import { concern, hush, landing, reach } from './calm';
 import { Shape } from './decals';
 import { HOSTILE, HOSTILE_HOT, rgb, type Rgb } from './palette';
 import { Mote } from './particles';
@@ -12,11 +12,13 @@ const ICE: Rgb = rgb(0xbfe6ff);
 const EMBER: Rgb = rgb(0xff8a3d);
 const FLAME_TIP: Rgb = rgb(0xffd36b);
 const CLOUD: Rgb = rgb(0x5c6a94);
-const STINK: Rgb = rgb(0x8c3d6b);
-/** Areas that only linger are a dark bruise of the hostile colour. The bright one means something is about to land. */
+/** Pulls that hurt nobody by themselves are a dull bruise of the hostile colour. */
 const BRUISE: Rgb = rgb(0xa32c62);
 
-const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores', 'gravity', 'cracked']);
+/** Ground that hurts for as long as it is there. */
+const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['poison', 'spores']);
+const WARNINGS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['warn-circle', 'warn-line', 'warn-cone', 'warn-ring']);
+const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['gravity', 'cracked']);
 const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
 
 export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) => Rgb, heroes: ReadonlyArray<{ x: number; y: number }>): void {
@@ -29,15 +31,29 @@ export function drawZones(b: Brush, zones: ZoneSnap[], colorOf: (owner: number) 
     drawZone(b, z, colorOf(z.owner));
   }
   veil(b, 1);
-  // What lingers goes under what is about to land.
+  // What lingers goes under what is about to land, and what lands first goes on top.
+  drawPools(b, zones);
+  const hostile = zones.filter((z) => z.hostile && !POOLS.has(z.kind)).sort((m, n) => n.life - n.t - (m.life - m.t));
   for (let pass = 0; pass < 2; pass += 1) {
-    for (const z of zones) {
-      if (!z.hostile || LINGERS.has(z.kind) !== (pass === 0)) continue;
-      veil(b, heroes.length > 0 ? Math.max(...heroes.map((p) => concern(reach(z, p.x, p.y)))) : 1);
+    for (const z of hostile) {
+      if (LINGERS.has(z.kind) !== (pass === 0)) continue;
+      const near = heroes.length > 0 ? Math.min(...heroes.map((p) => reach(z, p.x, p.y))) : 0;
+      veil(b, concern(near) * (WARNINGS.has(z.kind) ? hush(near, z.life - z.t) : 1));
       drawZone(b, z, HOSTILE);
     }
   }
   veil(b, 1);
+}
+
+/** Every rim, then every surface, so puddles that touch become one area with one edge. Nothing moves: only what is about to land does. */
+function drawPools(b: Brush, zones: ZoneSnap[]): void {
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (const z of zones) {
+      if (!z.hostile || !POOLS.has(z.kind)) continue;
+      const alive = Math.min(1, z.t * 8, (z.life - z.t) * 4 + 0.05);
+      b.decals.round(Shape.pool, z.x, z.y, z.radius * Math.min(1, 0.6 + z.t * 3), HOSTILE, alive, pass, 0, z.id * 0.37);
+    }
+  }
 }
 
 /** `c` is magenta only for hostile zones; every kind can also belong to a player. */
@@ -53,19 +69,21 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
   const midX = z.x + dx * z.length * 0.5;
   const midY = z.y + dy * z.length * 0.5;
   const alpha = z.hostile ? 1 : 0.6;
+  // Above 0 picks the hostile look in the shader: 1 when it has just appeared, 2 as it lands.
+  const soon = z.hostile ? 1 + landing(z.life - z.t) : 0;
 
   switch (z.kind) {
     case 'warn-circle':
-      decals.round(Shape.circle, z.x, z.y, r, c, alpha, t);
+      decals.round(Shape.circle, z.x, z.y, r, c, alpha, t, 0, soon);
       break;
     case 'warn-line':
-      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, alpha, t);
+      decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, alpha, t, 0, soon);
       break;
     case 'warn-cone':
-      decals.round(Shape.cone, z.x, z.y, z.length || r, c, alpha, t, z.width, 0, 0, z.angle);
+      decals.round(Shape.cone, z.x, z.y, z.length || r, c, alpha, t, z.width, soon, 0, z.angle);
       break;
     case 'warn-ring':
-      decals.round(Shape.band, z.x, z.y, r, c, alpha, t, z.width);
+      decals.round(Shape.band, z.x, z.y, r, c, alpha, t, z.width, soon);
       break;
 
     case 'gravity':
@@ -149,23 +167,24 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb): void {
       break;
     }
 
+    // Friendly only: hostile ones are drawn by drawPools.
     case 'poison':
     case 'spores': {
       if (z.length > 0) decals.add(Shape.line, midX, midY, z.angle, z.length / 2 + 5, z.width / 2 + 5, 0, c, 0.6 * alive, 1);
-      else decals.round(Shape.patch, z.x, z.y, r, z.hostile ? BRUISE : c, (z.hostile ? 0.5 : 0.4) * alive);
+      else decals.round(Shape.patch, z.x, z.y, r, c, 0.4 * alive);
       const puffs = Math.max(1, Math.min(5, Math.round(r / 14)));
       for (let i = 0; i < puffs; i += 1) {
         const a = i * 2.4 + z.id;
         const d = r * 0.55 * Math.sqrt((i + 0.5) / puffs);
         const beat = 0.75 + 0.25 * Math.sin(b.time * 1.8 + i * 2 + z.id);
         const k = Math.min(15, r * 0.36) * beat;
-        s.puff.add(z.x + Math.cos(a) * d, 6 + beat * 6, z.y + Math.sin(a) * d, a, k, k * 0.8, k, z.hostile ? STINK : c, 0.75, (z.hostile ? 0.26 : 0.42) * alive);
+        s.puff.add(z.x + Math.cos(a) * d, 6 + beat * 6, z.y + Math.sin(a) * d, a, k, k * 0.8, k, c, 0.75, 0.42 * alive);
       }
       for (let i = trickle(b, 5); i > 0; i -= 1) {
         const a = rand(0, 6.28);
         b.particles.emit(Mote.spark, z.x + Math.cos(a) * r * 0.7, 4, z.y + Math.sin(a) * r * 0.7, 0, rand(18, 34), 0, c, 2, 0.9, 0, 0.6);
       }
-      if (!z.hostile) lights.add(z.x, z.y, r * 1.5, c, 0.45 * alive);
+      lights.add(z.x, z.y, r * 1.5, c, 0.45 * alive);
       break;
     }
 

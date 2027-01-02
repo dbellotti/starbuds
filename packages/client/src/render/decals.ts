@@ -6,7 +6,7 @@ import { Instances } from './pool';
 
 /** Ground shapes evaluated in the fragment shader. One quad each, one draw call for all of them. */
 export const Shape = {
-  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle. */
+  /** Telegraphs. `t` fills them; `inner` is ring band thickness or cone full angle; `seed` 1..2 is a hostile one, 2 as it lands. */
   circle: 0, line: 1, cone: 2, band: 3,
   /** Broken shock ring: `inner` = thickness. */
   shock: 4,
@@ -21,7 +21,9 @@ export const Shape = {
   /** Jagged radial cracks. */
   crack: 9,
   /** Unbroken ring: `inner` = thickness. */
-  ring: 10
+  ring: 10,
+  /** Ground that stays dangerous. `t` 0 = rims, 1 = the surface. Draw every rim first and overlapping pools join into one. */
+  pool: 11
 } as const;
 
 const quad = (): THREE.BufferGeometry => {
@@ -35,12 +37,12 @@ export class Decals extends Instances {
   /** Multiplies the alpha of what is added next. */
   fade = 1;
 
-  constructor(capacity = 320) {
+  constructor(capacity = 400) {
     super(quad(), new THREE.ShaderMaterial({
       name: 'decals', uniforms: shared, transparent: true, depthWrite: false, ...PREMULTIPLIED,
       vertexShader: /* glsl */ `
 attribute vec4 i0; attribute vec4 i1; attribute vec4 i2; attribute vec4 i3;
-varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB;
+varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB; varying vec2 vW;
 void main() {
   vec2 p = position.xz * i1.xy;
   vP = p;
@@ -48,11 +50,12 @@ void main() {
   vA = vec4(i1.zw, i3.x, i3.y);
   vB = vec4(i1.xy, i3.zw);
   float c = cos(i0.z), s = sin(i0.z);
+  vW = i0.xy + vec2(p.x * c - p.y * s, p.x * s + p.y * c);
   gl_Position = projectionMatrix * viewMatrix * vec4(i0.x + p.x * c - p.y * s, i0.w, i0.y + p.x * s + p.y * c, 1.0);
 }`,
       fragmentShader: /* glsl */ `
 uniform float uTime;
-varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB;
+varying vec2 vP; varying vec4 vColor; flat varying vec4 vA; flat varying vec4 vB; varying vec2 vW;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // Distance to an n-gon, so round things keep the faceted look.
 float ngon(vec2 p, float n) {
@@ -105,6 +108,19 @@ void main() {
     a = max(body, max(edge, front * 0.8));
     c = mix(c, vec3(0.09, 0.03, 0.10), outline * (1.0 - a));
     a = max(a, outline * 0.55);
+    if (seed > 0.5) {
+      // A hostile warning. Thin and quiet until the last quarter second, then a solid flash: what is landing now outshouts what is not.
+      float now = seed - 1.0;
+      float thin = smoothstep(w, -w, abs(d + 1.0 + now) - 1.0 - now);
+      float soft = smoothstep(0.0, 14.0, fill + 14.0);
+      float fillA = inside * (0.05 + filled * (0.10 + 0.12 * soft + chevron * 0.6 + now * 0.5));
+      float lineA = thin * (0.88 + 0.12 * now);
+      c = mix(vColor.rgb, vec3(1.0), max(thin * now * 0.9, now * 0.12));
+      a = max(fillA, lineA);
+      float dark = smoothstep(w, -w, abs(d + 1.0) - 3.2) * (1.0 - thin);
+      c = mix(c, vec3(0.09, 0.03, 0.10), dark * (1.0 - a));
+      a = max(a, dark * 0.45);
+    }
     glow = 0.0;
   } else if (shape == 4 || shape == 10) {
     float r = ngon(vP, 22.0);
@@ -147,6 +163,17 @@ void main() {
     a = max(a, smoothstep(w, -w, abs(r - R - 2.0) - 0.7) * 0.5);
     a = max(a, step(r, R - inner) * (0.05 + 0.07 * on));
     c = mix(c, vec3(1.0), on * 0.3 * step(R - inner, r));
+  } else if (shape == 11) {
+    float r = ngon(vP, 9.0 + floor(hash(vec2(seed, 1.0)) * 4.0));
+    float w = fwidth(r);
+    if (t < 0.5) a = smoothstep(w, -w, r - R);
+    else {
+      a = smoothstep(w, -w, r - R + 2.6) * 0.93;
+      float stripe = abs(fract((vW.x + vW.y) / 13.0) - 0.5) * 2.0;
+      float sw = fwidth((vW.x + vW.y) / 13.0) * 2.0;
+      float on = smoothstep(0.72 - sw, 0.72 + sw, stripe);
+      c = mix(vec3(0.085, 0.045, 0.11), vColor.rgb * 0.5, on * 0.75);
+    }
   } else if (shape == 8) {
     float r = length(vP) / R;
     a = smoothstep(1.0, 0.45, r);

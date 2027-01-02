@@ -67,3 +67,14 @@ export function concern(distance: number): number {
   const k = Math.max(0, Math.min(1, (distance - NEAR) / (FAR - NEAR)));
   return 1 - 0.6 * k;
 }
+
+/** How close a warning is to landing: 0 until the last third of a second, then up to 1 just before it hits. */
+export function landing(left: number): number {
+  return Math.max(0, Math.min(1, 1 - (left - 0.08) / 0.25));
+}
+
+/** A warning a step or more away from every local hero is turned down a little, until it is about to land. */
+export function hush(distance: number, left: number): number {
+  const aside = Math.max(0, Math.min(1, (distance - 20) / 60));
+  return 1 - 0.3 * aside * Math.max(0, Math.min(1, (left - 0.15) / 0.2));
+}

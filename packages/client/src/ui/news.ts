@@ -11,6 +11,12 @@ export interface NewsDay {
 
 export const NEWS: readonly NewsDay[] = [
   {
+    date: '2027-01-02',
+    changes: [
+      'Enemy attacks are easier to read in a crowd. Warnings start thin and flash with a white edge just before they hit. Poison left on the ground is now dark and striped.'
+    ]
+  },
+  {
     date: '2027-01-01',
     changes: [
       'In co-op, upgrade cards stack above your right thumb. With a controller, press up, right or down to take one, left to reroll. It works the same at one computer and online.',
