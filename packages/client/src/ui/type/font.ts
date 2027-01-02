@@ -111,8 +111,8 @@ export function buildFont(): ArrayBuffer {
   cmap.u16(...sorted.map(([code]) => code), 0xffff, 0, ...sorted.map(([code]) => code), 0xffff);
   cmap.u16(...sorted.map(([code, glyph]) => glyph - code), 1, ...new Array<number>(segments).fill(0));
 
-  const family = 'Starbuds Cut';
-  const names: Array<[number, string]> = [[1, family], [2, 'Regular'], [3, family], [4, family], [5, 'Version 1.0'], [6, 'StarbudsCut']];
+  const family = 'Stampede Cut';
+  const names: Array<[number, string]> = [[1, family], [2, 'Regular'], [3, family], [4, family], [5, 'Version 1.0'], [6, 'StampedeCut']];
   const name = new Bytes().u16(0, names.length, 6 + names.length * 12);
   const strings = new Bytes();
   for (const [id, value] of names) {
@@ -151,7 +151,7 @@ export function buildFont(): ArrayBuffer {
 }
 
 export function installFont(): void {
-  const face = new FontFace('Starbuds Cut', buildFont());
+  const face = new FontFace('Stampede Cut', buildFont());
   document.fonts.add(face);
   face.load().catch((error: unknown) => console.warn('Display font failed; using the fallback', error));
 }

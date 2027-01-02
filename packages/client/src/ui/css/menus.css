@@ -4,11 +4,11 @@
 /* ---------- Title ---------- */
 .title-shade { position: absolute; inset: 0 auto 0 0; width: 56rem; background: linear-gradient(100deg, rgb(20 16 31 / 0.93) 0 34%, rgb(24 19 40 / 0.86) 34% 61%, rgb(30 24 50 / 0.72) 61%); clip-path: polygon(0 0, 82% 0, 66% 38%, 71% 61%, 56% 100%, 0 100%); }
 .title-column { position: absolute; left: 4.5rem; top: 50%; transform: translateY(-52%); width: 35rem; }
-.logo { position: relative; width: 35rem; margin-left: -0.9rem; }
-.logo-art { display: block; width: 100%; aspect-ratio: 3.5; }
-.logo-bud { position: absolute; transform: translate(-50%, -50%); animation: bob 3.4s ease-in-out infinite; font-size: 3.3rem; line-height: 0; }
+.logo { position: relative; width: 29rem; margin-left: -0.9rem; }
+.logo-art { display: block; width: 100%; aspect-ratio: 2.1; }
+.logo-bud { position: absolute; transform: translate(-50%, -50%); animation: bob 3.4s ease-in-out infinite; font-size: 2.8rem; line-height: 0; }
 .logo-bud .gem { filter: drop-shadow(0 0 0.7rem rgb(79 242 224 / 0.75)); }
-.logo-ring { position: absolute; left: 50%; top: 50%; width: 5.6rem; height: 5.6rem; margin: -2.8rem; background: var(--gem); opacity: 0.85; animation: turn 14s linear infinite;
+.logo-ring { position: absolute; left: 50%; top: 50%; width: 4.8rem; height: 4.8rem; margin: -2.4rem; background: var(--gem); opacity: 0.85; animation: turn 14s linear infinite;
   clip-path: polygon(50% 0, 72% 4%, 91% 20%, 100% 44%, 95% 44%, 86% 23%, 70% 9%, 50% 5%, 30% 9%, 14% 23%, 5% 46%, 8% 66%, 4% 69%, 0 46%, 9% 20%, 28% 4%); }
 .title-line { margin: 0.4rem 0 1.5rem; font-size: 1.1rem; }
 .loading { width: 22rem; }

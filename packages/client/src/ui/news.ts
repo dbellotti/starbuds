@@ -16,6 +16,7 @@ export const NEWS: readonly NewsDay[] = [
       'In co-op, upgrade cards stack above your right thumb. With a controller, press up, right or down to take one, left to reroll. It works the same at one computer and online.',
       'Choosing animals together is simpler: everybody has one seat, whether they are beside you or online.',
       'Three or four can play at one computer. Pick Play together here, then add players in the lobby. Players 3 and 4 need a controller each.',
+      'The game has a new name: Stardust Stampede. Same link, same farm, and your progress is where you left it.',
       'Playing Vesper with Rake, bosses show how many bleeds they have. With Exsanguinate, Skill glows red when it is time to dive.'
     ]
   },
