@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { Rng, TETHER_X, TETHER_Y, emptyInput, emptyProfile, tether } from '@starbuds/shared';
 import type { ClientMessage, Profile, RoomState, ServerMessage, Snapshot } from '@starbuds/shared';
 
+import { queueDraft } from '../src/drafts';
 import { InputQueue, Room, cleanName, cleanProfile, parseClientMessage } from '../src/index';
 import type { RoomLink } from '../src/index';
 
@@ -522,6 +523,31 @@ test('couch: four at one computer each steer, draft and leave for themselves', (
   // Somebody who is not theirs to speak for.
   a.say({ type: 'couch', id: 99, message: { type: 'input', input: { ...emptyInput(), seq: 99, mx: 1 } } });
   assert.equal(w.players.length, 4);
+});
+
+test('couch online: cards stop the night only while nobody is elsewhere', () => {
+  const room = makeRoom();
+  const a = new FakeClient(room, 'A');
+  a.sit('B');
+  a.say({ type: 'start' });
+  const w = room.world;
+  assert.ok(w);
+  room.tick(clock);
+  assert.equal(w.paused, false);
+  queueDraft(w, w.players[0], 'mutation');
+  room.tick(clock);
+  assert.ok(w.paused);
+  const { time } = w;
+  for (let i = 0; i < 60; i += 1) room.tick(clock + i * 16);
+  assert.equal(w.time, time);
+  a.say({ type: 'pause', paused: true });
+  const friend = new FakeClient(room, 'C');
+  room.tick(clock);
+  assert.equal(w.paused, false, 'a friend elsewhere does not wait for cards, or for a menu');
+  assert.ok(w.time > time);
+  room.disconnect(friend.id, friend, true, clock);
+  room.tick(clock);
+  assert.ok(w.paused);
 });
 
 test('tether: only the one who moves is held, and nobody already too far is pulled', () => {

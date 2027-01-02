@@ -271,7 +271,6 @@
 .seat-ask .field { text-align: left; }
 .seat-ask .field input { width: 100%; }
 .seat-ask p { color: var(--cream); font-size: 1rem; line-height: 1.5; }
-.draft-turn { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 1.5rem; color: var(--gem); margin-bottom: 0.3rem; }
 .who-tabs { display: flex; gap: 0.6rem; margin-bottom: 0.9rem; }
 .who-tabs[hidden] { display: none; }
 .who-tabs .btn:not(.is-on) { opacity: 0.5; }

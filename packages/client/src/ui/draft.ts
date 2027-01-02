@@ -4,7 +4,7 @@ import type { Draft, DraftCard, RoomPlayer } from '@starbuds/shared';
 import type { GuestDevice, InputAction } from '../contracts';
 import { key } from './controls';
 import type { Ctx } from './ctx';
-import { gem, h } from './dom';
+import { h } from './dom';
 import { focusable } from './nav';
 import { stacksOf } from './stats';
 import { DRAFT_LINES } from './words';
@@ -18,7 +18,7 @@ const RARITY_NAME: Record<DraftCard['rarity'], string> = { common: 'Common', rar
 export interface DraftView {
   /** Solo and couch: a full-screen layer. */
   solo: HTMLElement;
-  /** Co-op: a cross of cards the HUD places by the vitals. */
+  /** Co-op: a hand of cards the HUD places by the vitals. */
   coop: HTMLElement;
   /** The same for everyone else at this computer, in the order they sat down. */
   guestCoops: readonly HTMLElement[];
@@ -28,6 +28,8 @@ export interface DraftView {
   /** `ownerId` is whoever the cards are for: the local player, or somebody else at this computer. */
   set(draft: Draft | null, ownerId?: number): void;
   clear(): void;
+  /** Somebody came or went, so the game may have started or stopped waiting for cards. */
+  refresh(): void;
   pick(index: number): void;
   reroll(): void;
   /** A guest's buttons. */
@@ -79,8 +81,8 @@ function createHand(ctx: Ctx, place: number): Hand {
     }
     const face = focusable(h(
       'button', `card rarity-${card.rarity}`,
-      h('span', 'card-key', key(SLOTS[index], false, device())),
-      h('span', 'card-art', h('i', 'card-rays'), ctx.icon(card.id, compact ? 3.4 : 7.5)),
+      !compact && h('span', 'card-key', key(SLOTS[index])),
+      h('span', 'card-art', h('i', 'card-rays'), ctx.icon(card.id, compact ? 4.4 : 7.5)),
       h('span', 'card-rarity', RARITY_NAME[card.rarity]),
       h('strong', 'card-name', node?.name ?? mutation?.name ?? card.id),
       h('span', 'card-text', node?.description ?? mutation?.description ?? ''),
@@ -96,7 +98,7 @@ function createHand(ctx: Ctx, place: number): Hand {
 
   function pick(index: number): void {
     if (!draft || settled || !draft.cards[index]) return;
-    if (performance.now() - shownAt < (ctx.room?.solo ? SOLO_GUARD_MS : COOP_GUARD_MS)) return;
+    if (performance.now() - shownAt < (ctx.waits ? SOLO_GUARD_MS : COOP_GUARD_MS)) return;
     settled = true;
     const card = draft.cards[index];
     lastPick = { id: card.id, buildSize: owner()?.build.length ?? 0 };
@@ -140,8 +142,7 @@ function createHand(ctx: Ctx, place: number): Hand {
       if (!next) return;
       shownAt = performance.now();
       cards = next.cards.map((card, i) => cardFace(card, i, compact));
-      const cap = key('reroll', false, device());
-      again = ctx.button([cap, h('span', '', `Reroll ×${next.rerolls}`)], reroll, 'reroll', null);
+      again = ctx.button([!compact && key('reroll'), h('span', '', `Reroll ×${next.rerolls}`)], reroll, 'reroll', null);
       again.hidden = next.rerolls <= 0;
     },
     pick,
@@ -165,33 +166,36 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
   const lineOf = (draft: Draft): string => DRAFT_LINES[draft.kind][draft.id % DRAFT_LINES[draft.kind].length];
 
   /**
-   * Left, up and right, with the reroll below: the cards lie the way the d-pad points, here and in every co-op game.
+   * Three cards round a d-pad, each on the side to press for it, with the reroll below. The same in every co-op game.
    * CSS does the placing.
    */
-  const cross = ({ cards, again }: Hand): HTMLElement => h('div', 'cards cross', ...cards, h('i', 'dpad'), again);
+  function fan({ cards, again, device }: Hand): HTMLElement {
+    const arms = (['card1', 'card2', 'card3', 'reroll'] as const).map((to) => h('span', `arm to-${to}`, key(to, false, device)));
+    return h('div', `cards fan ${again?.hidden ? 'no-reroll' : ''}`, ...cards, h('div', 'dpad', ...arms), again);
+  }
 
   /** Side by side, each at their own pace. The night waits for all of them. */
   function column({ hand, el }: (typeof columns)[number]): void {
     const { owner, draft } = hand;
-    const who = h('strong', 'draft-turn', gem(), owner?.name ?? '');
+    const who = h('div', 'draft-who', owner && ctx.portrait(owner.classId, 5), h('strong', '', owner?.name ?? ''));
     el.dataset.gem = owner?.classId ?? '';
     el.classList.toggle('is-waiting', !draft);
     if (!draft) {
       const others = hands.flatMap((x) => (x.draft && x.owner ? [x.owner.name] : []));
       const names = others.length > 1 ? `${others.slice(0, -1).join(', ')} and ${others.at(-1)}` : others[0] ?? 'the others';
-      el.replaceChildren(h('header', '', who, h('p', '', `Ready. Waiting for ${names}.`)));
+      el.replaceChildren(who, h('p', '', `Ready. Waiting for ${names}.`));
       return;
     }
-    el.replaceChildren(h('header', '', who, h('p', '', `${titleOf(draft)}. ${lineOf(draft)}`)), cross(hand));
+    el.replaceChildren(who, fan(hand));
   }
 
   function row(hand: Hand, el: HTMLElement): void {
     el.hidden = !hand.draft;
-    el.replaceChildren(...(hand.draft ? [cross(hand)] : []));
+    el.replaceChildren(...(hand.draft ? [fan(hand)] : []));
   }
 
   function lay(dealt: Hand): void {
-    if (ctx.room?.solo !== true) {
+    if (!ctx.waits) {
       solo.hidden = true;
       row(dealt, rows[hands.indexOf(dealt)]);
       return;
@@ -216,6 +220,8 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     if (draft) solo.append(h('header', '', h('h2', '', titleOf(draft)), h('p', '', lineOf(draft))), h('div', 'cards', ...cards), again ?? '');
   }
 
+  let waited = false;
+
   return {
     solo,
     coop,
@@ -228,7 +234,7 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     },
     set(next, id = 0) {
       const hand = handOf(id);
-      hand.deal(next, ctx.room?.solo !== true || ctx.guestPlayers.length > 0);
+      hand.deal(next, !ctx.waits || ctx.guestPlayers.length > 0);
       lay(hand);
       if (next) ctx.sound(next.cards.some((c) => c.rarity === 'epic' || c.rarity === 'capstone') ? 'card-epic' : 'card');
       if (hand === mine) onChange();
@@ -238,6 +244,11 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
         hand.deal(null, true);
         lay(hand);
       }
+    },
+    refresh() {
+      if (ctx.waits === waited) return;
+      waited = ctx.waits;
+      for (const hand of hands) lay(hand);
     },
     pick: (index) => mine.pick(index),
     reroll: () => mine.reroll(),

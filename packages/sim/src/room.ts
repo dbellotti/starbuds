@@ -356,6 +356,7 @@ export class Room {
         if (body) Object.assign(body, { x: world.stage.rift.x, y: world.stage.rift.y });
       }
     }
+    world.gathered = this.seats.length > 1 && this.seats.filter((s) => !s.owner).length === 1;
     world.step();
 
     const events = world.takeEvents();

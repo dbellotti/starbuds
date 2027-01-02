@@ -115,6 +115,7 @@ class Ui implements GameUi {
     if (changed) this.closeAll();
     if (next === 'lobby') this.lobby.refresh();
     this.hud.refresh();
+    this.draft.refresh();
     if (changed) {
       if (next === 'playing') this.hud.reset();
       if (next === 'summary' && room.summary) this.summary.show(room.summary);
@@ -272,7 +273,7 @@ class Ui implements GameUi {
   }
 
   private get soloDraft(): boolean {
-    return this.ctx.room?.solo === true && this.draft?.open === true;
+    return this.ctx.waits && this.draft?.open === true;
   }
 
   private get top(): OverlayName | undefined {

@@ -63,6 +63,13 @@ export class Ctx {
     return this.room?.solo === true && this.room.players.length < 2;
   }
 
+  /** Everybody in the run is at this computer, so it stands still while anybody has cards. */
+  get waits(): boolean {
+    const { room, localId } = this;
+    if (!room || room.solo) return room?.solo === true;
+    return this.guestPlayers.length > 0 && room.players.every((p) => p.id === localId || p.couch === localId);
+  }
+
   sound(sound: UiSound): void {
     this.actions.sound(sound);
   }
