@@ -12,13 +12,13 @@ import { DRAFT_LINES } from './words';
 /** Ignore picks this soon after cards appear: the player was probably still fighting. */
 const SOLO_GUARD_MS = 420;
 const COOP_GUARD_MS = 250;
-const SLOTS = ['card1', 'card2', 'card3'] as const;
+const SLOTS = { stack: ['card1', 'card2', 'card3'], row: ['row1', 'row2', 'row3'] } as const;
 const RARITY_NAME: Record<DraftCard['rarity'], string> = { common: 'Common', rare: 'Rare', epic: 'Epic', skill: 'Skill', capstone: 'Capstone' };
 
 export interface DraftView {
   /** Solo and couch: a full-screen layer. */
   solo: HTMLElement;
-  /** Co-op: a hand of cards the HUD places by the vitals. */
+  /** Co-op: a stack of cards the HUD places, above the right thumb or by the vitals. */
   coop: HTMLElement;
   /** The same for everyone else at this computer, in the order they sat down. */
   guestCoops: readonly HTMLElement[];
@@ -42,9 +42,7 @@ interface Hand {
   readonly cards: HTMLElement[];
   readonly again: HTMLElement | null;
   readonly owner: RoomPlayer | undefined;
-  /** Fixed for a guest; the host's prompts follow what they use. */
-  readonly device: GuestDevice | undefined;
-  deal(draft: Draft | null, compact: boolean): void;
+  deal(draft: Draft | null): void;
   pick(index: number): void;
   reroll(): void;
 }
@@ -63,10 +61,11 @@ function createHand(ctx: Ctx, place: number): Hand {
 
   const device = (): GuestDevice | undefined => (!guest ? undefined : ctx.guests[place - 1]?.device ?? 'pad');
 
-  function cardFace(card: DraftCard, index: number, compact: boolean): HTMLElement {
+  function cardFace(card: DraftCard, index: number): HTMLElement {
     const node = SKILL_NODES[card.id];
     const mutation = MUTATIONS[card.id];
     const have = stacksOf(owner()?.build ?? []);
+    const layout = ctx.cardLayout;
     let foot: HTMLElement;
     if (node) {
       const branch = CLASSES[node.classId].branches.find((b) => b.id === node.branchId);
@@ -81,8 +80,8 @@ function createHand(ctx: Ctx, place: number): Hand {
     }
     const face = focusable(h(
       'button', `card rarity-${card.rarity}`,
-      !compact && h('span', 'card-key', key(SLOTS[index])),
-      h('span', 'card-art', h('i', 'card-rays'), ctx.icon(card.id, compact ? 4.4 : 7.5)),
+      h('span', 'card-key', key(SLOTS[layout][index], false, device())),
+      h('span', 'card-art', h('i', 'card-rays'), ctx.icon(card.id, layout === 'stack' ? 3.9 : 7.5)),
       h('span', 'card-rarity', RARITY_NAME[card.rarity]),
       h('strong', 'card-name', node?.name ?? mutation?.name ?? card.id),
       h('span', 'card-text', node?.description ?? mutation?.description ?? ''),
@@ -131,18 +130,15 @@ function createHand(ctx: Ctx, place: number): Hand {
     get owner() {
       return owner();
     },
-    get device() {
-      return device();
-    },
-    deal(next, compact) {
+    deal(next) {
       draft = next;
       settled = false;
       cards = [];
       again = null;
       if (!next) return;
       shownAt = performance.now();
-      cards = next.cards.map((card, i) => cardFace(card, i, compact));
-      again = ctx.button([!compact && key('reroll'), h('span', '', `Reroll ×${next.rerolls}`)], reroll, 'reroll', null);
+      cards = next.cards.map((card, i) => cardFace(card, i));
+      again = ctx.button([key(ctx.cardLayout === 'row' ? 'row-reroll' : 'reroll', false, device()), h('span', '', `Reroll ×${next.rerolls}`)], reroll, 'reroll', null);
       again.hidden = next.rerolls <= 0;
     },
     pick,
@@ -165,14 +161,8 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
   const titleOf = (draft: Draft): string => (draft.kind === 'skill' ? 'Learn something' : 'Mutate');
   const lineOf = (draft: Draft): string => DRAFT_LINES[draft.kind][draft.id % DRAFT_LINES[draft.kind].length];
 
-  /**
-   * Three cards round a d-pad, each on the side to press for it, with the reroll below. The same in every co-op game.
-   * CSS does the placing.
-   */
-  function fan({ cards, again, device }: Hand): HTMLElement {
-    const arms = (['card1', 'card2', 'card3', 'reroll'] as const).map((to) => h('span', `arm to-${to}`, key(to, false, device)));
-    return h('div', `cards fan ${again?.hidden ? 'no-reroll' : ''}`, ...cards, h('div', 'dpad', ...arms), again);
-  }
+  /** Three cards on top of each other: up, right and down take them, left rerolls. The same in every co-op game. */
+  const stack = ({ cards, again }: Hand): HTMLElement => h('div', 'cards stack', again, ...cards);
 
   /** Side by side, each at their own pace. The night waits for all of them. */
   function column({ hand, el }: (typeof columns)[number]): void {
@@ -186,18 +176,18 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
       el.replaceChildren(who, h('p', '', `Ready. Waiting for ${names}.`));
       return;
     }
-    el.replaceChildren(who, fan(hand));
+    el.replaceChildren(who, stack(hand));
   }
 
-  function row(hand: Hand, el: HTMLElement): void {
+  function corner(hand: Hand, el: HTMLElement): void {
     el.hidden = !hand.draft;
-    el.replaceChildren(...(hand.draft ? [fan(hand)] : []));
+    el.replaceChildren(...(hand.draft ? [stack(hand)] : []));
   }
 
   function lay(dealt: Hand): void {
     if (!ctx.waits) {
       solo.hidden = true;
-      row(dealt, rows[hands.indexOf(dealt)]);
+      corner(dealt, rows[hands.indexOf(dealt)]);
       return;
     }
     const people = 1 + ctx.guestPlayers.length;
@@ -220,7 +210,7 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     if (draft) solo.append(h('header', '', h('h2', '', titleOf(draft)), h('p', '', lineOf(draft))), h('div', 'cards', ...cards), again ?? '');
   }
 
-  let waited = false;
+  let laid = '';
 
   return {
     solo,
@@ -234,21 +224,26 @@ export function createDraft(ctx: Ctx, onChange: () => void): DraftView {
     },
     set(next, id = 0) {
       const hand = handOf(id);
-      hand.deal(next, !ctx.waits || ctx.guestPlayers.length > 0);
+      hand.deal(next);
       lay(hand);
       if (next) ctx.sound(next.cards.some((c) => c.rarity === 'epic' || c.rarity === 'capstone') ? 'card-epic' : 'card');
       if (hand === mine) onChange();
     },
     clear() {
       for (const hand of hands) {
-        hand.deal(null, true);
+        hand.deal(null);
         lay(hand);
       }
     },
     refresh() {
-      if (ctx.waits === waited) return;
-      waited = ctx.waits;
-      for (const hand of hands) lay(hand);
+      const now = `${ctx.waits}${ctx.cardLayout}`;
+      if (now === laid) return;
+      laid = now;
+      // Dealt again: a stack and a row are pressed differently.
+      for (const hand of hands) {
+        hand.deal(hand.draft);
+        lay(hand);
+      }
     },
     pick: (index) => mine.pick(index),
     reroll: () => mine.reroll(),

@@ -1,6 +1,6 @@
 import type { Draft, GameEvent, Profile, RoomState } from '@starbuds/shared';
 
-import type { ConnectionStatus, GameRenderer, GameUi, InputAction, LocalGuest, RenderFrame, Settings, UiActions } from '../contracts';
+import type { CardLayout, ConnectionStatus, GameRenderer, GameUi, InputAction, LocalGuest, RenderFrame, Settings, UiActions } from '../contracts';
 import { isPhone } from '../phone';
 import { Ctx } from './ctx';
 import type { OverlayName } from './ctx';
@@ -180,8 +180,8 @@ class Ui implements GameUi {
     return this.view !== 'playing' || this.stack.length > 0 || this.soloDraft;
   }
 
-  get drafting(): boolean {
-    return this.soloDraft && this.stack.length === 0;
+  get drafting(): CardLayout | null {
+    return this.soloDraft && this.stack.length === 0 ? this.ctx.cardLayout : null;
   }
 
   holdsPad(): void {

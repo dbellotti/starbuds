@@ -34,7 +34,8 @@ the impact site, and shut the thing off before dawn. A full run lasts about 15 m
 - **Room for four**: a friend's effects are drawn fainter for every friend there is; shelter, revives and danger never are. On
   phones a friend is a face in a ring of health that grows when they need help, and only your own damage numbers show.
 - The game pauses during a draft while everybody is at one computer, in an online room too. Otherwise cards sit by your health.
-- In co-op three cards stand round a d-pad, and one press takes one: left, up, right, down to reroll (keys 1-3).
+- In co-op three cards stack above the right thumb, and one press takes one: up, right, down, left to reroll (keys 1-3, F).
+  Alone, three big cards stand side by side: left, up, right, down to reroll.
 - The co-op lobby is four seats, one per player, the same for somebody beside you and somebody online.
 - **Between runs**: stardust buys permanent ranks at the Silo. Winning unlocks harder Nights (1-5).
 

@@ -168,39 +168,25 @@
 .card.is-picked { transform: scale(1.05); filter: brightness(1.35); }
 .card.is-passed { opacity: 0.25; transform: translateY(0.6rem); }
 
-/* Three cards round a d-pad: left, up, right, and the reroll below. The same in every co-op game. */
-.fan { --hub: 7rem; position: relative; display: grid; grid-template: var(--hub) 1fr var(--hub) / repeat(3, minmax(0, 1fr)); gap: 0 0.7rem; width: 36rem; height: 20rem; }
-.cards.fan .card { --c: 1.1rem; --edge: 0.16rem; width: 100%; min-height: 0; padding: 0.4rem 0.6rem 0.65rem; grid-row: 2 / 4; }
-.fan .card:nth-child(1) { grid-column: 1; }
-.fan .card:nth-child(2) { grid-area: 1 / 2 / 3 / 3; }
-.fan .card:nth-child(3) { grid-column: 3; }
-.fan .card:is(.rarity-epic, .rarity-capstone) { --edge: 0.26rem; }
-.fan .card-art { margin: 0 0 0.1rem; }
-.fan .card-art::before { content: ''; position: absolute; width: 6.4rem; height: 5.4rem; background: radial-gradient(closest-side, color-mix(in srgb, var(--gem) 42%, transparent), transparent); }
-.fan .card-art .art { zoom: 0.84; }
-.fan .card-rays { zoom: 0.56; }
-.fan .card-rarity { display: none; }
-.fan .card-name { font-size: 1.2rem; line-height: 1.05; margin: 0 0 0.2rem; }
-.fan .card-text { font-size: 0.97rem; line-height: 1.18; text-wrap: balance; }
-.fan .card-foot { padding-top: 0.2rem; gap: 0; font-size: 0.8rem; }
-.fan .card-foot > span:first-child { display: none; }
-.fan .card:hover, [data-keys='on'] .fan .card:focus { transform: none; filter: drop-shadow(0 0 0.7rem var(--gem)) brightness(1.1); }
-.fan .card.is-picked { transform: scale(1.06); z-index: 1; }
-/* Its arms are the prompts, and each ends at the card it takes. */
-.dpad { --arm: 1.85rem; grid-area: 3 / 2; place-self: start center; margin-top: 0.35rem; position: relative; width: calc(var(--arm) * 3); height: calc(var(--arm) * 3); filter: drop-shadow(0 0.18rem 0 #0b0814) drop-shadow(0 0 0.5rem rgb(0 0 0 / 0.5)); }
-.dpad::before { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, #fff6da 0 30%, #ecdcb4 30% 62%, #bfa77a 62%);
-  clip-path: polygon(33% 5%, 38% 0, 62% 0, 67% 5%, 67% 33%, 95% 33%, 100% 38%, 100% 62%, 95% 67%, 67% 67%, 67% 95%, 62% 100%, 38% 100%, 33% 95%, 33% 67%, 5% 67%, 0 62%, 0 38%, 5% 33%, 33% 33%); }
-.dpad::after { content: ''; position: absolute; inset: 39%; background: #a98f67; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.arm { position: absolute; display: grid; place-items: center; width: var(--arm); height: var(--arm); }
-.arm .key { padding: 0; background: none; clip-path: none; font-size: 1.15rem; }
-.arm.to-card1 { left: 0; top: var(--arm); }
-.arm.to-card2 { left: var(--arm); top: 0; }
-.arm.to-card3 { right: 0; top: var(--arm); }
-.arm.to-reroll { left: var(--arm); bottom: 0; }
-.no-reroll .to-reroll { visibility: hidden; }
-.ui .fan .reroll { grid-area: 3 / 2; place-self: end center; min-height: 0; z-index: 1; }
-.fan .reroll .btn-face { padding: 0; font-size: 0.85rem; background: none; color: var(--cream); text-shadow: 0 0 0.25rem var(--ink), 0 0.1rem 0 var(--ink); }
-.fan .reroll::before, .fan .reroll::after { display: none; }
+/* Three cards on top of each other, the reroll above. The same in every co-op game. */
+.stack { flex-direction: column; align-items: flex-end; gap: 0.5rem; }
+.stack .card { --c: 0.8rem; --edge: 0.13rem; display: grid; grid-template: auto 1fr / 3.9rem 1fr auto; gap: 0.15rem 0.8rem; align-items: center; justify-items: start; text-align: left; width: 23rem; min-height: 5.3rem; padding: 0.6rem 0.9rem 0.6rem 1.1rem; }
+.stack .card:is(.rarity-epic, .rarity-capstone) { --edge: 0.22rem; }
+.stack .card-art { grid-row: 1 / 3; margin: 0; width: auto; }
+.stack .card-rays, .stack .card-rarity, .stack .card-foot > span:first-child { display: none; }
+.stack .card-name { font-size: 1.15rem; line-height: 1; margin: 0; align-self: end; color: var(--gem); }
+.stack .card-text { grid-column: 2 / 4; align-self: start; font-size: 0.97rem; line-height: 1.2; text-wrap: balance; }
+.stack .card-foot { grid-area: 1 / 3; display: flex; margin: 0; padding: 0; font-size: 0.8rem; align-self: end; }
+.stack .card-key { left: -0.7rem; top: 50%; transform: translateY(-50%); font-size: 1.2rem; }
+.stack .card:hover, [data-keys='on'] .stack .card:focus { transform: none; filter: drop-shadow(0 0 0.7rem var(--gem)) brightness(1.1); }
+.stack .card.is-picked { transform: scale(1.04); z-index: 1; }
+.ui .stack .reroll { min-height: 0; }
+.stack .reroll .btn-face { padding: 0.4rem 0.7rem; font-size: 0.85rem; }
+
+/* Your own screen: above the right thumb. */
+.hud > .draft-coop { position: absolute; z-index: 1; right: 1.2rem; bottom: 1.5rem; }
+.couch-side .stack { align-items: flex-start; padding-left: 0.7rem; }
+.couch-side.is-right .stack { align-items: flex-end; }
 
 /* Several at one computer and nobody waiting elsewhere: the whole screen is cards, a part of it each, where their health is. */
 .draft-solo.is-couch { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 0.5rem; padding: 0.5rem; align-items: stretch; justify-content: stretch; background: #120d1f; }
@@ -213,9 +199,7 @@
 .hand:is([data-place='3'], [data-place='4']) { grid-row: 1; }
 .hand:is([data-place='2'], [data-place='4']) { grid-column: 2; }
 .draft-solo[data-count='2'] .hand { grid-row: 1; }
-.draft-solo[data-count='2'] .fan { zoom: 1.06; height: 23rem; }
-.draft-solo[data-count='2'] .fan .card { padding-block: 1rem; }
-.draft-solo[data-count='2'] .fan .card-art .art { zoom: 1; }
+.draft-solo[data-count='2'] .stack { zoom: 1.3; }
 .draft-who { display: flex; align-items: center; gap: 0.5rem; }
 .draft-who strong { font-size: 1.5rem; color: var(--gem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hand:not(.is-waiting) .draft-who { position: absolute; left: 1rem; top: 0.9rem; z-index: 1; max-width: 33%; }
@@ -223,21 +207,13 @@
 .hand.is-waiting .draft-who { flex-direction: column; gap: 0.2rem; }
 .hand.is-waiting p { color: var(--dim); font-size: 1.1rem; margin-top: 0.3rem; }
 
-.draft-coop .fan { zoom: 0.9; }
-
 /* A small window: the health bars and a hand of cards each still have to fit. */
 @media (max-width: 980px), (max-height: 560px), (orientation: portrait) {
   .couch-side { zoom: 0.72; }
   .is-couch .hud-bottom .tip { max-width: 17rem; }
   .hud:is([data-here='3'], [data-here='4']) .couch-side { zoom: 0.6; }
-  .couch-side .draft-coop .fan { zoom: 1.05; }
-  .hud:is([data-here='3'], [data-here='4']) .draft-coop .fan { zoom: 1.26; }
-  .cards.fan .card-art { margin: 0; }
-  .cards.fan .card-name { font-size: 1.2rem; margin: 0 0 0.2rem; }
-  .cards.fan .card-foot { padding-top: 0.2rem; }
-  .draft-solo[data-count='2'] .fan { zoom: 0.96; }
 }
 @media (orientation: portrait) {
-  .draft-solo.is-couch .fan { zoom: 0.76; }
+  .draft-solo.is-couch .stack { zoom: 0.9; }
   .hand:not(.is-waiting) .draft-who { max-width: calc(100% - 2rem); }
 }

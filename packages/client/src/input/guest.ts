@@ -1,7 +1,7 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { GuestDevice, GuestInput, InputAction } from '../contracts';
+import type { CardLayout, GuestDevice, GuestInput, InputAction } from '../contracts';
 import { GamepadInput } from './gamepad';
 import { PadAim } from './padAim';
 
@@ -33,7 +33,7 @@ export class Guest implements GuestInput {
   private readonly off = new AbortController();
 
   /** `padIndex` null means the arrow keys. */
-  constructor(readonly padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void, drafting: () => boolean) {
+  constructor(readonly padIndex: number | null, private readonly playing: () => boolean, private readonly action: (action: InputAction) => void, drafting: () => CardLayout | null) {
     this.device = padIndex === null ? 'keys' : 'pad';
     this.pad = padIndex === null ? null : new GamepadInput(playing, action, () => {}, drafting, padIndex);
     if (this.pad) return;

@@ -1,7 +1,7 @@
 import { emptyInput } from '@starbuds/shared';
 import type { PlayerInput } from '@starbuds/shared';
 
-import type { GuestInput, InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
+import type { CardLayout, GuestInput, InputAction, InputDevice, InputSource, ToScreen, ToWorld } from '../contracts';
 import { GamepadInput } from './gamepad';
 import { Guest, isGuestKey } from './guest';
 import { KeyboardMouse } from './keyboardMouse';
@@ -10,7 +10,7 @@ import { TouchInput } from './touch';
 
 class Input implements InputSource {
   private on = false;
-  drafting = false;
+  drafting: CardLayout | null = null;
   device: InputDevice = 'kbm';
   private guests: Guest[] = [];
   /** Stops waiting for another player. */

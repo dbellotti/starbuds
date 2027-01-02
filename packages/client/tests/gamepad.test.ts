@@ -14,7 +14,7 @@ test('the d-pad takes the card lying that way whether or not the game waits, and
   stub('requestAnimationFrame', () => 1);
   try {
     let playing = false;
-    let drafting = false;
+    let drafting: 'row' | 'stack' | null = null;
     const seen: string[] = [];
     const input = new GamepadInput(() => playing, (action) => seen.push(action), () => undefined, () => drafting);
     const press = (): string[] => {
@@ -28,11 +28,14 @@ test('the d-pad takes the card lying that way whether or not the game waits, and
       return [...seen];
     };
     assert.deepEqual(press(), ['nav-left', 'nav-up', 'nav-right', 'nav-down']);
-    drafting = true;
+    drafting = 'row';
     assert.deepEqual(press(), ['card1', 'card2', 'card3', 'reroll']);
+    const stacked = ['reroll', 'card1', 'card2', 'card3'];
+    drafting = 'stack';
+    assert.deepEqual(press(), stacked);
     playing = true;
-    drafting = false;
-    assert.deepEqual(press(), ['card1', 'card2', 'card3', 'reroll']);
+    drafting = null;
+    assert.deepEqual(press(), stacked);
   } finally {
     stub('window', real.window);
     stub('document', real.document);

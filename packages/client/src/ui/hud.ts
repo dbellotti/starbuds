@@ -141,12 +141,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: reado
 
   const arrows = new Arrows();
   const tips = new Tips();
-  const bottom = h('div', 'hud-bottom', tips.el, draftRow, vitals);
+  const bottom = h('div', 'hud-bottom', tips.el, vitals);
   /* In seat order: the bottom corners first, so two never have to look up. */
   const corners = ['', 'is-right', 'is-top', 'is-top is-right'].map((where) => h('div', `couch-side ${where}`));
   const el = h(
     'section', 'hud', ouch, danger, arrows.el, top, partyBox, perfText, strip,
-    bottom, ...corners, h('div', 'xp', xpFill), stageCard, fallen, pad, corner
+    bottom, ...corners, h('div', 'xp', xpFill), stageCard, fallen, pad, corner, draftRow
   );
 
   /* ---------- State ---------- */
@@ -177,8 +177,8 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: reado
     el.dataset.here = String(here.length + 1);
     if (here.length > 0) corners[0].replaceChildren(draftRow, strip, vitals);
     else {
-      bottom.append(draftRow, vitals);
-      el.append(strip);
+      bottom.append(vitals);
+      el.append(strip, draftRow);
     }
     guests = here.map(({ id, device }) => {
       const hint = h('div', 'tip', ...withKeys(GUEST_HINT[device ?? 'none'], device ?? 'pad'));
@@ -458,13 +458,12 @@ export function createHud(ctx: Ctx, draftRow: HTMLElement, guestDraftRows: reado
 
     setTouch(on) {
       arrows.pad = on;
-      // Thumbs live at the bottom, so cards there would be picked by accident. They go up top.
       if (on) {
         pad.append(secondary, ult);
         el.append(draftRow);
       } else {
         if (guests.length > 0) corners[0].prepend(draftRow);
-        else bottom.append(draftRow, vitals);
+        else bottom.append(vitals);
         vitals.prepend(secondary);
         vitals.append(ult);
       }

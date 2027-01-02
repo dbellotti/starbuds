@@ -3,7 +3,7 @@ import { h } from './dom';
 
 export type Control =
   | 'move' | 'aim' | 'primary' | 'secondary' | 'dash' | 'ultimate' | 'build' | 'pause' | 'ping'
-  | 'card1' | 'card2' | 'card3' | 'reroll' | 'steer' | 'take';
+  | 'card1' | 'card2' | 'card3' | 'reroll' | 'row1' | 'row2' | 'row3' | 'row-reroll' | 'steer' | 'take';
 
 /** [keyboard + mouse, gamepad, touch]. Must match packages/client/src/input. */
 export const CONTROLS: Record<Control, readonly [string, string, string]> = {
@@ -16,10 +16,16 @@ export const CONTROLS: Record<Control, readonly [string, string, string]> = {
   build: ['Tab', 'Back', 'Menu'],
   pause: ['Esc', 'Start', 'Menu'],
   ping: ['Q', 'RB', 'Ping'],
-  card1: ['1', '\u25c4', 'Tap'],
-  card2: ['2', '\u25b2', 'Tap'],
-  card3: ['3', '\u25ba', 'Tap'],
-  reroll: ['F', '\u25bc', 'Tap'],
+  /** In a stack, from the top down. */
+  card1: ['1', '\u25b2', 'Tap'],
+  card2: ['2', '\u25ba', 'Tap'],
+  card3: ['3', '\u25bc', 'Tap'],
+  reroll: ['F', '\u25c4', 'Tap'],
+  /** Side by side, while you play alone. */
+  row1: ['1', '\u25c4', 'Tap'],
+  row2: ['2', '\u25b2', 'Tap'],
+  row3: ['3', '\u25ba', 'Tap'],
+  'row-reroll': ['F', '\u25bc', 'Tap'],
   /** Changes animal in the lobby while two share a computer. */
   steer: ['A D', 'Left stick', 'Tap'],
   take: ['Enter', 'A', 'Tap']

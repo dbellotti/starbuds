@@ -2,7 +2,7 @@ import { emptyProfile } from '@starbuds/shared';
 import type { ClassId, Profile, RoomPlayer, RoomState } from '@starbuds/shared';
 
 import { DEFAULT_SETTINGS } from '../contracts';
-import type { GameRenderer, LocalGuest, Settings, UiActions, UiSound } from '../contracts';
+import type { CardLayout, GameRenderer, LocalGuest, Settings, UiActions, UiSound } from '../contracts';
 import { gem, h } from './dom';
 import type { Child } from './dom';
 import { focusable } from './nav';
@@ -38,6 +38,10 @@ export class Ctx {
 
   get isHost(): boolean {
     return this.room?.solo === true || this.me?.isHost === true;
+  }
+
+  get cardLayout(): CardLayout {
+    return this.waits && this.guestPlayers.length === 0 ? 'row' : 'stack';
   }
 
   guest(id: number): LocalGuest | undefined {

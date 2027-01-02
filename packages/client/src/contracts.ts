@@ -94,13 +94,16 @@ export type ToScreen = (x: number, y: number) => { x: number; y: number };
 export type InputDevice = 'kbm' | 'gamepad' | 'touch';
 
 /** Touch buttons belong to the HUD: any element with `data-touch="dash|secondary|ultimate|ping"` works as one. */
+/** Alone, three big cards side by side. In every co-op game, a stack of three. */
+export type CardLayout = 'row' | 'stack';
+
 export interface InputSource {
   /** `origin` is the local player, whom gamepad and touch aim around. */
   sample(toWorld: ToWorld, origin: { x: number; y: number }, toScreen: ToScreen): PlayerInput;
   /** False while a menu is open: returns neutral input. */
   enabled: boolean;
-  /** True while cards are up and the game waits for them. */
-  drafting: boolean;
+  /** How the cards lie while they are up and the game waits for them. */
+  drafting: CardLayout | null;
   readonly device: InputDevice;
   /** True while the player is pointing at things themselves: a mouse that moves or clicks, a tilted right stick, a dragged thumb. */
   readonly aiming: boolean;
@@ -227,6 +230,6 @@ export interface GameUi {
   holdsPad(): void;
   /** True when gameplay input should be blocked. */
   readonly capturesInput: boolean;
-  /** True while cards are up, the game waits for them and no menu is in front. */
-  readonly drafting: boolean;
+  /** How the cards lie while they are up, the game waits for them and no menu is in front. */
+  readonly drafting: CardLayout | null;
 }
