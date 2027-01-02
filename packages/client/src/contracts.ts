@@ -7,7 +7,7 @@
  *   audio/  -> AudioEngine    music + SFX
  *   ui/     -> GameUi         DOM: title, lobby, HUD, drafts, menus, summary
  */
-import { MAX_BLEEDS } from '@starbuds/shared';
+import { MAX_BLEEDS, STAGES } from '@starbuds/shared';
 import type {
   EnemySnap, PlayerSnap,
   ClassId, ClientMessage, CouchMessage, Draft, GameEvent, LevelData, PlayerInput, Profile, RoomState, ServerMessage, Snapshot
@@ -49,9 +49,13 @@ export function watched(players: PlayerSnap[], localId: number, guestId = 0): Pl
 /** How far from Vesper an enemy can be and still be dived on. */
 const DIVE_REACH = 240;
 
-/** Exsanguinate pays best on a full set of bleeds: true when this hero could dive on this enemy now and cash them in. */
+/** Only a boss lives long enough for its bleeds to be worth counting, and only to a hero who causes them. */
+export const countsBleeds = (build: readonly string[], e: EnemySnap): boolean =>
+  e.bleeds > 0 && e.action !== 'hidden' && build.includes('bat.rend.1') && STAGES.some((s) => s.boss === e.kind);
+
+/** Exsanguinate pays best on a full set of bleeds: true when this hero could dive on this boss now and cash them in. */
 export function canCashIn(p: PlayerSnap, build: readonly string[], e: EnemySnap): boolean {
-  return e.bleeds >= MAX_BLEEDS && e.action !== 'hidden' && p.status === 'alive' && p.secondaryCd <= 0 &&
+  return countsBleeds(build, e) && e.bleeds >= MAX_BLEEDS && p.status === 'alive' && p.secondaryCd <= 0 &&
     (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= DIVE_REACH ** 2 && build.includes('bat.rend.4');
 }
 

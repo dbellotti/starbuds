@@ -304,7 +304,7 @@ export class Bars {
   }
 }
 
-/** Five drops over a bleeding enemy, one lit for each bleed. With Arterial a full set burns bright; when a dive would cash it in, it beats. */
+/** Five drops over a bleeding boss, one lit for each bleed. With Arterial a full set burns bright; when a dive would cash it in, it beats. */
 export class Wounds {
   private readonly batch: Batch;
   constructor(capacity: number) {

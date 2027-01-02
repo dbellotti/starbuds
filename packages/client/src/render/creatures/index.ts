@@ -14,7 +14,7 @@ import { FOE_BUILDERS, HERO_BUILDERS } from './models';
 import { type Animator, clamp01, Motion, smooth, wrapAngle } from './motion';
 import { Bars, Debris, Gems, Shadows, Wounds } from './overlays';
 import { renderPortraits } from './portrait';
-import { canCashIn, type RenderFrame } from '../../contracts';
+import { canCashIn, countsBleeds, type RenderFrame } from '../../contracts';
 
 export type CreatureQuality = 'low' | 'medium' | 'high';
 
@@ -106,11 +106,11 @@ export class Creatures {
   private readonly shadows = new Shadows(MAX_ENEMIES * 2 + 32);
   private readonly gems = new Gems(MAX_ENEMIES * 2 + 32, this.lighting);
   private readonly bars = new Bars(MAX_ENEMIES);
-  private readonly wounds = new Wounds(MAX_ENEMIES);
+  private readonly wounds = new Wounds(8);
   /** Somebody has Arterial, so five bleeds mean more damage from everyone. */
   private arterial = false;
-  /** Heroes at this screen whose Phase Dive cashes bleeds in. */
-  private readonly divers: Array<{ p: PlayerSnap; build: readonly string[] }> = [];
+  /** Heroes at this screen, whose skills decide whether bleeds are counted. */
+  private readonly owners: Array<{ p: PlayerSnap; build: readonly string[] }> = [];
   private debris: Debris;
   private readonly players = new Map<number, Motion>();
   private readonly enemies = new Map<number, Motion>();
@@ -192,12 +192,12 @@ export class Creatures {
     this.bars.begin();
     this.wounds.begin();
     this.arterial = false;
-    this.divers.length = 0;
+    this.owners.length = 0;
     for (const p of frame.snapshot.players) {
       const build = builds?.get(p.id);
       if (!build) continue;
       this.arterial ||= build.includes('bat.rend.3');
-      if (p.id === frame.localId || p.id === frame.guestId) this.divers.push({ p, build });
+      if (p.id === frame.localId || p.id === frame.guestId) this.owners.push({ p, build });
     }
     for (const cast of this.casts) cast.batch.begin();
     this.stats.drawn = 0;
@@ -565,12 +565,12 @@ export class Creatures {
       const top = (cast.batch.rig.height + 9) * e.scale + m.lift;
       this.bars.add(this.anchorX(e.x, top), top, this.anchorZ(e.y, top), 13 * e.scale, e.hp, e.shield, m.ghostHp);
     }
-    if (e.bleeds > 0 && !hidden) {
+    if (this.owners.some(({ build }) => countsBleeds(build, e))) {
       // A boss is taller than the view has room for, so its marks ride on its chest.
-      const y = (cast.batch.rig.height * (boss ? 0.6 : 1) + (e.elite && !boss ? 14 : 8)) * e.scale + m.lift;
-      const ripe = this.divers.some(({ p, build }) => canCashIn(p, build, e));
+      const y = (cast.batch.rig.height * 0.6 + 8) * e.scale + m.lift;
+      const ripe = this.owners.some(({ p, build }) => canCashIn(p, build, e));
       const beat = ripe ? 0.5 + 0.5 * Math.sin(this.time.value * 9) : 0;
-      this.wounds.add(this.anchorX(e.x, y), y, this.anchorZ(e.y, y), boss ? 18 : 13, e.bleeds, this.arterial && e.bleeds >= MAX_BLEEDS, beat);
+      this.wounds.add(this.anchorX(e.x, y), y, this.anchorZ(e.y, y), 18, e.bleeds, this.arterial && e.bleeds >= MAX_BLEEDS, beat);
     }
   }
 

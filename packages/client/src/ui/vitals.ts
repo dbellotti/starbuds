@@ -15,7 +15,7 @@ export interface Vitals {
   dash: HTMLElement;
   ult: HTMLElement;
   setHero(classId: ClassId): void;
-  /** `ripe`: an enemy in reach is worth a Phase Dive right now. `name` is shown when two people share the screen, and with it how they are doing once they stop standing. */
+  /** `ripe`: a boss in reach is worth a Phase Dive right now. `name` is shown when two people share the screen, and with it how they are doing once they stop standing. */
   update(p: PlayerSnap, name: string, ripe: boolean): void;
 }
 
