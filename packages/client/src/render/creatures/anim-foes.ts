@@ -2,7 +2,7 @@ import type { EnemyKind } from '@starbuds/shared';
 
 import type { Rig } from './kit';
 import { HEART_PLATES } from './models/bosses';
-import { type Animator, type AnimatorFactory, clamp01, type Motion, pulse, smooth, snap } from './motion';
+import { type Animator, type AnimatorFactory, clamp01, flutter, type Motion, pulse, smooth, snap } from './motion';
 import type { Pose } from './pose';
 
 function squash(p: Pose, bone: number, k: number): void {
@@ -238,7 +238,7 @@ const moth: AnimatorFactory = (rig) => {
     envelopes(m);
     const slump = Math.max(env.dizzy, env.tired * 0.5);
     m.altitude += (1 - slump * 0.8 - m.altitude) * (1 - Math.exp(-9 * m.dt));
-    const beat = m.clock * (12 + env.wind * 22);
+    const beat = flutter(m, 12 + env.wind * 22);
     const flap = Math.sin(beat) * (1 - slump * 0.75);
     m.lift = 11 * m.altitude + Math.sin(m.clock * 2.1) * 3 - flap * 0.8 + env.wind * 3;
     m.shadow = 0.85;

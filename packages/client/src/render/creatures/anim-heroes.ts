@@ -1,6 +1,6 @@
 import type { ClassId } from '@starbuds/shared';
 
-import { type AnimatorFactory, clamp01, lerp, type Motion, pulse, smooth, snap, TAU } from './motion';
+import { type AnimatorFactory, clamp01, flutter, lerp, type Motion, pulse, smooth, snap, TAU } from './motion';
 import type { Pose } from './pose';
 
 /** Body-wide squash that keeps volume. k > 0 stretches upward. */
@@ -173,7 +173,7 @@ const bat: AnimatorFactory = (rig) => {
   return (p, m) => {
     const run = m.pace;
     const awake = 1 - m.fallen;
-    const beat = m.clock * (6.5 + run * 4.5);
+    const beat = flutter(m, 6.5 + run * 4.5);
     const flap = Math.sin(beat) * awake;
     const lag = Math.sin(beat - 0.9) * awake;
     m.lift = (4 + Math.sin(beat - 1.6) * 1.5) * awake;

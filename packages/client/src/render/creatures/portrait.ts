@@ -43,6 +43,7 @@ export function* renderPortraits(rigs: Record<ClassId, Rig>): Generator<void, Re
     const m = new Motion();
     m.start(1, 0, 0, 0);
     m.clock = 0.9;
+    m.beat = 5.85;
     m.look = 0.12;
     bones.begin();
     batch.pose.reset();
