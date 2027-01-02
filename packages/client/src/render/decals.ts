@@ -183,7 +183,7 @@ void main() {
       a = smoothstep(w, -w, d + 2.4) * 0.95;
       // Three flat tones, slowly folding into each other, and a wet lip along the edge.
       float depth = lump(vW / 17.0 + vec2(20.0, uTime * 0.12)) + (1.0 - inner) * 0.35 * smoothstep(-14.0, 0.0, d);
-      c = vColor.rgb * (depth < 0.42 ? 0.62 : depth < 0.78 ? 0.8 : 1.0);
+      c = vColor.rgb * (depth < 0.42 ? 0.76 : depth < 0.78 ? 0.88 : 1.0);
       c = mix(c, vColor.rgb * 1.3 + 0.06, (1.0 - inner) * 0.7 * smoothstep(w, -w, abs(d + 5.0) - 0.8) * step(0.5, lump(vW / 12.0 + 7.0)));
     }
   } else if (shape == 8) {

@@ -18,9 +18,9 @@ const BRUISE: Rgb = rgb(0xa32c62);
 /** Ground that burns for as long as it is there: a dark, still pool under the flames. */
 const POOLS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['fire', 'burning-row']);
 /** What a hostile spill is made of. These look like what they are, never like a warning, so they are not magenta. */
-const SPILLS: Partial<Record<ZoneSnap['kind'], Rgb>> = { poison: rgb(0xa9a034), spores: rgb(0xa9a034), 'feather-wall': rgb(0x54402f) };
-const BUBBLE: Rgb = rgb(0xe0dc7c);
-const PLUMES: readonly Rgb[] = [rgb(0xa9552f), rgb(0x7d3b26), rgb(0xe3cda2)];
+const SPILLS: Partial<Record<ZoneSnap['kind'], Rgb>> = { poison: rgb(0xe0d840), spores: rgb(0xe0d840), 'feather-wall': rgb(0x5a422e) };
+const BUBBLE: Rgb = rgb(0xfffcb8);
+const PLUMES: readonly Rgb[] = [rgb(0xff9a4a), rgb(0xffe9bd), rgb(0xe0703a)];
 const WARNINGS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['warn-circle', 'warn-line', 'warn-cone', 'warn-ring']);
 const LINGERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['gravity', 'cracked']);
 const SHELTERS: ReadonlySet<ZoneSnap['kind']> = new Set<ZoneSnap['kind']>(['dome', 'time-bubble']);
@@ -234,7 +234,7 @@ function drawZone(b: Brush, z: ZoneSnap, c: Rgb, quiet = 0): void {
           const d = ((i + 0.5) / n) * z.length;
           const side = (k - 0.5) * z.width * 0.8;
           const tall = (15 + k * 8) * alive;
-          s.blade.add(z.x + dx * d - dy * side, tall * 0.7, z.y + dy * d + dx * side, z.angle + k * 6.28, tall, 7, 14, PLUMES[i % 3], 0.12, 1, Math.PI / 2 - 0.25 - k * 0.5, 0.6);
+          s.blade.add(z.x + dx * d - dy * side, tall * 0.7, z.y + dy * d + dx * side, z.angle + k * 6.28, tall, 7, 14, PLUMES[i % 3], 0.8, 1, Math.PI / 2 - 0.25 - k * 0.5, 0.6);
         }
         break;
       }
